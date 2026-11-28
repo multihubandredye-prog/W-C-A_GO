@@ -2,9 +2,9 @@
 
 Projeto: `001-CENTRAL_WHATS_CONNECT_API [wca]`
 
-Versão atual: **2.30**
+Versão atual: **2.31**
 
-Arquivo atual: `central-wca-2.30.html`
+Arquivo atual: `central-wca-2.31.html`
 
 A cena é um único arquivo HTML, com CSS e JavaScript inline, para uso no componente WebView das Scenes V2 do Tasker.
 
@@ -266,3 +266,7 @@ A caixa postal permite selecionar, para cada WhatsApp, atendimento sem espera ou
 O tempo de atendimento é escolhido em uma lista compacta integrada ao visual da caixa postal, sem o seletor nativo do Android.
 
 A caixa postal é destacada no início das configurações, separada das seções técnicas, com botão centralizado e destaque animado.
+
+## Informações do aparelho
+
+Na aba Instalação, um painel em estilo terminal mostra marca, modelo, Android, arquitetura, núcleos e espaço total, usado, livre e percentual do armazenamento. A leitura ocorre uma vez ao abrir a cena via Tasker.runShell, sem root, em paralelo e sem gravar ou enviar os dados. Campos indisponíveis aparecem como traço; os valores de armazenamento são um retrato do momento da leitura. Requer ponte Tasker e acesso às fontes do Android.
