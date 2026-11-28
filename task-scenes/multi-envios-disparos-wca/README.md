@@ -1,6 +1,6 @@
 # Multi Envios Disparos WCA — Cena V2
 
-Arquivo de trabalho: `multi-envio-disparos-wca-1.64.html`, com HTML, CSS e JavaScript no mesmo arquivo. Esta versão publicada ainda precisa de validação no Tasker/Android antes de substituir a cena anterior.
+Arquivo de trabalho: `multi-envio-disparos-wca-1.65.html`, com HTML, CSS e JavaScript no mesmo arquivo. Esta versão publicada ainda precisa de validação no Tasker/Android antes de substituir a cena anterior.
 
 A versão 1.63 reforça o fechamento do seletor ao tocar fora e trata a tecla Voltar quando entregue ao WebView; o botão físico depende também do evento configurado na cena Tasker.
 
@@ -209,3 +209,7 @@ Os modais usam o mesmo efeito de foco de entrada e saída da Central WCA. Ao fec
 ## Animação de modal 1.55
 
 A regra e a condição que desativavam o efeito dos modais com movimento reduzido foram removidas para manter o mesmo comportamento da Central WCA. As demais regras de acessibilidade não foram alteradas.
+
+## Filtragem do navegador 1.65
+
+O navegador verifica somente as pastas visíveis e o tipo escolhido, em vez de varrer todo o armazenamento ao abrir; os resultados são reutilizados na sessão. Uma barra bloqueia a interface enquanto lista ou filtra, com progresso das pastas quando disponível. Pastas inacessíveis continuam visíveis e a falha é registrada no terminal; se a verificação demorar mais de 18 segundos, as pastas não verificadas também permanecem visíveis e o terminal avisa; Android continua fora da varredura automática. Na seção Arquivos, imagens e vídeos não aparecem nem são incluídos em seleções de pastas; áudios e outros arquivos continuam disponíveis. A filtragem usa extensões, não inspeciona o conteúdo. Teste no Tasker/Android antes de substituir a versão anterior.
