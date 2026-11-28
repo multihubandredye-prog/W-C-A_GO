@@ -2,9 +2,9 @@
 
 Projeto: `001-CENTRAL_WHATS_CONNECT_API [wca]`
 
-Versão atual: **2.29**
+Versão atual: **2.30**
 
-Arquivo atual: `central-wca-2.29.html`
+Arquivo atual: `central-wca-2.30.html`
 
 A cena é um único arquivo HTML, com CSS e JavaScript inline, para uso no componente WebView das Scenes V2 do Tasker.
 
@@ -264,3 +264,5 @@ A caixa postal aceita MP3, OPUS, OGG, WAV, M4A, AAC e FLAC locais de até 20 MB.
 A caixa postal permite selecionar, para cada WhatsApp, atendimento sem espera ou com atraso de 1 a 10 segundos; o símbolo ? apresenta a explicação. Requer API compatível com `answer_delay_seconds`, senão a Central não salva as regras para evitar descartar o tempo. Configurações antigas começam sem espera.
 
 O tempo de atendimento é escolhido em uma lista compacta integrada ao visual da caixa postal, sem o seletor nativo do Android.
+
+A caixa postal é destacada no início das configurações, separada das seções técnicas, com botão centralizado e destaque animado.
