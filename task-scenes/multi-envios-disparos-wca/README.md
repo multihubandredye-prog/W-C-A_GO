@@ -1,6 +1,6 @@
 # Multi Envios Disparos WCA — Cena V2
 
-Arquivo de trabalho: `multi-envio-disparos-wca-1.65.html`, com HTML, CSS e JavaScript no mesmo arquivo. Esta versão publicada ainda precisa de validação no Tasker/Android antes de substituir a cena anterior.
+Arquivo de trabalho: `multi-envio-disparos-wca-1.66.html`, com HTML, CSS e JavaScript no mesmo arquivo. Esta versão publicada ainda precisa de validação no Tasker/Android antes de substituir a cena anterior.
 
 A versão 1.63 reforça o fechamento do seletor ao tocar fora e trata a tecla Voltar quando entregue ao WebView; o botão físico depende também do evento configurado na cena Tasker.
 
@@ -212,4 +212,8 @@ A regra e a condição que desativavam o efeito dos modais com movimento reduzid
 
 ## Filtragem do navegador 1.65
 
-O navegador verifica somente as pastas visíveis e o tipo escolhido, em vez de varrer todo o armazenamento ao abrir; os resultados são reutilizados na sessão. Uma barra bloqueia a interface enquanto lista ou filtra, com progresso das pastas quando disponível. Pastas inacessíveis continuam visíveis e a falha é registrada no terminal; se a verificação demorar mais de 18 segundos, as pastas não verificadas também permanecem visíveis e o terminal avisa; Android continua fora da varredura automática. Na seção Arquivos, imagens e vídeos não aparecem nem são incluídos em seleções de pastas; áudios e outros arquivos continuam disponíveis. A filtragem usa extensões, não inspeciona o conteúdo. Teste no Tasker/Android antes de substituir a versão anterior.
+Na 1.65, o navegador verificava as pastas visíveis e mostrava a barra ao navegar; esse comportamento foi substituído pela preparação única da 1.66. Pastas inacessíveis continuam visíveis e a falha é registrada no terminal; se a verificação demorar mais de 18 segundos, as pastas não verificadas também permanecem visíveis e o terminal avisa; Android continua fora da varredura automática. Na seção Arquivos, imagens e vídeos não aparecem nem são incluídos em seleções de pastas; áudios e outros arquivos continuam disponíveis. A filtragem usa extensões, não inspeciona o conteúdo. Teste no Tasker/Android antes de substituir a versão anterior.
+
+## Preparação única dos filtros 1.66
+
+Ao abrir o navegador é preparado um índice de imagens, vídeos, áudios e PDFs uma única vez; a barra bloqueia a interação até terminar a preparação e a listagem inicial. Navegar ou mudar filtros reutiliza o índice sem repetir varreduras ou exibir a preparação novamente. A atualização manual reconstrói o índice. A pasta Android não é varrida automaticamente; suas pastas continuam visíveis. Se a varredura falhar, exceder 60.000 arquivos, 6 MB ou o prazo, as pastas permanecem visíveis, há aviso no navegador e no terminal, e a filtragem dos arquivos da pasta continua funcionando. A listagem de uma pasta ainda pode levar tempo, especialmente na primeira visita.
