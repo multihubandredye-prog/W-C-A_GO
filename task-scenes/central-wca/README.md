@@ -2,9 +2,9 @@
 
 Projeto: `001-CENTRAL_WHATS_CONNECT_API [wca]`
 
-Versão atual: **2.32**
+Versão atual: **2.33**
 
-Arquivo atual: `central-wca-2.32.html`
+Arquivo atual: `central-wca-2.33.html`
 
 A cena é um único arquivo HTML, com CSS e JavaScript inline, para uso no componente WebView das Scenes V2 do Tasker.
 
@@ -269,4 +269,4 @@ A caixa postal é destacada no início das configurações, separada das seçõe
 
 ## Informações do aparelho
 
-Na aba Instalação, no canto superior esquerdo da tela e fora do cartão principal, as linhas em estilo terminal mostram marca, modelo, Android, arquitetura, núcleos e espaço total, usado, livre e percentual do armazenamento. A leitura ocorre uma vez ao abrir a cena via Tasker.runShell, sem root, em paralelo e sem gravar ou enviar os dados. Campos indisponíveis aparecem como traço; os valores de armazenamento são um retrato do momento da leitura. Requer ponte Tasker e acesso às fontes do Android.
+Na aba Instalação, no canto superior esquerdo da tela e fora do cartão principal, as linhas em estilo terminal, organizadas sob Informações e Armazenamento, mostram marca, modelo, Android, arquitetura, núcleos e espaço total, usado, livre e percentual do armazenamento. A leitura ocorre uma vez ao abrir a cena via Tasker.runShell, sem root, em paralelo e sem gravar ou enviar os dados. Campos indisponíveis aparecem como traço; os valores de armazenamento são um retrato do momento da leitura. Requer ponte Tasker e acesso às fontes do Android.
