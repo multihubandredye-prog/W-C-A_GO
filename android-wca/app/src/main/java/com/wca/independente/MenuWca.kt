@@ -1,0 +1,39 @@
+package com.wca.independente
+
+import android.app.Activity
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Handler
+import android.os.Looper
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
+/** Menu local com ações explicitamente autorizadas; não acessa o Tasker. */
+object MenuWca {
+    fun abrir(activity: Activity, paused: Boolean, acoes: Map<String, () -> Unit>) {
+        val web = WebView(activity)
+        val dialog = object : Dialog(activity) { override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("MenuBridge"); web.destroy() } }
+        val handler = Handler(Looper.getMainLooper())
+        web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled = true
+        web.settings.allowFileAccess = false; web.settings.allowContentAccess = false; web.settings.blockNetworkLoads = true
+        web.webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?) = true }
+        web.addJavascriptInterface(object {
+            @JavascriptInterface fun action(id: String) {
+                if (id != "close" && !acoes.containsKey(id)) return
+                handler.post {
+                    if (!dialog.isShowing || activity.isFinishing || activity.isDestroyed) return@post
+                    dialog.dismiss(); acoes[id]?.invoke()
+                }
+            }
+        }, "MenuBridge")
+        val html = activity.assets.open("menu-wca.html").bufferedReader().use { it.readText() }.replace("__PAUSED__", paused.toString())
+        dialog.setContentView(web); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); dialog.setCanceledOnTouchOutside(true)
+        dialog.setOnShowListener { val d = activity.resources.displayMetrics; dialog.window?.setLayout((d.widthPixels-(32*d.density).toInt()).coerceAtMost((440*d.density).toInt()), (d.heightPixels*.88f).toInt()) }
+        web.loadDataWithBaseURL("https://menu.wca.invalid/", html, "text/html", "UTF-8", null); dialog.show()
+    }
+}

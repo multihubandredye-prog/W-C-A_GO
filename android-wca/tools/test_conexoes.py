@@ -110,8 +110,11 @@ class ConexoesTest(unittest.TestCase):
         m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
         o=(BASE/'java/com/wca/independente/PremiumOnline.kt').read_text()
         p=(BASE/'java/com/wca/independente/Preparacao.kt').read_text()
-        for v in ('VERIFICAR PREMIUM', 'RENOVAR PREMIUM', 'REINSTALAR API', 'ENVIAR PEDIDO', 'reinstalar = true'):
+        for v in ('ENVIAR PEDIDO', 'reinstalar = true', 'confirmarVerificacaoPremium()', 'solicitarPremium()', 'confirmarReinstalacaoApi()'):
             self.assertIn(v, m)
+        menu=(BASE/'assets/menu-wca.html').read_text()
+        for v in ('Verificar Premium', 'Assinatura Premium', 'Reinstalar API'):
+            self.assertIn(v, menu)
         for v in ('telefonePrincipal(context)', 'status == "premium" || status == "expired"', 'licença anterior foi preservada', '/api/premium/request'):
             self.assertIn(v, o)
         for v in ('if (dest.exists() && !reinstalar)', 'dest.renameTo(backup)', 'backup.renameTo(dest)', 'check(isValid(tmp))'):
@@ -178,8 +181,9 @@ class ConexoesTest(unittest.TestCase):
         info=(BASE/'java/com/wca/independente/InfoAparelho.kt').read_text()
         review=(BASE/'java/com/wca/independente/Avaliacoes.kt').read_text()
         html=(BASE/'assets/avaliacoes.html').read_text()
-        for v in ('root.addView(infoAparelho', 'AVALIAR O PROJETO', 'Avaliacoes(this, worker).abrir()'):
+        for v in ('root.addView(infoAparelho', 'Avaliacoes(this, worker).abrir()'):
             self.assertIn(v,main)
+        self.assertIn('Avaliar o projeto', (BASE/'assets/menu-wca.html').read_text())
         for v in ('INFORMAÇÕES', 'ARMAZENAMENTO', 'Build.SUPPORTED_ABIS', 'StatFs', 'availableProcessors()'):
             self.assertIn(v,info)
         for v in ('vercel-api-wca-reviews.vercel.app/api/reviews', 'blockNetworkLoads = true', 'telefonePrincipal', 'json.optBoolean("success", false)', 'instanceFollowRedirects = false', 'SocketTimeoutException'):

@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         val card = CartaoAnimado(this); conteudo.addView(card)
         val header = FrameLayout(this)
         header.addView(TextView(this).apply { text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0, 10, 0, 18) }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        header.addView(TextView(this).apply { text = "☰"; textSize = 24f; setTextColor(0xffb5fb2a.toInt()); contentDescription = "Menu"; setPadding(10, 0, 10, 0); setOnClickListener { abrirMenu() } }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END))
+        header.addView(BotaoMenu(this).apply { setOnClickListener { abrirMenu() } }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END))
         card.addView(header)
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
@@ -427,26 +427,23 @@ class MainActivity : Activity() {
         atualizarResumo()
     }
     private fun abrirMenu() {
-        val dialog = android.app.Dialog(this)
-        val card = CartaoAnimado(this)
-        card.addView(TextView(this).apply { text = "MENU"; textSize = 20f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()) })
-        fun item(title: String, action: () -> Unit) {
-            card.addView(Button(this).apply { text = title; setOnClickListener { dialog.dismiss(); action() } })
-        }
-        item("SUPORTE TÉCNICO") { openSettings(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5581997573129"))) }
-        item("AVALIAR O PROJETO · Deixe seu feedback") { Avaliacoes(this, worker).abrir() }
-        item("VERIFICAR PREMIUM") { confirmarVerificacaoPremium() }
-        item("RENOVAR PREMIUM") { solicitarPremium() }
-        item("REINSTALAR API") { confirmarReinstalacaoApi() }
-        item("REINICIAR API") { confirmarReinicio() }
         val paused = getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)
-        item(if (paused) "HABILITAR WCA" else "DESABILITAR WCA") { if (paused) iniciarApi() else confirmarDesabilitar() }
-        item("CONFIGURAÇÕES DA API") { editarConfiguracao() }
-        item("FECHAR") { }
-        dialog.setContentView(ScrollView(this).apply { addView(card) })
-        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-        dialog.setOnShowListener { dialog.window?.setLayout((resources.displayMetrics.widthPixels - (32*resources.displayMetrics.density).toInt()).coerceAtMost((420*resources.displayMetrics.density).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT) }
-        dialog.show()
+        MenuWca.abrir(this, paused, mapOf(
+            "support" to { abrirSuporte() },
+            "settings" to { editarConfiguracao() },
+            "verify" to { confirmarVerificacaoPremium() },
+            "review" to { Avaliacoes(this, worker).abrir() },
+            "reinstall" to { confirmarReinstalacaoApi() },
+            "toggle" to { if (paused) iniciarApi() else confirmarDesabilitar() },
+            "restart" to { confirmarReinicio() },
+            "premium" to { solicitarPremium() }
+        ))
+    }
+    private fun abrirSuporte() {
+        DialogoWca.Builder(this).setTitle("Suporte técnico")
+            .setMessage("Escolha como falar com o atendente.")
+            .setNegativeButton("TELEGRAM") { _, _ -> openSettings(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Andredye"))) }
+            .setPositiveButton("WHATSAPP") { _, _ -> openSettings(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5581997573129"))) }.show()
     }
     private fun confirmarVerificacaoPremium() {
         DialogoWca.Builder(this).setTitle("Verificar Premium?")
