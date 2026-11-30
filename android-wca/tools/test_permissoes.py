@@ -54,7 +54,8 @@ class PermissoesTest(unittest.TestCase):
             self.assertTrue((BASE / f'res/mipmap-{d}/ic_launcher_legacy.png').is_file())
     def test_notification_does_not_promise_running_service(self):
         src = (BASE / 'java/com/wca/independente/Notificacoes.kt').read_text()
-        self.assertIn('verificar o estado atual', src)
+        self.assertIn('wca_api_foreground', src)
+        self.assertNotIn('apiRespondeu', src)
         self.assertNotIn('setOngoing(true)', src)
 
 if __name__ == '__main__': unittest.main()

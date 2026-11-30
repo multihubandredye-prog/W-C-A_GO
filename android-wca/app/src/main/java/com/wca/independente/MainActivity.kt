@@ -33,6 +33,24 @@ class MainActivity : Activity() {
     private lateinit var conexoes: Conexoes
     private lateinit var premium: Premium
     private var apiOnlineReported = false
+    private var telaVisivel = false
+    private var avisoAtivo: View? = null
+    private val avisoTimer = Handler(Looper.getMainLooper())
+    private val cicloAviso = object : Runnable {
+        override fun run() {
+            if (!apiOnlineReported || !telaVisivel || isDestroyed) return
+            worker.execute {
+                val result = runCatching {
+                    val data = ApiLocal.requisicao(applicationContext, "GET", "/devices")
+                    check(!data.has("code") || data.optString("code") == "SUCCESS")
+                    val arr = data.optJSONArray("results") ?: org.json.JSONArray()
+                    RegistroDispositivos.situacaoPrincipal(applicationContext, arr)
+                }.getOrDefault("NÃO VERIFICADO")
+                ui { if (apiOnlineReported && telaVisivel) mostrarAvisoOnline(result) }
+            }
+            avisoTimer.postDelayed(this, 8000)
+        }
+    }
     private var tabConexoes = false
     private var trocarAba: ((Boolean) -> Unit)? = null
     private var swipeX = 0f
@@ -113,7 +131,6 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("Versão 1.0-dev20", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) {
             line("Existe uma instalação externa selecionada. Os arquivos não serão apagados.", 14f, 0xffd3eeee.toInt())
@@ -149,9 +166,16 @@ class MainActivity : Activity() {
             panel.addView(this)
         }
         Notificacoes.preparar(this)
+        Notificacoes.manager(this).cancel(1001) // Remove aviso pontual de versões anteriores.
         atualizarPermissoes()
         overlay = FrameLayout(this)
         overlay.addView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        val footer = TextView(this).apply {
+            text = "Andredye Oliveira Melo"; gravity = android.view.Gravity.CENTER; textSize = 11f
+            setTextColor(0xffb5fb2a.toInt()); letterSpacing = .09f; setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+        val footerParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM)
+        footerParams.bottomMargin = (15 * resources.displayMetrics.density).toInt(); overlay.addView(footer, footerParams)
         setContentView(overlay)
         worker.execute {
             val message = runCatching { Preparacao.status(applicationContext) }.getOrElse { "Não foi possível verificar os arquivos locais." }
@@ -194,22 +218,37 @@ class MainActivity : Activity() {
         }
         return super.dispatchTouchEvent(event)
     }
-    private fun mostrarAvisoOnline() {
+    private fun iniciarAviso() {
+        avisoTimer.removeCallbacks(cicloAviso)
+        if (apiOnlineReported && telaVisivel) avisoTimer.post(cicloAviso)
+    }
+    private fun pararAviso() {
+        avisoTimer.removeCallbacks(cicloAviso)
+        avisoAtivo?.let { it.animate().cancel(); overlay.removeView(it) }; avisoAtivo = null
+    }
+    private fun mostrarAvisoOnline(whatsapp: String) {
         if (!::overlay.isInitialized) return
+        avisoAtivo?.let { it.animate().cancel(); overlay.removeView(it) }
         val d = resources.displayMetrics.density
-        val aviso = TextView(this).apply {
-            text = "●  API ONLINE\n     WHATSAPP: NÃO VERIFICADO"
-            setTextColor(0xffd0e8e0.toInt()); textSize = 12f
-            setPadding((16*d).toInt(), (12*d).toInt(), (16*d).toInt(), (12*d).toInt())
-            background = GradientDrawable().apply { cornerRadius = 12*d; setColor(0xff0d1825.toInt()); setStroke((2*d).toInt().coerceAtLeast(1), 0xff25d366.toInt()) }
+        val aviso = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding((12*d).toInt(), (10*d).toInt(), (14*d).toInt(), (10*d).toInt())
+            background = GradientDrawable().apply { cornerRadius = 12*d; setColor(0xff0d1825.toInt()); setStroke((1*d).toInt().coerceAtLeast(1), 0xff285064.toInt()) }
             elevation = 8*d
         }
+        val dot = View(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xff25d366.toInt()) }
+            layoutParams = LinearLayout.LayoutParams((10*d).toInt(), (10*d).toInt()).apply { marginEnd = (10*d).toInt() }
+        }
+        val words = TextView(this).apply {
+            text = "API ONLINE\nWHATSAPP: $whatsapp"; textSize = 12f; setTextColor(0xffd0e8e0.toInt()); setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+        aviso.addView(dot); aviso.addView(words)
         val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END)
-        params.topMargin = (40*d).toInt(); params.marginEnd = (18*d).toInt()
-        overlay.addView(aviso, params)
-        aviso.alpha = 0f; aviso.translationX = 100*d
-        aviso.animate().alpha(1f).translationX(0f).setDuration(700).start()
-        aviso.postDelayed({ if (aviso.parent === overlay) aviso.animate().alpha(0f).translationX(100*d).setDuration(700).withEndAction { overlay.removeView(aviso) }.start() }, 4000)
+        params.topMargin = (20*d).toInt(); params.marginEnd = (18*d).toInt(); overlay.addView(aviso, params); avisoAtivo = aviso
+        aviso.alpha = 0f; aviso.translationX = 120*d
+        aviso.animate().alpha(1f).translationX(0f).setDuration(800).start()
+        aviso.postDelayed({ if (avisoAtivo === aviso) aviso.animate().alpha(0f).translationX(120*d).setDuration(800).withEndAction { if (avisoAtivo === aviso) { overlay.removeView(aviso); avisoAtivo = null } }.start() }, 3000)
     }
     private fun voltarPastaInterna() {
         AlertDialog.Builder(this).setTitle("Voltar à pasta interna?")
@@ -268,11 +307,13 @@ class MainActivity : Activity() {
             }.show()
     }
     private fun setApiStatus(message: String) {
-        apiStatus.text = message
         val online = message.startsWith("API ONLINE")
-        if (online && !apiOnlineReported) { Notificacoes.apiRespondeu(this); mostrarAvisoOnline() }
+        apiStatus.text = if (online) "API ONLINE" else message
         val justOnline = online && !apiOnlineReported
+        val justOffline = !online && apiOnlineReported
         apiOnlineReported = online
+        if (justOnline) iniciarAviso()
+        if (justOffline && ::overlay.isInitialized) pararAviso()
         if (justOnline && ::conexoes.isInitialized) { conexoes.atualizar(true); if (::premium.isInitialized) premium.render() }
     }
     private fun shortcut(label: String, description: String, action: () -> Unit) {
@@ -335,16 +376,18 @@ class MainActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
+        telaVisivel = true
+        if (apiOnlineReported) iniciarAviso()
         if (::permissionSection.isInitialized) atualizarPermissoes()
         if (::premium.isInitialized) premium.atualizarAutomatico()
     }
+    override fun onPause() { telaVisivel = false; if (::overlay.isInitialized) pararAviso(); super.onPause() }
     @Deprecated("Android permission callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 101) { atualizarPermissoes(); if (::premium.isInitialized) premium.atualizarAutomatico() }
         if (requestCode == notificationPermissionRequest) {
             atualizarPermissoes()
-            if (apiOnlineReported && Notificacoes.ativadas(this)) Notificacoes.apiRespondeu(this)
         }
     }
     @Deprecated("Android activity result")
@@ -354,5 +397,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { timer.removeCallbacks(poll); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); super.onDestroy() }
 }

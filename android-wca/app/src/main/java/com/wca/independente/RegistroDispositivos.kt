@@ -11,6 +11,25 @@ import java.time.format.DateTimeFormatter
 /** Cache próprio do APK; nunca mexe no arquivo do Tasker nem apaga registros por lista vazia. */
 object RegistroDispositivos {
     private val lock = Any()
+    fun situacaoPrincipal(context: Context, devices: JSONArray): String = synchronized(lock) {
+        val file = File(context.filesDir, "connections/devices.json")
+        val principal = runCatching {
+            val list = JSONArray(file.readText())
+            (0 until list.length()).map { list.getJSONObject(it) }.firstOrNull { it.optBoolean("is_principal", false) }?.optString("jid").orEmpty()
+        }.getOrDefault("")
+        fun phone(jid: String) = jid.substringBefore('@').filter { it.isDigit() }
+        val wanted = phone(principal)
+        if (wanted.isBlank()) return@synchronized "NÃO VERIFICADO"
+        val found = (0 until devices.length()).map { devices.getJSONObject(it) }.firstOrNull { phone(it.optString("jid")) == wanted }
+            ?: return@synchronized "NÃO VERIFICADO"
+        val state = found.optString("state").lowercase()
+        when {
+            state == "logged_in" && found.optString("jid").isNotBlank() -> "CONECTADO"
+            state == "connected" || state == "connecting" -> "CONECTANDO"
+            state == "disconnected" -> "DESCONECTADO"
+            else -> "NÃO VERIFICADO"
+        }
+    }
     fun sincronizar(context: Context, devices: JSONArray) = synchronized(lock) {
         val connected = (0 until devices.length()).map { devices.getJSONObject(it) }.filter {
             it.optString("state").equals("logged_in", true) && it.optString("jid").isNotBlank() && it.optString("jid") != "null"
