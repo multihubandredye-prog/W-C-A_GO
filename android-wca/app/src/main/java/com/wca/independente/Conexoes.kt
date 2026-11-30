@@ -54,12 +54,13 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             text = "▤  Remover todos"; textSize = 12f; setTextColor(0xffe85876.toInt()); setPadding(dp(10), dp(8), dp(10), dp(8))
             background = surface(0xff20121d.toInt(), 0xff592639.toInt()); setOnClickListener { confirmarRemocao(null) }
         })
-        panel.addView(header); panel.addView(status); panel.addView(list)
+        panel.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14); bottomMargin = dp(12) })
+        panel.addView(status); panel.addView(list)
         panel.addView(TextView(activity).apply {
             text = "+  CRIAR DISPOSITIVO"; gravity = android.view.Gravity.CENTER; textSize = 15f; letterSpacing = .08f
             setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xff1aa3c2.toInt()); setPadding(dp(12),dp(16),dp(12),dp(16))
             background = surface(0xff071d28.toInt(), 0xff163c4b.toInt()); setOnClickListener { confirmarCriacao() }
-        })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18); bottomMargin = dp(6) })
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) block() }
     private fun text(value: String, size: Float, color: Int = 0xffd3eeee.toInt()) = TextView(activity).apply {
@@ -119,7 +120,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         setTextColor(0xffed4a71.toInt()); setPadding(dp(10),dp(7),dp(10),dp(7)); background = surface(0xff20121d.toInt(),0xff592639.toInt())
                         setOnClickListener { confirmarRemocao(id) }
                     })
-                    list.addView(row)
+                    list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
                     // Não iniciamos novo pareamento de um dispositivo com sessão existente.
                     if (jid.isBlank() && state.lowercase() == "disconnected") {
                         list.addView(Button(activity).apply { text = "CONECTAR POR CÓDIGO"; setOnClickListener { pedirTelefone(id) } })

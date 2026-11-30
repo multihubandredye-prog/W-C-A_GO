@@ -33,6 +33,10 @@ object LicencaLocal {
             atomic.finishWrite(stream)
         } catch (e: Exception) { atomic.failWrite(stream); throw e }
     }
+    fun salvarVerificada(context: Context, name: String, expiration: LocalDate): State {
+        val state = State("premium", name.trim().take(120).ifEmpty { "Premium" }, expiration, "Servidor Premium")
+        save(context, state); return state
+    }
     fun importar(context: Context, text: String): State {
         val state = parse(text, "Arquivo selecionado") ?: error("Arquivo de licença inválido ou sem data reconhecível.")
         save(context, state); return state
@@ -41,12 +45,12 @@ object LicencaLocal {
         // Com acesso concedido pelo usuário, lê o arquivo original sem modificá-lo.
         val shared = File("/storage/emulated/0/.system_cache/.mode-system.log")
         val original = runCatching { if (shared.isFile && shared.length() in 1..8192) parse(shared.readText(), "Arquivo da Central") else null }.getOrNull()
-        if (original != null) return original
         val stored = runCatching {
             val obj = JSONObject(file(context).readText()); val tipo = obj.getString("tipo")
             check(tipo in listOf("teste", "premium"))
             State(tipo, obj.getString("nome"), LocalDate.parse(obj.getString("expiracao")), obj.getString("origem"))
         }.getOrNull()
+        if (original != null && (stored?.origem != "Servidor Premium" || shared.lastModified() > file(context).lastModified())) return original
         if (stored != null) return stored
         check(!file(context).exists()) { "Arquivo de licença local inválido; verifique a licença da Central." }
         // A primeira instalação independente inicia um único período local de teste,

@@ -139,13 +139,13 @@ object Preparacao {
         if (valid == null) "Nenhum pacote verificado neste aplicativo."
         else "Arquivos preparados: ${JSONObject(File(valid, "manifest.json").readText()).optString("tag", "versão desconhecida")}."
     }
-    fun preparar(context: Context, progress: (String) -> Unit): String = synchronized(lock) {
+    fun preparar(context: Context, reinstalar: Boolean = false, progress: (String) -> Unit): String = synchronized(lock) {
         require(Build.SUPPORTED_ABIS.contains("arm64-v8a")) { "Este pacote de API exige Android arm64-v8a." }
         progress("Consultando releases estáveis da API…")
         val r = latestRelease()
         val parent = File(raiz(context), "wca-core"); check(parent.isDirectory || parent.mkdirs())
         val dest = File(parent, "release-${r.id}")
-        if (dest.exists()) {
+        if (dest.exists() && !reinstalar) {
             check(isValid(dest)) { "Pacote existente não passou na verificação; nenhum arquivo foi substituído." }
             check(context.getSharedPreferences("api_local", Context.MODE_PRIVATE).edit().putLong("prepared_release_id", r.id).commit())
             return@synchronized "Arquivos já preparados e verificados (${r.tag})."
@@ -158,7 +158,13 @@ object Preparacao {
             r.assets.forEach { assets.put(it.name, JSONObject().put("size", it.size).put("sha256", it.sha)) }
             File(tmp, "manifest.json").writeText(JSONObject().put("tag", r.tag).put("assets", assets).toString())
             check(isValid(tmp)) { "Falha na verificação final." }
-            check(tmp.renameTo(dest)) { "Não foi possível concluir a preparação." }
+            val backup = File(parent, ".anterior-${r.id}-${System.nanoTime()}")
+            val existed = dest.exists()
+            if (existed) check(dest.renameTo(backup)) { "Não foi possível preservar a instalação anterior." }
+            if (!tmp.renameTo(dest)) {
+                if (existed) check(backup.renameTo(dest)) { "Não foi possível restaurar a instalação anterior." }
+                error("Não foi possível concluir a preparação.")
+            }
             check(context.getSharedPreferences("api_local", Context.MODE_PRIVATE).edit().putLong("prepared_release_id", r.id).commit())
             "Arquivos preparados e verificados (${r.tag})."
         } finally { if (tmp.exists()) tmp.deleteRecursively() }

@@ -11,6 +11,14 @@ import java.time.format.DateTimeFormatter
 /** Cache próprio do APK; nunca mexe no arquivo do Tasker nem apaga registros por lista vazia. */
 object RegistroDispositivos {
     private val lock = Any()
+    fun telefonePrincipal(context: Context): String = synchronized(lock) {
+        runCatching {
+            val list = JSONArray(File(context.filesDir, "connections/devices.json").readText())
+            val devices = (0 until list.length()).map { list.getJSONObject(it) }
+            val principal = devices.firstOrNull { it.optBoolean("is_principal", false) } ?: devices.firstOrNull()
+            principal?.optString("jid").orEmpty().substringBefore('@').substringBefore(':').filter { it.isDigit() }
+        }.getOrDefault("")
+    }
     fun situacaoPrincipal(context: Context, devices: JSONArray): String = synchronized(lock) {
         val file = File(context.filesDir, "connections/devices.json")
         val principal = runCatching {

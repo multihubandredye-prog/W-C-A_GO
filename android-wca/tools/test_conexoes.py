@@ -105,6 +105,16 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('wca_pausado', service)
         self.assertIn('file.readText() == original', m)
         self.assertIn('android.util.AtomicFile(file)', m)
+    def test_premium_and_reinstall_preserve_state_on_ambiguous_results(self):
+        m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
+        o=(BASE/'java/com/wca/independente/PremiumOnline.kt').read_text()
+        p=(BASE/'java/com/wca/independente/Preparacao.kt').read_text()
+        for v in ('VERIFICAR PREMIUM', 'RENOVAR PREMIUM', 'REINSTALAR API', 'ENVIAR PEDIDO', 'reinstalar = true'):
+            self.assertIn(v, m)
+        for v in ('telefonePrincipal(context)', 'status == "premium" || status == "expired"', 'licença anterior foi preservada', '/api/premium/request'):
+            self.assertIn(v, o)
+        for v in ('if (dest.exists() && !reinstalar)', 'dest.renameTo(backup)', 'backup.renameTo(dest)', 'check(isValid(tmp))'):
+            self.assertIn(v, p)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
