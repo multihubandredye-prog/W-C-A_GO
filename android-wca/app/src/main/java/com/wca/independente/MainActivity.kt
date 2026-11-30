@@ -14,6 +14,9 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.MotionEvent
+import android.widget.FrameLayout
+import android.graphics.drawable.GradientDrawable
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -30,6 +33,12 @@ class MainActivity : Activity() {
     private lateinit var conexoes: Conexoes
     private lateinit var premium: Premium
     private var apiOnlineReported = false
+    private var tabConexoes = false
+    private var trocarAba: ((Boolean) -> Unit)? = null
+    private var swipeX = 0f
+    private var swipeY = 0f
+    private var swipeAtivo = false
+    private lateinit var overlay: FrameLayout
     private val notificationPermissionRequest = 100
     private val timer = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
@@ -76,12 +85,23 @@ class MainActivity : Activity() {
         val connectionPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         card.addView(panel); card.addView(connectionPanel)
         fun showTab(connections: Boolean) {
+            if (connections == tabConexoes && panel.visibility == View.VISIBLE && !connections) return
+            if (connections == tabConexoes && connectionPanel.visibility == View.VISIBLE && connections) return
+            tabConexoes = connections
             panel.visibility = if (connections) View.GONE else View.VISIBLE
             connectionPanel.visibility = if (connections) View.VISIBLE else View.GONE
-            installTab.alpha = if (connections) .6f else 1f
-            connectTab.alpha = if (connections) 1f else .6f
+            val activePanel = if (connections) connectionPanel else panel
+            activePanel.alpha = 0f; activePanel.translationY = 8f * resources.displayMetrics.density
+            activePanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
+            installTab.background = fundoAba(!connections)
+            connectTab.background = fundoAba(connections)
+            installTab.setTextColor(if (connections) 0xff6b7f8f.toInt() else 0xffb5fb2a.toInt())
+            connectTab.setTextColor(if (connections) 0xffb5fb2a.toInt() else 0xff6b7f8f.toInt())
             if (connections && ::conexoes.isInitialized) conexoes.atualizar(false)
         }
+        trocarAba = { showTab(it) }
+        installTab.background = fundoAba(true); connectTab.background = fundoAba(false)
+        installTab.setTextColor(0xffb5fb2a.toInt()); connectTab.setTextColor(0xff6b7f8f.toInt())
         installTab.setOnClickListener { showTab(false) }; connectTab.setOnClickListener { showTab(true) }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
             this.text = text; textSize = size; setTextColor(color)
@@ -89,10 +109,8 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("Versão 1.0-dev16", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev17", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
-        line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam na pasta selecionada.", 15f, 0xffd3eeee.toInt())
-        line("Pasta selecionada: ${Preparacao.raiz(applicationContext).absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
         if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) {
             line("Existe uma instalação externa selecionada. Os arquivos não serão apagados.", 14f, 0xffd3eeee.toInt())
             Button(this).apply { text = "VOLTAR À PASTA INTERNA"; setOnClickListener { voltarPastaInterna() }; panel.addView(this) }
@@ -111,7 +129,6 @@ class MainActivity : Activity() {
             panel.addView(this)
         }
         line("Após preparar os arquivos, o aplicativo inicia a API. O Android pode encerrar processos em segundo plano; confira o estado ao voltar ao aplicativo.", 14f, 0xff8aabb3.toInt())
-        line("Dados da API e .env: ${Preparacao.raiz(applicationContext).absolutePath}/wca-runtime/", 12f, 0xff8aabb3.toInt())
         Button(this).apply {
             text = "REINICIAR API"
             setOnClickListener { confirmarReinicio() }
@@ -129,13 +146,66 @@ class MainActivity : Activity() {
         }
         Notificacoes.preparar(this)
         atualizarPermissoes()
-        setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        overlay = FrameLayout(this)
+        overlay.addView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        setContentView(overlay)
         worker.execute {
             val message = runCatching { Preparacao.status(applicationContext) }.getOrElse { "Não foi possível verificar os arquivos locais." }
             val api = ApiLocal.status(applicationContext)
             ui { status.text = message; setApiStatus(api) }
         }
         timer.postDelayed(poll, 5000)
+    }
+    private fun fundoAba(ativa: Boolean): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = 9f * resources.displayMetrics.density
+        setColor(if (ativa) 0xff182a1a.toInt() else 0xff08121c.toInt())
+        if (ativa) setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), 0xff435b24.toInt())
+    }
+    private fun elementoInterativo(view: View, x: Float, y: Float): Boolean {
+        if (view.visibility != View.VISIBLE) return false
+        val pos = IntArray(2); view.getLocationOnScreen(pos)
+        if (x < pos[0] || y < pos[1] || x > pos[0] + view.width || y > pos[1] + view.height) return false
+        if (view is Button || view is android.widget.EditText || view is android.widget.Spinner) return true
+        if (view is ViewGroup) for (i in view.childCount-1 downTo 0) if (elementoInterativo(view.getChildAt(i), x, y)) return true
+        return false
+    }
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipeX = event.rawX; swipeY = event.rawY
+                swipeAtivo = !elementoInterativo(window.decorView, swipeX, swipeY)
+            }
+            MotionEvent.ACTION_MOVE -> if (swipeAtivo) {
+                val dx = event.rawX - swipeX; val dy = event.rawY - swipeY
+                val density = resources.displayMetrics.density
+                if (kotlin.math.abs(dy) > 60*density && kotlin.math.abs(dy) > kotlin.math.abs(dx)) swipeAtivo = false
+                else if (kotlin.math.abs(dx) >= 115*density && kotlin.math.abs(dx) > kotlin.math.abs(dy)*1.3f) {
+                    swipeAtivo = false
+                    if (dx < 0 && !tabConexoes) trocarAba?.invoke(true)
+                    else if (dx > 0 && tabConexoes) trocarAba?.invoke(false)
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> swipeAtivo = false
+            MotionEvent.ACTION_POINTER_DOWN -> swipeAtivo = false
+        }
+        return super.dispatchTouchEvent(event)
+    }
+    private fun mostrarAvisoOnline() {
+        if (!::overlay.isInitialized) return
+        val d = resources.displayMetrics.density
+        val aviso = TextView(this).apply {
+            text = "●  API ONLINE\n     WHATSAPP: NÃO VERIFICADO"
+            setTextColor(0xffd0e8e0.toInt()); textSize = 12f
+            setPadding((16*d).toInt(), (12*d).toInt(), (16*d).toInt(), (12*d).toInt())
+            background = GradientDrawable().apply { cornerRadius = 12*d; setColor(0xff0d1825.toInt()); setStroke((2*d).toInt().coerceAtLeast(1), 0xff25d366.toInt()) }
+            elevation = 8*d
+        }
+        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END)
+        params.topMargin = (40*d).toInt(); params.marginEnd = (18*d).toInt()
+        overlay.addView(aviso, params)
+        aviso.alpha = 0f; aviso.translationX = 100*d
+        aviso.animate().alpha(1f).translationX(0f).setDuration(700).start()
+        aviso.postDelayed({ if (aviso.parent === overlay) aviso.animate().alpha(0f).translationX(100*d).setDuration(700).withEndAction { overlay.removeView(aviso) }.start() }, 4000)
     }
     private fun voltarPastaInterna() {
         AlertDialog.Builder(this).setTitle("Voltar à pasta interna?")
@@ -196,7 +266,7 @@ class MainActivity : Activity() {
     private fun setApiStatus(message: String) {
         apiStatus.text = message
         val online = message.startsWith("API ONLINE")
-        if (online && !apiOnlineReported) Notificacoes.apiRespondeu(this)
+        if (online && !apiOnlineReported) { Notificacoes.apiRespondeu(this); mostrarAvisoOnline() }
         val justOnline = online && !apiOnlineReported
         apiOnlineReported = online
         if (justOnline && ::conexoes.isInitialized) { conexoes.atualizar(true); if (::premium.isInitialized) premium.render() }
