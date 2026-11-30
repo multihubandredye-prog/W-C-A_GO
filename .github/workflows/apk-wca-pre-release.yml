@@ -1,0 +1,61 @@
+name: APK WCA — pré-release de desenvolvimento
+run-name: APK WCA 1.0-dev · execução ${{ github.run_number }}
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk-wca-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Compilar e publicar pré-release de desenvolvimento
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar projeto Android de desenvolvimento
+        uses: actions/checkout@v4
+        with:
+          ref: implementacao/apk-wca-independente
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Conferir inventário
+        run: python3 -m unittest discover -s android-wca/tools -p 'test_*.py'
+      - name: Compilar APK de desenvolvimento
+        working-directory: android-wca
+        run: ./gradlew --no-daemon --max-workers=2 assembleDebug
+      - name: Preparar APK
+        run: |
+          set -eu
+          mkdir -p apk-preview
+          cp android-wca/app/build/outputs/apk/debug/app-debug.apk apk-preview/WCA-1.0-dev-preview.apk
+          sha256sum apk-preview/WCA-1.0-dev-preview.apk > apk-preview/SHA256SUMS.txt
+          echo "SOURCE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Guardar artefato da execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: WCA-1.0-dev-preview
+          path: apk-preview/*
+          if-no-files-found: error
+          retention-days: 14
+      # Usamos GITHUB_TOKEN: a criação da tag por ele não dispara o workflow
+      # legado de release que escuta todas as tags.
+      - name: Publicar pré-release claramente identificada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          TAG="apk-wca-1.0-dev-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cat > apk-preview/NOTAS.txt <<'NOTAS'
+          PRÉ-RELEASE DE DESENVOLVIMENTO — NÃO É O WCA FUNCIONAL.
+
+          Este APK abre somente a tela inicial de desenvolvimento. Ainda não executa a API, não abre as cenas e não possui receiver, automações nem controles de ativação. Não substitui o Tasker; não migre sessões nem dados para ele.
+
+          APK de depuração assinado com chave temporária do runner. As próximas compilações podem exigir desinstalação; a versão final terá assinatura própria e persistente. Nenhuma função do WhatsApp deve ser testada nesta prévia.
+          NOTAS
+          gh release create "$TAG" apk-preview/WCA-1.0-dev-preview.apk apk-preview/SHA256SUMS.txt \
+            --target "$SOURCE_SHA" --prerelease \
+            --title "WCA APK 1.0-dev — prévia não funcional" --notes-file apk-preview/NOTAS.txt
