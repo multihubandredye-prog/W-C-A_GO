@@ -32,7 +32,7 @@ jobs:
           from pathlib import Path
           p=Path('android-wca/app/build.gradle.kts')
           s=p.read_text()
-          old='applicationId = "com.wca.testeicone"'
+          old='applicationId = "com.wca.automations"'
           assert s.count(old)==1
           p.write_text(s.replace(old,'applicationId = "com.wca.iconecomparacao"'))
           PYCODE
