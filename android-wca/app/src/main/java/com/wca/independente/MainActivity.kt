@@ -48,6 +48,7 @@ class MainActivity : Activity() {
                     val message = ApiLocal.status(applicationContext)
                     ui { setApiStatus(message) }
                 }
+                if (::premium.isInitialized) premium.atualizarAutomatico()
                 timer.postDelayed(this, 5000)
             }
         }
@@ -81,8 +82,8 @@ class MainActivity : Activity() {
         tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         card.addView(tabs)
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val connectionPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
+        val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         card.addView(panel); card.addView(connectionPanel)
         fun showTab(connections: Boolean) {
             if (connections == tabConexoes && panel.visibility == View.VISIBLE && !connections) return
@@ -109,7 +110,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("Versão 1.0-dev17", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev18", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) {
             line("Existe uma instalação externa selecionada. Os arquivos não serão apagados.", 14f, 0xffd3eeee.toInt())
@@ -140,7 +141,7 @@ class MainActivity : Activity() {
         line("O código e o QR dependem da API. A conexão assistida por código requer acessibilidade habilitada.", 14f, 0xff8aabb3.toInt())
         conexoes = Conexoes(this, connectionPanel, worker)
         premium.render()
-        permissionSection = LinearLayout(this).apply {
+        permissionSection = LayoutEspacado(this).apply {
             orientation = LinearLayout.VERTICAL
             panel.addView(this)
         }
@@ -292,7 +293,8 @@ class MainActivity : Activity() {
         val power = getSystemService(PowerManager::class.java)
         val batteryRestricted = !power.isIgnoringBatteryOptimizations(packageName)
         val accessibilityMissing = !AssistenteAcessibilidade.habilitado(this)
-        if (!missingInternet && !notificationsMissing && !batteryRestricted && !accessibilityMissing) return
+        val storageMissing = if (Build.VERSION.SDK_INT >= 30) !android.os.Environment.isExternalStorageManager() else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        if (!missingInternet && !notificationsMissing && !batteryRestricted && !accessibilityMissing && !storageMissing) return
         permissionSection.addView(TextView(this).apply {
             text = "AJUSTES NECESSÁRIOS"; textSize = 17f; setTextColor(0xffb5fb2a.toInt())
         })
@@ -311,6 +313,14 @@ class MainActivity : Activity() {
         if (batteryRestricted) shortcut("AJUSTAR BATERIA", "Pode ajudar a reduzir interrupções. O Android ainda pode encerrar o processo; esta opção pode aumentar o consumo de bateria.") {
             openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
         }
+        if (storageMissing) shortcut("PERMITIR LEITURA DA LICENÇA", "Necessário para acompanhar automaticamente o arquivo de licença compartilhado da Central.") {
+            AlertDialog.Builder(this).setTitle("Acesso a arquivos")
+                .setMessage("Para acompanhar automaticamente o arquivo .mode-system.log criado pela Central, o Android pode solicitar acesso a todos os arquivos. O WCA usará esse acesso para ler o estado da licença; ele não modificará o arquivo da Central. Você pode não conceder, mas nesse caso o estado compartilhado pode não ser detectado.")
+                .setNegativeButton("AGORA NÃO", null).setPositiveButton("CONTINUAR") { _, _ ->
+                    if (Build.VERSION.SDK_INT >= 30) openSettings(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+                    else requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 101)
+                }.show()
+        }
         if (accessibilityMissing) shortcut("ATIVAR ACESSIBILIDADE", "Habilita o Assistente WCA nas configurações do Android.") {
             AlertDialog.Builder(this)
                 .setTitle("Acessibilidade do WCA")
@@ -319,15 +329,16 @@ class MainActivity : Activity() {
                 .setPositiveButton("ABRIR CONFIGURAÇÕES") { _, _ -> openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 .show()
         }
-        // Nenhuma permissão de arquivos é necessária para os dados privados atuais.
     }
     override fun onResume() {
         super.onResume()
         if (::permissionSection.isInitialized) atualizarPermissoes()
+        if (::premium.isInitialized) premium.atualizarAutomatico()
     }
     @Deprecated("Android permission callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101) { atualizarPermissoes(); if (::premium.isInitialized) premium.atualizarAutomatico() }
         if (requestCode == notificationPermissionRequest) {
             atualizarPermissoes()
             if (apiOnlineReported && Notificacoes.ativadas(this)) Notificacoes.apiRespondeu(this)
@@ -338,7 +349,6 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == Activity.RESULT_OK) data?.data?.let {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
-            if (requestCode == Premium.REQUEST_LICENSE) premium.receberLicenca(it)
         }
     }
     override fun onDestroy() { timer.removeCallbacks(poll); worker.shutdown(); super.onDestroy() }

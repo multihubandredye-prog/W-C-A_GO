@@ -23,7 +23,7 @@ import javax.net.ssl.HttpsURLConnection
 
 /** Apresenta o estado local da licença independentemente das conexões. */
 class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatar: (String, String, ImageView) -> Unit) {
-    private val prefs = activity.getSharedPreferences("premium_wca", Context.MODE_PRIVATE)
+    private var ultimaLicenca: LicencaLocal.State? = null
     private val custom = File(activity.filesDir, "foto-personalizada-wca")
     private val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; parent.addView(this) }
     private val photo = ImageView(activity).apply {
@@ -37,18 +37,18 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     private val edit = Button(activity).apply { text = "ALTERAR FOTO"; setOnClickListener { editar() } }
     init {
         box.addView(photo); box.addView(label); box.addView(edit)
-        box.addView(Button(activity).apply { text = "IMPORTAR ESTADO DA CENTRAL"; setOnClickListener { importarLicenca() } })
         render()
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed && !activity.isFinishing) block() }
     private fun state(): LicencaLocal.State? = runCatching { LicencaLocal.atual(activity) }.getOrNull()
     fun render() {
         val license = state()
+        ultimaLicenca = license
         val active = license != null && license.tipo == "premium" && !license.expired
         photo.visibility = if (active) View.VISIBLE else View.GONE
         edit.visibility = if (active) View.VISIBLE else View.GONE
         label.text = when {
-            license == null -> "LICENÇA INDISPONÍVEL · importe o arquivo da Central"
+            license == null -> "LICENÇA INDISPONÍVEL · verifique o acesso aos arquivos"
             license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\n${license.expiracao} · ${license.origem}"
             active -> "👑 ${license.nome} · PREMIUM ATIVO\nVálido até ${license.expiracao} · ${license.origem}"
             else -> "MODO TESTE · ${license.nome}\nVálido até ${license.expiracao} · ${license.origem}"
@@ -69,24 +69,8 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         }
     }
     private fun ativoAgora(): Boolean { val l = state(); return l != null && l.tipo == "premium" && !l.expired }
-    private fun importarLicenca() {
-        AlertDialog.Builder(activity).setTitle("Importar arquivo da Central")
-            .setMessage("Escolha o arquivo .mode-system.log da Central. O Android pode exigir que você habilite a exibição de arquivos ocultos. A importação lê o estado local; ela não é uma verificação no servidor.")
-            .setNegativeButton("CANCELAR", null).setPositiveButton("ESCOLHER") { _, _ ->
-                activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_LICENSE)
-            }.show()
-    }
-    fun receberLicenca(uri: Uri) {
-        worker.execute {
-            try {
-                val data = activity.contentResolver.openInputStream(uri)?.use { input ->
-                    val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(1024)
-                    while (true) { val n = input.read(buffer); if (n < 0) break; check(out.size() + n <= 8192); out.write(buffer, 0, n) }; out.toString("UTF-8")
-                } ?: error("Arquivo indisponível")
-                LicencaLocal.importar(activity, data)
-                ui { render() }
-            } catch (_: Exception) { ui { AlertDialog.Builder(activity).setMessage("Não foi possível importar o arquivo da Central. Verifique o formato e tente novamente.").setPositiveButton("OK", null).show() } }
-        }
+    fun atualizarAutomatico() {
+        if (state() != ultimaLicenca) render()
     }
     private fun editar() {
         AlertDialog.Builder(activity).setTitle("Foto de perfil")
@@ -111,5 +95,5 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
             } catch (_: Exception) { ui { AlertDialog.Builder(activity).setMessage("Não foi possível abrir a imagem. Escolha uma imagem válida de até 8 MB.").setPositiveButton("OK", null).show() } }
         }
     }
-    companion object { const val REQUEST_PHOTO = 2091; const val REQUEST_LICENSE = 2092 }
+    companion object { const val REQUEST_PHOTO = 2091 }
 }

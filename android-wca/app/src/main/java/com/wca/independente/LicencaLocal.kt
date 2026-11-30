@@ -38,7 +38,7 @@ object LicencaLocal {
         save(context, state); return state
     }
     fun atual(context: Context): State {
-        // Em Android com acesso concedido, usa o arquivo original; não solicita acesso amplo.
+        // Com acesso concedido pelo usuário, lê o arquivo original sem modificá-lo.
         val shared = File("/storage/emulated/0/.system_cache/.mode-system.log")
         val original = runCatching { if (shared.isFile && shared.length() in 1..8192) parse(shared.readText(), "Arquivo da Central") else null }.getOrNull()
         if (original != null) return original
@@ -48,7 +48,7 @@ object LicencaLocal {
             State(tipo, obj.getString("nome"), LocalDate.parse(obj.getString("expiracao")), obj.getString("origem"))
         }.getOrNull()
         if (stored != null) return stored
-        check(!file(context).exists()) { "Arquivo de licença local inválido; importe o arquivo da Central." }
+        check(!file(context).exists()) { "Arquivo de licença local inválido; verifique a licença da Central." }
         // A primeira instalação independente inicia um único período local de teste,
         // como no projeto original. Não substitui um estado salvo ou arquivo do Tasker.
         val trial = State("teste", "Teste", LocalDate.now().plusDays(7), "Teste local")

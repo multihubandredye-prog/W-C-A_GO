@@ -33,13 +33,14 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v, s)
     def test_card_matches_central_animation_timing(self):
         s=(BASE/'java/com/wca/independente/CartaoAnimado.kt').read_text()
-        self.assertIn('duration = 5000', s)
-        self.assertIn('addUpdateListener', s)
+        self.assertIn('5_000_000_000L', s)
+        self.assertIn('postFrameCallback', s)
+        self.assertIn('removeFrameCallback', s)
         self.assertIn('Color.TRANSPARENT', s)
     def test_license_is_local_and_photo_is_private(self):
         s=(BASE/'java/com/wca/independente/Premium.kt').read_text()
         l=(BASE/'java/com/wca/independente/LicencaLocal.kt').read_text()
-        for v in ('IMPORTAR ESTADO DA CENTRAL', 'ACTION_OPEN_DOCUMENT', 'android.util.AtomicFile(custom)', 'LicencaLocal.atual(activity)'):
+        for v in ('atualizarAutomatico()', 'ACTION_OPEN_DOCUMENT', 'android.util.AtomicFile(custom)', 'LicencaLocal.atual(activity)'):
             self.assertIn(v, s)
         for v in ('.mode-system.log', 'MODO', 'plusDays(7)', 'check(!file(context).exists())'):
             self.assertIn(v, l)

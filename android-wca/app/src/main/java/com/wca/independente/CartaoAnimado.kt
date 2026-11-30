@@ -1,8 +1,7 @@
 package com.wca.independente
 
 import android.content.Context
-import android.animation.ValueAnimator
-import android.view.animation.LinearInterpolator
+import android.view.Choreographer
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -13,17 +12,32 @@ import android.view.View
 import android.widget.LinearLayout
 
 /** Borda luminosa inspirada no contêiner da Central, desenhada sem recursos externos. */
-class CartaoAnimado(context: Context) : LinearLayout(context) {
+class CartaoAnimado(context: Context) : LayoutEspacado(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = resources.displayMetrics.density
     private var angle = 0f
-    private val spin = ValueAnimator.ofFloat(0f, 360f).apply {
-        duration = 5000; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
-        addUpdateListener { angle = it.animatedValue as Float; invalidate() }
+    private var running = false
+    private var lastFrame = 0L
+    private val frames = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!running) return
+            if (frameTimeNanos - lastFrame >= 30_000_000L) {
+                lastFrame = frameTimeNanos
+                angle = (frameTimeNanos % 5_000_000_000L) * 360f / 5_000_000_000f
+                invalidate()
+            }
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+    private fun updateFrames() {
+        val shouldRun = isAttachedToWindow && windowVisibility == View.VISIBLE
+        if (shouldRun && !running) { running = true; Choreographer.getInstance().postFrameCallback(frames) }
+        else if (!shouldRun && running) { running = false; Choreographer.getInstance().removeFrameCallback(frames) }
     }
     init { orientation = VERTICAL; setWillNotDraw(false); val p = (18*density).toInt(); setPadding(p,p,p,p) }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (!spin.isStarted) spin.start() }
-    override fun onDetachedFromWindow() { spin.cancel(); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); updateFrames() }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); updateFrames() }
+    override fun onDetachedFromWindow() { running = false; Choreographer.getInstance().removeFrameCallback(frames); super.onDetachedFromWindow() }
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val r = RectF(density, density, width-density, height-density)

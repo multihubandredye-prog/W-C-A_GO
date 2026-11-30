@@ -32,8 +32,8 @@ import java.util.concurrent.ExecutorService
 
 /** Ações de pareamento só ocorrem após escolha explícita do usuário. */
 class Conexoes(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService) {
-    private val panel = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; parent.addView(this) }
-    private val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val panel = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL; parent.addView(this) }
+    private val list = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL }
     private val status = text("Aguardando consulta à API.", 14f)
     private val title = text("CONEXÕES WHATSAPP", 17f, 0xffb5fb2a.toInt())
     private var busy = false

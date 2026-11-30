@@ -10,8 +10,12 @@ class PermissoesTest(unittest.TestCase):
     def test_only_current_required_permissions_declared(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
         names = {x.get(A+'name') for x in root.findall('uses-permission')}
-        self.assertEqual(names, {'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE'})
-        self.assertNotIn('android.permission.MANAGE_EXTERNAL_STORAGE', names)
+        self.assertEqual(names, {'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE', 'android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.READ_EXTERNAL_STORAGE'})
+        read = next(x for x in root.findall('uses-permission') if x.get(A+'name') == 'android.permission.READ_EXTERNAL_STORAGE')
+        self.assertEqual(read.get(A+'maxSdkVersion'), '29')
+        ui = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
+        self.assertIn('if (storageMissing) shortcut', ui)
+        self.assertIn('não modificará o arquivo da Central', ui)
     def test_buttons_are_conditioned_and_resume_rechecks(self):
         src = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
         for value in ['if (missingInternet) shortcut', 'if (notificationsMissing) shortcut', 'if (batteryRestricted) shortcut', 'if (accessibilityMissing) shortcut', 'AssistenteAcessibilidade.habilitado(this)', 'ACTION_ACCESSIBILITY_SETTINGS', 'isIgnoringBatteryOptimizations(packageName)', 'Notificacoes.ativadas(this)', 'onResume()', 'requestPermissions(', 'ACTION_APP_NOTIFICATION_SETTINGS', 'ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS']:
