@@ -2,6 +2,9 @@ package com.wca.independente
 
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.Button
@@ -33,9 +36,10 @@ class MainActivity : Activity() {
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         line("WCA INDEPENDENTE", 24f, 0xffb5fb2a.toInt())
-        line("Prévia de desenvolvimento • 1.0-dev2", 15f, 0xffd3eeee.toInt())
+        line("Prévia de desenvolvimento • 1.0-dev3", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam apenas neste aplicativo.", 15f, 0xffd3eeee.toInt())
+        line("Pasta privada: ${applicationContext.filesDir.absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
         status = line("Verificando arquivos locais…", 14f, 0xffd3eeee.toInt())
         install = Button(this).apply {
             text = "PREPARAR ARQUIVOS DA API"
@@ -46,6 +50,16 @@ class MainActivity : Activity() {
         line("WHATSAPP NO APARELHO", 17f, 0xffb5fb2a.toInt())
         line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
         line("Seleção, conexão e cliques automáticos ainda não foram implementados. O aplicativo não acessa nem controla o WhatsApp nesta versão.", 14f, 0xff8aabb3.toInt())
+        line("PERMISSÕES", 17f, 0xffb5fb2a.toInt())
+        line("Nesta prévia, o acesso à internet é concedido na instalação. A acessibilidade ainda não foi implementada; nenhum clique automático é feito.", 14f, 0xffd3eeee.toInt())
+        Button(this).apply {
+            text = "ABRIR CONFIGURAÇÕES DO APP"
+            setOnClickListener {
+                runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+                    .onFailure { status.text = "Não foi possível abrir as configurações do aplicativo." }
+            }
+            panel.addView(this)
+        }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(panel) })
         worker.execute {
             val message = runCatching { Preparacao.status(applicationContext) }.getOrElse { "Não foi possível verificar os arquivos locais." }

@@ -1,6 +1,6 @@
 # WCA independente — migração em andamento
 
-**Estado: protótipo de desenvolvimento (`1.0-dev2`).** Prepara e verifica arquivos da API, mas ainda não instala nem executa a API; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
+**Estado: protótipo de desenvolvimento (`1.0-dev3`).** Prepara e verifica arquivos da API, mas ainda não instala nem executa a API; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
 
 Este projeto Android é independente dos XMLs e dos HTMLs existentes, que permanecem intocados. `INVENTARIO.md` é gerado pelo script `tools/inventario.py`. A análise automática é inicial: os códigos de ações/eventos, HTMLs embutidos no XML, dependências externas e fluxos precisam de leitura e testes manuais antes de declarar paridade.
 
@@ -10,12 +10,12 @@ Este projeto Android é independente dos XMLs e dos HTMLs existentes, que perman
 - Etapa inicial opcional: detecta WhatsApp e Business por nome de pacote, encontra a última release estável CORE/FULL com ambos os binários e seus SHA-256, baixa e valida cópias para o diretório privado. Informa se os arquivos estão preparados; isso **não** inicia nem instala a API. Não copia, toca ou substitui arquivos do Tasker.
 - Download exige arm64-v8a, rede, HTTPS GitHub e SHA-256 fornecido pela release; bloqueia redirecionamentos fora dos hosts permitidos, limita tamanho e não substitui pacotes previamente guardados.
 - Inventário reproduzível das tarefas, perfis, cenas e chamadas explícitas da ponte nas versões atuais dos HTMLs.
-- Workflow manual que compila um **artefato de desenvolvimento**, sem tag nem publicação em Releases. O debug usa assinatura temporária; não é garantia de atualização sobre builds posteriores.
+- Workflow manual que compila um **artefato de desenvolvimento**, sem tag nem publicação em Releases. A pré-release é assinada por chave persistente obtida de secrets do GitHub; a migração da prévia anterior de debug pode exigir desinstalação uma única vez.
 - Referência analisada: NOTAS-GL usa WebView com uma ponte assíncrona JavaScript/Kotlin e prepara assets sem editar HTML original. O WCA tem desafios adicionais (API Go/FFmpeg, serviço de longa duração, webhook, receiver, armazenamento e permissões). O modelo não foi copiado como se já resolvesse esses pontos.
 
 ## Compilação local
 
-Requer JDK 17, SDK Android 35 e acesso às dependências. Em `android-wca/` execute `./gradlew assembleDebug`. O resultado é um APK de desenvolvimento em `app/build/outputs/apk/debug/`. Testes do inventário: `python3 -m unittest discover -s android-wca/tools -p 'test_*.py'` na raiz do repositório. Nunca use a chave do NOTAS-GL: um APK de produção necessita de assinatura própria e persistente, mantida como segredo.
+Requer JDK 17, SDK Android 35 e acesso às dependências. Em `android-wca/` execute `./gradlew assembleDebug`. O resultado é um APK de desenvolvimento em `app/build/outputs/apk/debug/`. Testes do inventário: `python3 -m unittest discover -s android-wca/tools -p 'test_*.py'` na raiz do repositório. Nunca use a chave do NOTAS-GL. A chave própria do WCA é fornecida por `WCA_APK_KEYSTORE_PATH`, `WCA_APK_STORE_PASSWORD`, `WCA_APK_KEY_ALIAS` e `WCA_APK_KEY_PASSWORD`; ela e suas senhas precisam de backup seguro fora do repositório. Build release sem chave configurada não constitui APK instalável assinado.
 
 ## Plano de migração e bloqueios
 
