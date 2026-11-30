@@ -32,9 +32,9 @@ jobs:
           from pathlib import Path
           p=Path('android-wca/app/build.gradle.kts')
           s=p.read_text()
-          old='applicationId = "com.wca.independente"'
+          old='applicationId = "com.wca.testeicone"'
           assert s.count(old)==1
-          p.write_text(s.replace(old,'applicationId = "com.wca.testeicone"'))
+          p.write_text(s.replace(old,'applicationId = "com.wca.iconecomparacao"'))
           PYCODE
       - name: Compilar diagnóstico sem alterar o APK principal
         working-directory: android-wca
