@@ -156,6 +156,8 @@ object ApiLocal {
             return@synchronized "API OFFLINE — não foi possível iniciar o binário neste Android: ${e.message ?: "erro"}."
         }
         process = p
+        // O comando do Tasker usa </dev/null; não deixar stdin aguardando a Activity.
+        runCatching { p.outputStream.close() }
         // Não persistimos nem exibimos logs brutos, que podem conter números e credenciais.
         // Guardamos somente categorias predefinidas e o código de saída.
         val diagnostic = java.util.concurrent.atomic.AtomicReference<String?>(null)

@@ -60,6 +60,20 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('gravity = android.view.Gravity.CENTER_VERTICAL', m)
         self.assertIn('force: Boolean = false', c)
         self.assertIn('!force && existing != null', c)
+    def test_pairing_monitors_only_confirmed_and_preserves_records(self):
+        s=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
+        r=(BASE/'java/com/wca/independente/RegistroDispositivos.kt').read_text()
+        for v in ('acompanharConexao(id, dialog)', 'd.optString("id") == id', 'equals("logged_in", true)', 'pairingGeneration', 'aoConectar()', 'job(refreshAfter = true)'):
+            self.assertIn(v, s)
+        for v in ('AtomicFile(file)', 'if (connected.isEmpty()) return@synchronized', 'is_principal', 'list.put(', 'JSONArray(file.readText())'):
+            self.assertIn(v, r)
+        self.assertNotIn('delete', r)
+    def test_premium_crown_and_stars(self):
+        s=(BASE/'java/com/wca/independente/BoasVindasPremium.kt').read_text()
+        p=(BASE/'java/com/wca/independente/Premium.kt').read_text()
+        for v in ('2.5', '1.6', '✦', '✧', '👑'):
+            self.assertIn(v, s)
+        self.assertNotIn('${license.origem}', p)
     def test_legacy_external_data_is_preserved(self):
         p=(BASE/'java/com/wca/independente/Preparacao.kt').read_text()
         a=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()

@@ -113,7 +113,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("Versão 1.0-dev19", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev20", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) {
             line("Existe uma instalação externa selecionada. Os arquivos não serão apagados.", 14f, 0xffd3eeee.toInt())
@@ -142,7 +142,7 @@ class MainActivity : Activity() {
         line("WHATSAPP NO APARELHO", 17f, 0xffb5fb2a.toInt())
         line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
         line("O código e o QR dependem da API. A conexão assistida por código requer acessibilidade habilitada.", 14f, 0xff8aabb3.toInt())
-        conexoes = Conexoes(this, connectionPanel, worker)
+        conexoes = Conexoes(this, connectionPanel, worker) { trocarAba?.invoke(true) }
         premium.render()
         permissionSection = LayoutEspacado(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -354,5 +354,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { timer.removeCallbacks(poll); worker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { timer.removeCallbacks(poll); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); super.onDestroy() }
 }

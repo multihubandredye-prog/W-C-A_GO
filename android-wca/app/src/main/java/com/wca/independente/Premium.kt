@@ -52,10 +52,11 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         contentDescription = "Editar foto de perfil"; isClickable = true; isFocusable = true; setOnClickListener { editar() }
         elevation = dp(4).toFloat()
     }
+    private val welcome = BoasVindasPremium(activity).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(74)); visibility = View.GONE }
     private val label = TextView(activity).apply { gravity = Gravity.CENTER; textSize = 17f; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,dp(18)) }
     init {
         photoWrap.addView(photo); photoWrap.addView(edit)
-        box.addView(photoWrap); box.addView(label)
+        box.addView(photoWrap); box.addView(welcome); box.addView(label)
         render()
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed && !activity.isFinishing) block() }
@@ -65,11 +66,13 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         ultimaLicenca = license
         val active = license != null && license.tipo == "premium" && !license.expired
         photoWrap.visibility = if (active) View.VISIBLE else View.GONE
+        welcome.visibility = if (active) View.VISIBLE else View.GONE
+        if (active) welcome.nome = license?.nome.orEmpty()
         label.text = when {
             license == null -> "LICENÇA INDISPONÍVEL · verifique o acesso aos arquivos"
-            license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\n${license.expiracao} · ${license.origem}"
-            active -> "👑 ${license.nome} · PREMIUM ATIVO\nVálido até ${license.expiracao} · ${license.origem}"
-            else -> "MODO TESTE · ${license.nome}\nVálido até ${license.expiracao} · ${license.origem}"
+            license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\n${license.expiracao}"
+            active -> "PREMIUM ATIVO\nVálido até ${license.expiracao}"
+            else -> "MODO TESTE · ${license.nome}\nVálido até ${license.expiracao}"
         }
         if (active) {
             val picture = if (custom.isFile) BitmapFactory.decodeFile(custom.absolutePath) else null

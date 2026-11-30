@@ -16,6 +16,7 @@ class ServicoApi : Service() {
     private val executor = Executors.newSingleThreadScheduledExecutor()
     @Volatile private var encerrando = false
     private var falhas = 0
+    private var proximaTentativa = 0L
     private val channel = "wca_api_foreground"
     override fun onCreate() {
         super.onCreate()
@@ -36,13 +37,14 @@ class ServicoApi : Service() {
         if (encerrando) return
         try {
             var estado = ApiLocal.status(applicationContext)
-            if (estado.startsWith("API OFFLINE") && falhas < 3) {
+            if (estado.startsWith("API OFFLINE") && android.os.SystemClock.elapsedRealtime() >= proximaTentativa) {
                 estado = ApiLocal.iniciar(applicationContext) { }
-                if (estado.startsWith("API ONLINE")) falhas = 0 else falhas++
+                if (estado.startsWith("API ONLINE")) { falhas = 0; proximaTentativa = 0L }
+                else { falhas++; proximaTentativa = android.os.SystemClock.elapsedRealtime() + minOf(300_000L, 30_000L * (1L shl minOf(falhas - 1, 3))) }
             } else if (estado.startsWith("API ONLINE")) falhas = 0
             val texto = when {
                 estado.startsWith("API ONLINE") -> "API online. Toque para abrir o WCA."
-                falhas >= 3 -> "API indisponível. Abra o WCA para verificar."
+                falhas >= 3 -> "API indisponível; nova tentativa em breve."
                 else -> "API indisponível; verificando novamente."
             }
             getSystemService(NotificationManager::class.java).notify(3001, notificacao(texto))

@@ -31,13 +31,16 @@ import org.json.JSONObject
 import java.util.concurrent.ExecutorService
 
 /** Ações de pareamento só ocorrem após escolha explícita do usuário. */
-class Conexoes(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService) {
+class Conexoes(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val aoConectar: () -> Unit) {
     private val panel = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL; parent.addView(this) }
     private val list = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL }
     private val status = text("Aguardando consulta à API.", 14f)
     private val title = text("CONEXÕES WHATSAPP", 17f, 0xffb5fb2a.toInt())
     private var busy = false
     private var currentDevices: List<JSONObject> = emptyList()
+    private val monitor = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pairingGeneration = 0
+    fun encerrar() { pairingGeneration++; monitor.removeCallbacksAndMessages(null) }
     fun ocupado(): Boolean = busy
     init {
         panel.addView(title); panel.addView(status); panel.addView(list)
@@ -50,12 +53,12 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         this.text = value; textSize = size; setTextColor(color)
         setPadding(0, 8, 0, 8)
     }
-    private fun job(operation: () -> Unit) {
+    private fun job(refreshAfter: Boolean = false, operation: () -> Unit) {
         if (busy) return
         busy = true
         worker.execute {
             try { operation() } catch (e: Exception) { ui { status.text = "Não foi possível concluir: ${e.message ?: "erro"}" } }
-            finally { ui { busy = false } }
+            finally { ui { busy = false; if (refreshAfter) atualizar(false) } }
         }
     }
     fun atualizar(silencioso: Boolean = false) {
@@ -65,10 +68,11 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             val json = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")
             val devices = json.optJSONArray("results") ?: org.json.JSONArray()
             val data = (0 until devices.length()).map { devices.getJSONObject(it) }
+            val saved = runCatching { RegistroDispositivos.sincronizar(activity.applicationContext, devices) }.isSuccess
             ui {
                 list.removeAllViews()
                 currentDevices = data.map { JSONObject(it.toString()) }
-                status.text = if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else "Conexões nesta API: ${data.size}"
+                status.text = if (!saved) "Não foi possível atualizar o arquivo local de conexões; os dados anteriores foram preservados." else if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else "Conexões nesta API: ${data.size}"
                 data.forEach { device ->
                     val id = device.optString("id")
                     if (id.isBlank()) return@forEach
@@ -157,10 +161,10 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         card.addView(text("Será criado um novo dispositivo nesta API. Nenhuma sessão existente será removida. Continuar?", 14f))
         card.addView(Button(activity).apply { text = "CRIAR"; setOnClickListener {
             dialog.dismiss(); status.text = "Criando conexão…"
-            job {
+            job(refreshAfter = true) {
                 val result = ApiLocal.requisicao(activity.applicationContext, "POST", "/devices", body = "{}").optJSONObject("results")
                 check(!result?.optString("id").isNullOrBlank()) { "A API não retornou o identificador." }
-                ui { status.text = "Conexão criada. Toque em atualizar para selecionar código ou QR." }
+                ui { status.text = "Conexão criada. Atualizando a lista…" }
             }
         } })
         card.addView(Button(activity).apply { text = "CANCELAR"; setOnClickListener { dialog.dismiss() } })
@@ -197,13 +201,13 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 val result = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login-with-code?phone=$encoded", id).optJSONObject("results")
                 val code = result?.optString("pair_code").orEmpty()
                 check(code.matches(Regex("[A-Za-z0-9-]{6,20}"))) { "A API não retornou um código válido." }
-                ui { mostrarCodigo(code) }
+                ui { mostrarCodigo(id, code) }
             }
         } })
         card.addView(Button(activity).apply { text = "CANCELAR"; setOnClickListener { dialog.dismiss() } })
         dialog.show()
     }
-    private fun mostrarCodigo(code: String) {
+    private fun mostrarCodigo(id: String, code: String) {
         status.text = "Código recebido. A conclusão depende da confirmação no WhatsApp."
         val (dialog, card) = modal("CÓDIGO DE CONEXÃO")
         val message = text(code, 28f, 0xffb5fb2a.toInt()).apply { gravity = android.view.Gravity.CENTER; setTextIsSelectable(true) }
@@ -221,8 +225,40 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 AssistenteAcessibilidade.cancelarAssistencia()
             }
         }
-        dialog.setOnDismissListener { expiration.removeCallbacks(expired); AssistenteAcessibilidade.cancelarAssistencia() }
-        dialog.show(); expiration.postDelayed(expired, 30_000)
+        dialog.setOnDismissListener { pairingGeneration++; expiration.removeCallbacks(expired); AssistenteAcessibilidade.cancelarAssistencia() }
+        dialog.show(); expiration.postDelayed(expired, 30_000); acompanharConexao(id, dialog)
+    }
+    private fun acompanharConexao(id: String, dialog: Dialog) {
+        val generation = ++pairingGeneration
+        val deadline = android.os.SystemClock.elapsedRealtime() + 120_000L
+        val tick = object : Runnable {
+            override fun run() {
+                if (generation != pairingGeneration || !dialog.isShowing) return
+                if (android.os.SystemClock.elapsedRealtime() >= deadline) { status.text = "Não foi possível confirmar a conexão no prazo. Atualize a lista."; return }
+                worker.execute {
+                    var connected = false
+                    var saved = true
+                    try {
+                        val json = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")
+                        val arr = json.optJSONArray("results") ?: org.json.JSONArray()
+                        connected = (0 until arr.length()).any {
+                            val d = arr.getJSONObject(it)
+                            d.optString("id") == id && d.optString("state").equals("logged_in", true) && d.optString("jid").let { jid -> jid.isNotBlank() && jid != "null" }
+                        }
+                        if (connected) saved = runCatching { RegistroDispositivos.sincronizar(activity.applicationContext, arr) }.isSuccess
+                    } catch (_: Exception) { /* Aguarda; falha de consulta não prova conexão. */ }
+                    ui {
+                        if (generation != pairingGeneration || !dialog.isShowing) return@ui
+                        if (connected) {
+                            dialog.dismiss()
+                            status.text = if (saved) "WhatsApp conectado." else "Conectado, mas não foi possível salvar a lista local."
+                            aoConectar(); monitor.post { atualizar(false) }
+                        } else monitor.postDelayed(this, 1600)
+                    }
+                }
+            }
+        }
+        monitor.postDelayed(tick, 1200)
     }
     private fun copiarCodigo(code: String) {
         val clipboard = activity.getSystemService(ClipboardManager::class.java)
@@ -308,8 +344,10 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     ui {
                         status.text = "QR gerado. Consulte novamente as conexões após a confirmação."
                         val image = ImageView(activity).apply { setImageBitmap(bitmap); adjustViewBounds = true; layoutParams = ViewGroup.LayoutParams(-1, -2) }
-                        AlertDialog.Builder(activity).setTitle("QR Code${if (seconds > 0) " • válido por aproximadamente $seconds s" else ""}")
-                            .setView(image).setPositiveButton("FECHAR", null).show()
+                        val dialog = AlertDialog.Builder(activity).setTitle("QR Code${if (seconds > 0) " • válido por aproximadamente $seconds s" else ""}")
+                            .setView(image).setPositiveButton("FECHAR", null).create()
+                        dialog.setOnDismissListener { pairingGeneration++ }
+                        dialog.show(); acompanharConexao(id, dialog)
                     }
                 }
             }.show()
