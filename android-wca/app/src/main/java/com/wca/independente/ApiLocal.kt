@@ -13,6 +13,7 @@ import java.security.SecureRandom
 object ApiLocal {
     private const val PORT = 3000
     private var process: Process? = null
+    private var lastStartupFailure: String? = null
     private val lock = Any()
     private fun credential(context: Context): String {
         val p = context.getSharedPreferences("api_local", Context.MODE_PRIVATE)
@@ -84,7 +85,7 @@ object ApiLocal {
         Socket().use { it.connect(InetSocketAddress("127.0.0.1", PORT), 500) }; true
     } catch (_: Exception) { false }
     fun status(context: Context): String = synchronized(lock) {
-        val p = process ?: return@synchronized "API OFFLINE — ainda não iniciada pelo aplicativo."
+        val p = process ?: return@synchronized (lastStartupFailure ?: "API OFFLINE — ainda não iniciada pelo aplicativo.")
         if (!p.isAlive) { process = null; return@synchronized "API OFFLINE — processo encerrado." }
         if (responding(context)) "API ONLINE — processo local respondeu autenticado."
         else "API INICIANDO ou indisponível — aguardando resposta."
@@ -138,6 +139,7 @@ object ApiLocal {
         val existing = process
         if (existing != null && existing.isAlive) return@synchronized status(context)
         process = null
+        lastStartupFailure = null
         if (isOccupied()) return@synchronized "API OFFLINE — porta 3000 já está em uso. Nenhum processo foi alterado."
         report("Verificando arquivos preparados…")
         val binDir = Preparacao.pastaPreparada(context) ?: return@synchronized "API OFFLINE — prepare os arquivos primeiro."
@@ -154,12 +156,39 @@ object ApiLocal {
             return@synchronized "API OFFLINE — não foi possível iniciar o binário neste Android: ${e.message ?: "erro"}."
         }
         process = p
-        // Consumir stdout sem gravar dados potencialmente sensíveis em log.
-        Thread {
-            try { p.inputStream.use { stream -> val bytes = ByteArray(4096); while (stream.read(bytes) >= 0) {} } } catch (_: Exception) {}
+        // Não persistimos nem exibimos logs brutos, que podem conter números e credenciais.
+        // Guardamos somente categorias predefinidas e o código de saída.
+        val diagnostic = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val logReader = Thread {
+            try {
+                p.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        val lower = line.lowercase(java.util.Locale.ROOT)
+                        val known = when {
+                            "permission denied" in lower || "operation not permitted" in lower -> "permissão ou execução negada pelo sistema"
+                            "exec format error" in lower || "not a valid elf" in lower || "bad elf" in lower -> "binário incompatível com o aparelho"
+                            "database is locked" in lower || "database is busy" in lower -> "banco de dados ocupado"
+                            "readonly database" in lower || "read-only database" in lower -> "banco de dados somente leitura"
+                            "no space left on device" in lower -> "armazenamento cheio"
+                            "address already in use" in lower -> "porta em uso"
+                            "library" in lower && ("not found" in lower || "cannot locate" in lower) -> "biblioteca necessária não encontrada"
+                            else -> null
+                        }
+                        if (known != null) diagnostic.compareAndSet(null, known)
+                    }
+                }
+            } catch (_: Exception) { }
         }.apply { isDaemon = true; start() }
         for (i in 0 until 20) {
-            if (!p.isAlive) { process = null; return@synchronized "API OFFLINE — o processo encerrou na inicialização. O Android pode ter bloqueado o binário baixado." }
+            if (!p.isAlive) {
+                process = null
+                runCatching { logReader.join(500) }
+                val code = runCatching { p.exitValue().toString() }.getOrDefault("desconhecido")
+                val reason = diagnostic.get()?.let { " Possível causa: $it." } ?: " Causa não identificada pelo diagnóstico seguro."
+                val message = "API OFFLINE — processo encerrou na inicialização (código $code).$reason"
+                lastStartupFailure = message
+                return@synchronized message
+            }
             if (responding(context)) return@synchronized "API ONLINE — processo local respondeu autenticado."
             try { Thread.sleep(750) } catch (_: InterruptedException) {
                 p.destroy(); process = null; Thread.currentThread().interrupt()

@@ -12,6 +12,12 @@ class ApiSafetyTest(unittest.TestCase):
             self.assertIn(value, s)
         self.assertNotIn('net.dinglisch.android.taskerm/files', s)
         self.assertNotIn('ProcessBuilder("/system/bin/sh"', s)
+    def test_diagnostics_do_not_expose_process_output(self):
+        s = (BASE / 'java/com/wca/independente/ApiLocal.kt').read_text()
+        self.assertIn('p.exitValue()', s)
+        self.assertIn('diagnostic.compareAndSet', s)
+        self.assertNotIn('logcat', s)
+        self.assertNotIn('append(line)', s)
     def test_cleartext_only_loopback(self):
         root = ET.parse(BASE / 'res/xml/network_security_config.xml').getroot()
         self.assertEqual(root.find('base-config').get('cleartextTrafficPermitted'), 'false')
@@ -23,6 +29,6 @@ class ApiSafetyTest(unittest.TestCase):
         s = (ROOT / 'android-wca/app/build.gradle.kts').read_text()
         self.assertIn('applicationId = "com.wca.independente"', s)
         self.assertIn('signingConfig = signingConfigs.getByName("wcaRelease")', s)
-        self.assertIn('versionCode = 13', s)
+        self.assertIn('versionCode = 14', s)
 
 if __name__ == '__main__': unittest.main()
