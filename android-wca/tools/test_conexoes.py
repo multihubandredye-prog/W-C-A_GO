@@ -187,6 +187,15 @@ class ConexoesTest(unittest.TestCase):
         for v in ('SEU NÚMERO PRINCIPAL', 'será enviado ao serviço de avaliações', 'PUBLICAR AVALIAÇÃO', 'EXCLUIR', 'EDITAR'):
             self.assertIn(v,html)
         self.assertNotIn('innerHTML',html)
+    def test_review_reply_actions_and_pull_to_refresh(self):
+        review=(BASE/'java/com/wca/independente/Avaliacoes.kt').read_text()
+        html=(BASE/'assets/avaliacoes.html').read_text()
+        for v in ('"comment", "edit_reply", "delete_reply"', 'parentReplyId', 'replyId', 'optBoolean("mine")', 'forceDeveloper', '"likedBy"'):
+            self.assertIn(v,review)
+        for v in ("addEventListener('touchstart'", "addEventListener('touchmove'", "addEventListener('touchend'", 'expandedThreads', 'focusMessage', 'RESPONDER', 'replyCount'):
+            self.assertIn(v,html)
+        self.assertNotIn('id="reload"',html)
+        self.assertNotIn('window.confirm',html)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
