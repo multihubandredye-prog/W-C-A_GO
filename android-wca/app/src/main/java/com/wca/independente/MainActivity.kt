@@ -407,33 +407,12 @@ class MainActivity : Activity() {
             }.show()
     }
     private fun editarConfiguracao() {
-        worker.execute {
-            val file = java.io.File(Preparacao.raiz(applicationContext), "wca-runtime/.env")
-            val original = runCatching { check(file.isFile && file.length() in 1..262144); file.readText() }.getOrNull()
-            ui {
-                if (original == null) { DialogoWca.Builder(this).setMessage("A configuração ainda não existe. Instale e inicie a API primeiro.").setPositiveButton("OK", null).show(); return@ui }
-                val editor = android.widget.EditText(this).apply {
-                    setText(original); textSize = 13f; setTextColor(0xffd3eeee.toInt()); setSingleLine(false)
-                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                    gravity = android.view.Gravity.TOP; minLines = 12
-                }
-                DialogoWca.Builder(this).setTitle("Configurações da API")
-                    .setMessage("Edite com cuidado. A configuração pode conter credenciais. As alterações serão aplicadas após reiniciar a API.")
-                    .setView(editor).setNegativeButton("CANCELAR", null).setPositiveButton("SALVAR") { _, _ ->
-                        val text = editor.text.toString()
-                        if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 262144) {
-                            DialogoWca.Builder(this).setMessage("Configuração vazia ou muito grande; nada foi salvo.").setPositiveButton("OK", null).show()
-                        } else worker.execute {
-                            val ok = runCatching {
-                                check(file.isFile && file.readText() == original) { "A configuração mudou enquanto estava aberta." }
-                                val atomic = android.util.AtomicFile(file); val out = atomic.startWrite()
-                                try { out.write(text.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) } catch (e: Exception) { atomic.failWrite(out); throw e }
-                            }.isSuccess
-                            ui { DialogoWca.Builder(this).setMessage(if (ok) "Configuração salva. Reinicie a API para aplicar." else "Não foi possível salvar. A configuração anterior foi preservada.").setPositiveButton("OK", null).show() }
-                        }
-                    }.show()
-            }
-        }
+        ConfiguracoesApi(this, worker) {
+            if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false))
+                "A API está desabilitada; habilite-a para aplicar as configurações."
+            else runCatching { ApiLocal.reiniciar(applicationContext) { } }
+                .getOrElse { "A API não foi reiniciada: ${it.message.orEmpty()}" }
+        }.abrir()
     }
     private fun startPreparation() {
         install.isEnabled = false; startApi.isEnabled = false

@@ -103,8 +103,9 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('confirmarRemocao(id)', c)
         self.assertIn('wca_pausado', m)
         self.assertIn('wca_pausado', service)
-        self.assertIn('file.readText() == original', m)
-        self.assertIn('android.util.AtomicFile(file)', m)
+        cfg=(BASE/'java/com/wca/independente/ConfiguracoesApi.kt').read_text()
+        self.assertIn('file.readText() == original', cfg)
+        self.assertIn('AtomicFile(file)', cfg)
     def test_premium_and_reinstall_preserve_state_on_ambiguous_results(self):
         m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
         o=(BASE/'java/com/wca/independente/PremiumOnline.kt').read_text()
@@ -124,6 +125,15 @@ class ConexoesTest(unittest.TestCase):
         for v in ('check(arr.length() == 0)', 'RegistroDispositivos.temRegistros', 'mostrarCodigo(id, code, true)', 'if (automatico) escolherWhatsapp(code)', 'wca-select://choice/0'):
             self.assertIn(v, c)
         self.assertIn('getOrDefault(true)', r)
+    def test_structured_api_settings_are_restricted_and_safe(self):
+        cfg=(BASE/'java/com/wca/independente/ConfiguracoesApi.kt').read_text()
+        html=(BASE/'assets/configuracoes-api.html').read_text()
+        for v in ('fields.associateBy', 'Campo não permitido', 'file.readText() == original', 'matches <= 1', 'AtomicFile(file)', 'WHATSAPP_WEBHOOK_EVENTS', 'WHATSAPP_AUTO_ANSWER_CALL', 'WHATSAPP_WEBHOOK_ACK_DELIVERED', 'blockNetworkLoads = true'):
+            self.assertIn(v, cfg)
+        for v in ('SALVAR E REINICIAR', 'SALVAR CONFIGURAÇÕES?', 'ConfigBridge.salvar', "f.type==='eventos'"):
+            self.assertIn(v, html)
+        self.assertNotIn('APP_BASIC_AUTH', cfg)
+        self.assertNotIn('DB_URI', cfg)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
