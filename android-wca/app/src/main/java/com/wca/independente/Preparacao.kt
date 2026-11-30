@@ -11,7 +11,7 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
 
-/** Só prepara cópias verificadas; não executa binários e não toca no Tasker. */
+/** Prepara cópias verificadas sem tocar nos arquivos do Tasker. */
 object Preparacao {
     private const val REPO = "https://api.github.com/repos/multihubandredye-prog/W-C-A_GO/releases?per_page=30"
     private const val LIMIT = 200L * 1024 * 1024
@@ -121,11 +121,19 @@ object Preparacao {
             }
         }
     }.getOrDefault(false)
-    fun status(context: Context): String = synchronized(lock) {
+    fun pastaPreparada(context: Context): File? = synchronized(lock) {
         val parent = File(context.filesDir, "wca-core")
-        val valid = parent.listFiles()?.filter { it.isDirectory && it.name.startsWith("release-") && isValid(it) }?.maxByOrNull { it.lastModified() }
+        val preferred = context.getSharedPreferences("api_local", Context.MODE_PRIVATE).getLong("prepared_release_id", 0L)
+        if (preferred > 0) {
+            val chosen = File(parent, "release-$preferred")
+            if (chosen.isDirectory && isValid(chosen)) return@synchronized chosen
+        }
+        parent.listFiles()?.filter { it.isDirectory && it.name.startsWith("release-") && isValid(it) }?.maxByOrNull { it.lastModified() }
+    }
+    fun status(context: Context): String = synchronized(lock) {
+        val valid = pastaPreparada(context)
         if (valid == null) "Nenhum pacote verificado neste aplicativo."
-        else "Arquivos preparados: ${JSONObject(File(valid, "manifest.json").readText()).optString("tag", "versão desconhecida")}. A API ainda não foi iniciada."
+        else "Arquivos preparados: ${JSONObject(File(valid, "manifest.json").readText()).optString("tag", "versão desconhecida")}."
     }
     fun preparar(context: Context, progress: (String) -> Unit): String = synchronized(lock) {
         require(Build.SUPPORTED_ABIS.contains("arm64-v8a")) { "Este pacote de API exige Android arm64-v8a." }
@@ -135,7 +143,8 @@ object Preparacao {
         val dest = File(parent, "release-${r.id}")
         if (dest.exists()) {
             check(isValid(dest)) { "Pacote existente não passou na verificação; nenhum arquivo foi substituído." }
-            return@synchronized "Arquivos já preparados e verificados (${r.tag}). A API ainda não foi iniciada."
+            check(context.getSharedPreferences("api_local", Context.MODE_PRIVATE).edit().putLong("prepared_release_id", r.id).commit())
+            return@synchronized "Arquivos já preparados e verificados (${r.tag})."
         }
         val tmp = File(parent, ".download-${r.id}-${System.nanoTime()}")
         check(tmp.mkdir()) { "Não foi possível criar a pasta temporária." }
@@ -146,7 +155,8 @@ object Preparacao {
             File(tmp, "manifest.json").writeText(JSONObject().put("tag", r.tag).put("assets", assets).toString())
             check(isValid(tmp)) { "Falha na verificação final." }
             check(tmp.renameTo(dest)) { "Não foi possível concluir a preparação." }
-            "Arquivos preparados e verificados (${r.tag}). A API ainda não foi iniciada."
+            check(context.getSharedPreferences("api_local", Context.MODE_PRIVATE).edit().putLong("prepared_release_id", r.id).commit())
+            "Arquivos preparados e verificados (${r.tag})."
         } finally { if (tmp.exists()) tmp.deleteRecursively() }
     }
 }

@@ -1,13 +1,13 @@
 # WCA independente — migração em andamento
 
-**Estado: protótipo de desenvolvimento (`1.0-dev3`).** Prepara e verifica arquivos da API, mas ainda não instala nem executa a API; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
+**Estado: protótipo de desenvolvimento (`1.0-dev4`).** Prepara e verifica arquivos da API e tenta iniciá-la experimentalmente via linker64; a execução depende do Android e ainda não foi validada em aparelho real; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
 
 Este projeto Android é independente dos XMLs e dos HTMLs existentes, que permanecem intocados. `INVENTARIO.md` é gerado pelo script `tools/inventario.py`. A análise automática é inicial: os códigos de ações/eventos, HTMLs embutidos no XML, dependências externas e fluxos precisam de leitura e testes manuais antes de declarar paridade.
 
 ## Primeira entrega técnica
 
 - Projeto Kotlin/Gradle separado, ícone WebP reduzido e tela nativa avisando o estado de desenvolvimento.
-- Etapa inicial opcional: detecta WhatsApp e Business por nome de pacote, encontra a última release estável CORE/FULL com ambos os binários e seus SHA-256, baixa e valida cópias para o diretório privado. Informa se os arquivos estão preparados; isso **não** inicia nem instala a API. Não copia, toca ou substitui arquivos do Tasker.
+- Etapa inicial opcional: detecta WhatsApp e Business por nome de pacote, encontra a última release estável CORE/FULL com ambos os binários e seus SHA-256, baixa e valida cópias para o diretório privado. Informa se os arquivos estão preparados; após a preparação, tenta iniciar a API local de forma experimental. Não copia, toca ou substitui arquivos do Tasker.
 - Download exige arm64-v8a, rede, HTTPS GitHub e SHA-256 fornecido pela release; bloqueia redirecionamentos fora dos hosts permitidos, limita tamanho e não substitui pacotes previamente guardados.
 - Inventário reproduzível das tarefas, perfis, cenas e chamadas explícitas da ponte nas versões atuais dos HTMLs.
 - Workflow manual que compila um **artefato de desenvolvimento**, sem tag nem publicação em Releases. A pré-release é assinada por chave persistente obtida de secrets do GitHub; a migração da prévia anterior de debug pode exigir desinstalação uma única vez.
@@ -41,3 +41,9 @@ Requer JDK 17, SDK Android 35 e acesso às dependências. Em `android-wca/` exec
 | 006-CENTRAL_DISPAROS | Disparos/agendamentos | Pendente; tipo do evento e garantias de execução a investigar |
 
 Esses nomes são orientações de levantamento, não afirmam que a equivalência já foi feita. Os controles só devem ser habilitados quando estiverem ligados a operações reais.
+
+## Execução experimental da API (dev4)
+
+Após a preparação, ou pelo botão de tentativa, o app executa o binário verificado com `/system/bin/linker64` e diretório de trabalho privado `files/wca-runtime` (diferente de `files/wca-core`, que guarda os binários). A porta é 3000 em `127.0.0.1`, com credencial Basic aleatória privada; a interface só mostra online ao verificar uma requisição autorizada bem-sucedida e outra não autorizada rejeitada. Se a porta já estiver ocupada, não inicia nem interfere com outro processo. Se a inicialização não confirmar a autenticação, o app encerra a própria tentativa. A conta do Tasker não é acessada nem há importação de dados.
+
+**Limitações:** Android pode negar a execução de binário baixado e o processo pode terminar ao fechar ou pelo sistema. Ainda não há serviço em primeiro plano, restauração após boot, FFmpeg no caminho adequado, receiver, conexão WhatsApp ou equivalência com o Tasker. Executar binários baixados e a autenticação real ainda precisam ser testados no Android do usuário; não realizar pareamento nem testar com sessões reais sem autorização.
