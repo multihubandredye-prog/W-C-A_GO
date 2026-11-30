@@ -33,6 +33,22 @@ object ApiLocal {
             if (config.createNewFile()) config.writeText(defaults)
         }
         check(config.isFile && config.length() in 1..(256 * 1024)) { "Configuração .env ausente ou inválida." }
+        // Migração restrita ao webhook legado exato. Mantém o restante da configuração
+        // e deixa um backup antes de substituir; não modifica bancos ou sessões.
+        val before = config.readText()
+        val legacy = Regex("(?m)^([ \t]*WHATSAPP_WEBHOOK[ \t]*=[ \t]*)http://localhost:3129/Tasker[ \t]*\\r?$")
+        if (legacy.containsMatchIn(before)) {
+            val backup = File(runtime, ".env.antes-remover-webhook-tasker")
+            if (!backup.exists()) {
+                val out = java.io.FileOutputStream(backup)
+                out.use { it.write(before.toByteArray(Charsets.UTF_8)); it.fd.sync() }
+            }
+            val updated = legacy.replace(before) { it.groupValues[1] }
+            val atomic = android.util.AtomicFile(config)
+            val out = atomic.startWrite()
+            try { out.write(updated.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) }
+            catch (e: Exception) { atomic.failWrite(out); throw e }
+        }
         val auth = config.readLines().firstOrNull { it.trim().startsWith("APP_BASIC_AUTH=") }
             ?.substringAfter('=')?.trim()?.trim('"', '\'') ?: ""
         // A credencial interna continua privada; as do .env permitem Tasker local.

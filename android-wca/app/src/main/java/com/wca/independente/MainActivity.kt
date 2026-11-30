@@ -151,10 +151,8 @@ class MainActivity : Activity() {
             setOnClickListener { iniciarApi() }
             panel.addView(this)
         }
-        line("Os dados e sessões do Tasker não são importados automaticamente.", 14f, 0xff8aabb3.toInt())
         line("WHATSAPP NO APARELHO", 17f, 0xffb5fb2a.toInt())
         line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
-        line("O código e o QR dependem da API. A conexão assistida por código requer acessibilidade habilitada.", 14f, 0xff8aabb3.toInt())
         conexoes = Conexoes(this, connectionPanel, worker) { trocarAba?.invoke(true) }
         premium.render()
         permissionSection = LayoutEspacado(this).apply {

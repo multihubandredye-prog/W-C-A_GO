@@ -6,7 +6,7 @@ BASE = ROOT / 'android-wca/app/src/main'
 class ConexoesTest(unittest.TestCase):
     def test_config_compat_and_local(self):
         env = (BASE/'assets/wca-default.env').read_text()
-        for s in ('APP_HOST=127.0.0.1','APP_PORT=3000','APP_BASIC_AUTH=user1:pass1,user2:pass2','DB_URI=file:storages/whatsapp.db?_foreign_keys=on','DB_KEYS_URI=file::memory:?cache=shared&_foreign_keys=on','WCA_EXPERIMENTAL_PRIMARY_SIGNAL_STORE=true','WHATSAPP_WEBHOOK=http://localhost:3129/Tasker','WHATSAPP_WEBHOOK_MAX_ATTEMPTS=1'):
+        for s in ('APP_HOST=127.0.0.1','APP_PORT=3000','APP_BASIC_AUTH=user1:pass1,user2:pass2','DB_URI=file:storages/whatsapp.db?_foreign_keys=on','DB_KEYS_URI=file::memory:?cache=shared&_foreign_keys=on','WCA_EXPERIMENTAL_PRIMARY_SIGNAL_STORE=true','WHATSAPP_WEBHOOK=','WHATSAPP_WEBHOOK_MAX_ATTEMPTS=1'):
             self.assertIn(s, env)
         self.assertNotIn('&amp;',env)
         src = (BASE/'java/com/wca/independente/ApiLocal.kt').read_text()

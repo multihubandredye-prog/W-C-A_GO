@@ -10,8 +10,8 @@ android {
         applicationId = "com.wca.independente"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "1.0-dev22"
+        versionCode = 23
+        versionName = "1.0-dev23"
     }
     signingConfigs {
         create("wcaRelease") {

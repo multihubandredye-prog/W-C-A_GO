@@ -32,6 +32,7 @@ import javax.net.ssl.HttpsURLConnection
 /** Apresenta o estado local da licença independentemente das conexões. */
 class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatar: (String, String, ImageView, Boolean, (Boolean) -> Unit) -> Unit) {
     private var ultimaLicenca: LicencaLocal.State? = null
+    private var ultimaTentativaAvatar = 0L
     private val custom = File(activity.filesDir, "foto-personalizada-wca")
     private val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; parent.addView(this) }
     private val density = activity.resources.displayMetrics.density
@@ -83,10 +84,19 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
             }
         }
     }
-    fun atualizarAvatarAposConexao() { if (!custom.isFile && ativoAgora()) buscarAvatar(false, false) }
+    fun atualizarAvatarAposConexao() {
+        if (!custom.isFile && ativoAgora()) {
+            ultimaTentativaAvatar = android.os.SystemClock.elapsedRealtime()
+            buscarAvatar(true, false)
+        }
+    }
     private fun ativoAgora(): Boolean { val l = state(); return l != null && l.tipo == "premium" && !l.expired }
     fun atualizarAutomatico() {
         if (state() != ultimaLicenca) render()
+        if (!custom.isFile && ativoAgora() && photo.drawable == null && android.os.SystemClock.elapsedRealtime() - ultimaTentativaAvatar >= 30_000L) {
+            ultimaTentativaAvatar = android.os.SystemClock.elapsedRealtime()
+            buscarAvatar(true, false)
+        }
     }
     private fun aviso(text: String) { Toast.makeText(activity, text, Toast.LENGTH_LONG).show() }
     private fun buscarAvatar(force: Boolean, feedback: Boolean) {
