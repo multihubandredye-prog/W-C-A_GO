@@ -56,12 +56,16 @@ object PremiumOnline {
         }
         return Resultado("O servidor retornou: ${status.ifBlank { "indisponível" }}. A licença anterior foi preservada; confira novamente ou fale com o suporte.")
     }
-    /** Consulta somente leitura; um fallback do servidor sem campo registered é inconclusivo. */
+    /** Consulta somente leitura. Versões do servidor podem não informar registered. */
     fun consultarRenovacao(context: Context, telefone: String): JSONObject {
         require(telefone.length in 10..15 && telefone == RegistroDispositivos.telefonePrincipal(context)) { "O número principal mudou." }
         val resposta = call("/api?phone=$telefone")
         check(telefone == RegistroDispositivos.telefonePrincipal(context)) { "O número principal mudou." }
-        check(resposta.has("registered") && resposta.opt("registered") is Boolean) { "Não foi possível confirmar os pedidos pendentes." }
+        val status = resposta.optString("status").lowercase()
+        check(status in listOf("premium", "expired", "cancelled", "pending_activation", "teste")) { "Resposta do servidor não reconhecida." }
+        if (resposta.has("registered")) check(resposta.opt("registered") is Boolean) { "Resposta do servidor inválida." }
+        if (resposta.has("pendingRequests")) check(resposta.optJSONArray("pendingRequests") != null) { "Lista de pedidos inválida." }
+        if (resposta.has("pendingRequest") && !resposta.isNull("pendingRequest")) check(resposta.optJSONObject("pendingRequest") != null) { "Pedido inválido." }
         return resposta
     }
     fun solicitar(context: Context, name: String, plan: String, amount: String, telefoneEsperado: String): String {

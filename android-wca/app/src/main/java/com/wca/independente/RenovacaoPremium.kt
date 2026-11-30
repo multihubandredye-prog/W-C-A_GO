@@ -63,8 +63,9 @@ class RenovacaoPremium(private val activity: Activity, private val phone: String
                         val plan = pending.optString("requestedPlan").take(50)
                         val amount = pending.optString("requestedAmount").take(40)
                         "Já existe um pedido pendente" + if (plan.isNotBlank()) ": $plan${if (amount.isNotBlank()) " · $amount" else ""}. Aguarde o retorno do desenvolvedor." else ". Aguarde o retorno do desenvolvedor."
-                    } else "Nenhum pedido pendente encontrado."
-                    JSONObject().put("name", serverName).put("pending", pending != null).put("error", false).put("message", message)
+                    } else if (!data.has("registered")) "Consulta concluída, mas o servidor não confirmou se há pedidos pendentes. Confira seus pedidos anteriores antes de enviar."
+                    else "Nenhum pedido pendente encontrado."
+                    JSONObject().put("name", serverName).put("pending", pending != null).put("uncertain", pending == null && !data.has("registered")).put("error", false).put("message", message)
                 }.getOrElse { JSONObject().put("name", "").put("pending", false).put("error", true).put("message", "Não foi possível consultar os pedidos. Tente novamente antes de enviar.") }
                 consultando.set(false)
                 podeEnviar = !result.optBoolean("error") && !result.optBoolean("pending")

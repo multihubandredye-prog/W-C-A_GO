@@ -16,7 +16,7 @@ class MenuTest(unittest.TestCase):
             self.assertIn(token, html)
         for token in ('!acoes.containsKey(id)', 'settings.blockNetworkLoads = true', 'setCanceledOnTouchOutside(true)', 'dialog.dismiss(); acoes[id]?.invoke()'):
             self.assertIn(token, bridge)
-        for token in ('ValueAnimator', '1.08f', '1250', 'onDetachedFromWindow', 'pulse?.cancel()'):
+        for token in ('Choreographer.FrameCallback', '.08f', '2_500_000_000L', 'onDetachedFromWindow', 'removeFrameCallback', 'setShadowLayer'):
             self.assertIn(token, botao)
         self.assertIn('https://t.me/Andredye',m)
         self.assertIn('https://wa.me/5581997573129',m)

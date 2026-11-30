@@ -1,19 +1,34 @@
 package com.wca.independente
 
-import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.view.Choreographer
 import android.view.Gravity
+import android.view.View
 import android.widget.TextView
+import kotlin.math.cos
 
-/** Mesmo pulso de escala do botão de menu da Central; não interfere nas ações. */
+/** Pulso e brilho da Central: ciclo de 2,5 segundos, escala de 1 a 1,08. */
 class BotaoMenu(context: Context) : TextView(context) {
-    private var pulse: ValueAnimator? = null
+    private var running = false
+    private var startNanos = 0L
+    private val density = resources.displayMetrics.density
+    private val frames = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!running) return
+            if (startNanos == 0L) startNanos = frameTimeNanos
+            val phase = ((frameTimeNanos - startNanos) % 2_500_000_000L).toDouble() / 2_500_000_000.0
+            val progress = ((1.0 - cos(phase * 2.0 * Math.PI)) / 2.0).toFloat()
+            val scale = 1f + .08f * progress
+            scaleX = scale; scaleY = scale
+            setShadowLayer((2f + 4f * progress) * density, 0f, 0f, android.graphics.Color.argb((40 + 70 * progress).toInt(), 181, 251, 42))
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
     init {
-        val d = resources.displayMetrics.density
+        val d = density
         text = "☰"; textSize = 23f; gravity = Gravity.CENTER; contentDescription = "Abrir menu"
         setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(0xff102116.toInt(), 0xffb5fb2a.toInt()))); setTypeface(null, Typeface.BOLD)
         setPadding((10*d).toInt(), (4*d).toInt(), (10*d).toInt(), (4*d).toInt())
@@ -24,13 +39,13 @@ class BotaoMenu(context: Context) : TextView(context) {
         }
         isClickable = true; isFocusable = true
     }
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        pulse?.cancel(); pulse = ValueAnimator.ofFloat(1f, 1.08f).apply {
-            duration = 1250; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE
-            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
-            addUpdateListener { val value = it.animatedValue as Float; scaleX = value; scaleY = value }; start()
-        }
+    private fun updateFrames() {
+        val shouldRun = isAttachedToWindow && windowVisibility == View.VISIBLE && isShown
+        if (shouldRun && !running) { running = true; startNanos = 0; Choreographer.getInstance().postFrameCallback(frames) }
+        else if (!shouldRun && running) { running = false; Choreographer.getInstance().removeFrameCallback(frames) }
     }
-    override fun onDetachedFromWindow() { pulse?.cancel(); pulse = null; super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); updateFrames() }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); updateFrames() }
+    override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); updateFrames() }
+    override fun onDetachedFromWindow() { running = false; Choreographer.getInstance().removeFrameCallback(frames); super.onDetachedFromWindow() }
 }
