@@ -26,16 +26,34 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Conferir inventário
         run: python3 -m unittest discover -s android-wca/tools -p 'test_*.py'
-      - name: Compilar APK de desenvolvimento
+      - name: Preparar assinatura persistente
+        env:
+          WCA_APK_KEYSTORE_B64: ${{ secrets.WCA_APK_KEYSTORE_B64 }}
+        run: |
+          set -eu
+          test -n "$WCA_APK_KEYSTORE_B64" || { echo 'Secret da chave WCA ausente.'; exit 1; }
+          umask 077
+          printf '%s' "$WCA_APK_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/wca-release.jks"
+          test -s "$RUNNER_TEMP/wca-release.jks"
+          echo "WCA_APK_KEYSTORE_PATH=$RUNNER_TEMP/wca-release.jks" >> "$GITHUB_ENV"
+      - name: Compilar APK de desenvolvimento assinado
         working-directory: android-wca
-        run: ./gradlew --no-daemon --max-workers=2 assembleDebug
+        env:
+          WCA_APK_STORE_PASSWORD: ${{ secrets.WCA_APK_STORE_PASSWORD }}
+          WCA_APK_KEY_ALIAS: ${{ secrets.WCA_APK_KEY_ALIAS }}
+          WCA_APK_KEY_PASSWORD: ${{ secrets.WCA_APK_KEY_PASSWORD }}
+        run: |
+          set -eu
+          test -n "$WCA_APK_STORE_PASSWORD" && test -n "$WCA_APK_KEY_ALIAS" && test -n "$WCA_APK_KEY_PASSWORD" || { echo 'Credenciais WCA ausentes.'; exit 1; }
+          ./gradlew --no-daemon --max-workers=2 assembleRelease
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
       - name: Preparar APK
         run: |
           set -eu
           VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' android-wca/app/build.gradle.kts | head -1)
           case "$VERSION" in *[!a-zA-Z0-9._-]*|'') echo "Versão inválida"; exit 1;; esac
           mkdir -p apk-preview
-          cp android-wca/app/build/outputs/apk/debug/app-debug.apk "apk-preview/WCA-${VERSION}-preview.apk"
+          cp android-wca/app/build/outputs/apk/release/app-release.apk "apk-preview/WCA-${VERSION}-preview.apk"
           sha256sum "apk-preview/WCA-${VERSION}-preview.apk" > apk-preview/SHA256SUMS.txt
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "SOURCE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
@@ -61,7 +79,7 @@ jobs:
 
           Teste o botão de preparar arquivos apenas se desejar baixar aproximadamente 80 MB. Os binários são guardados na pasta privada do aplicativo, não na pasta do Tasker.
 
-          APK de depuração assinado com chave temporária do runner. As próximas compilações podem exigir desinstalação; a versão final terá assinatura própria e persistente. Nenhuma função do WhatsApp deve ser testada nesta prévia.
+          APK assinado com chave persistente do WCA. A atualização por cima exige mesmo aplicativo e mesma assinatura: da prévia antiga de debug para esta pode ser necessário desinstalar uma única vez. As próximas versões assinadas pela mesma chave poderão ser instaladas por cima. Nenhuma função do WhatsApp deve ser testada nesta prévia.
           NOTAS
           gh release create "$TAG" "apk-preview/WCA-${APP_VERSION}-preview.apk" apk-preview/SHA256SUMS.txt \
             --target "$SOURCE_SHA" --prerelease \
