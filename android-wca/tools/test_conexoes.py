@@ -40,14 +40,15 @@ class ConexoesTest(unittest.TestCase):
         s=(BASE/'java/com/wca/independente/Premium.kt').read_text()
         for v in ('wca-api-three-alpha.vercel.app', 'VERIFICAR PREMIUM', 'ACTION_OPEN_DOCUMENT', 'android.util.AtomicFile(custom)', 'isBefore(LocalDate.now())', 'setMessage("O número'):
             self.assertIn(v, s)
-    def test_external_storage_requires_explicit_selection(self):
+    def test_legacy_external_data_is_preserved(self):
         p=(BASE/'java/com/wca/independente/Preparacao.kt').read_text()
         a=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
-        self.assertIn('getExternalFilesDir(null)', p)
+        self.assertIn('getBoolean("armazenamento_externo", false)', p)
         self.assertIn('File(Preparacao.raiz(context), "wca-runtime")', a)
-        self.assertIn('Nova instalação em Android/data?', m)
-        self.assertIn('não serão apagados automaticamente', m)
+        self.assertNotIn('INSTALAR EM ANDROID/DATA', m)
+        self.assertIn('VOLTAR À PASTA INTERNA', m)
+        self.assertIn('não serão movidas nem apagadas', m)
         self.assertIn('ApiLocal.pararParaTroca()', m)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()

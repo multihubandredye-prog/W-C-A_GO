@@ -90,11 +90,14 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("Versão 1.0-dev14", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev15", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam na pasta selecionada.", 15f, 0xffd3eeee.toInt())
         line("Pasta selecionada: ${Preparacao.raiz(applicationContext).absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
-        Button(this).apply { text = "INSTALAR EM ANDROID/DATA"; setOnClickListener { escolherInstalacaoExterna() }; panel.addView(this) }
+        if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) {
+            line("Existe uma instalação externa selecionada. Os arquivos não serão apagados.", 14f, 0xffd3eeee.toInt())
+            Button(this).apply { text = "VOLTAR À PASTA INTERNA"; setOnClickListener { voltarPastaInterna() }; panel.addView(this) }
+        }
         status = line("Verificando arquivos locais…", 14f, 0xffd3eeee.toInt())
         install = Button(this).apply {
             text = "PREPARAR ARQUIVOS DA API"
@@ -125,13 +128,6 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             panel.addView(this)
         }
-        // A pasta externa específica do app contém apenas informações não sensíveis.
-        getExternalFilesDir(null)?.let { dir ->
-            runCatching {
-                val info = java.io.File(dir, "LEIA-ME-WCA.txt")
-                if (!info.exists()) info.writeText("Pasta de arquivos do WCA. A API e as sessões ficam na área interna protegida do aplicativo.\n")
-            }
-        }
         Notificacoes.preparar(this)
         atualizarPermissoes()
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
@@ -142,20 +138,18 @@ class MainActivity : Activity() {
         }
         timer.postDelayed(poll, 5000)
     }
-    private fun escolherInstalacaoExterna() {
-        if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) { status.text = "Android/data já está selecionado. Prepare os arquivos da API."; return }
-        if (getExternalFilesDir(null) == null) { status.text = "Android/data indisponível neste aparelho."; return }
-        AlertDialog.Builder(this).setTitle("Nova instalação em Android/data?")
-            .setMessage("A API atual será parada e uma instalação nova será preparada em Android/data. Você poderá precisar conectar novamente. Os arquivos e sessões existentes não serão apagados automaticamente. Essa pasta é menos protegida e o Android pode bloquear a execução do binário. Continuar?")
-            .setNegativeButton("CANCELAR", null).setPositiveButton("SELECIONAR") { _, _ ->
+    private fun voltarPastaInterna() {
+        AlertDialog.Builder(this).setTitle("Voltar à pasta interna?")
+            .setMessage("A API será parada e a instalação interna anterior voltará a ser selecionada. As sessões da pasta externa não serão movidas nem apagadas. Reabra o aplicativo após a alteração.")
+            .setNegativeButton("CANCELAR", null).setPositiveButton("VOLTAR") { _, _ ->
                 stopService(Intent(this, ServicoApi::class.java))
                 install.isEnabled = false; startApi.isEnabled = false
                 worker.execute {
-                    val ok = runCatching { ApiLocal.pararParaTroca() }.getOrDefault(false)
-                    if (ok) getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("armazenamento_externo", true).remove("prepared_release_id").commit()
+                    val stopped = runCatching { ApiLocal.pararParaTroca() }.getOrDefault(false)
+                    val ok = stopped && getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("armazenamento_externo", false).remove("prepared_release_id").commit()
                     ui {
                         install.isEnabled = true; startApi.isEnabled = true
-                        status.text = if (ok) "Android/data selecionado. Reabra o aplicativo e prepare os arquivos; a instalação anterior foi preservada." else "Não foi possível parar a API; nenhum caminho foi alterado."
+                        status.text = if (ok) "Pasta interna selecionada. Reabra o aplicativo; nenhum arquivo foi apagado." else "Não foi possível alterar a pasta. Nenhum arquivo foi apagado."
                         apiStatus.text = "API parada."
                     }
                 }
