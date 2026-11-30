@@ -7,11 +7,11 @@ android {
     namespace = "com.wca.independente"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.wca.independente"
+        applicationId = "com.wca.testeicone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "1.0-dev31"
+        versionCode = 32
+        versionName = "1.0-dev32"
     }
     signingConfigs {
         create("wcaRelease") {
