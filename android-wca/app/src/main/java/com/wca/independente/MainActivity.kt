@@ -96,7 +96,10 @@ class MainActivity : Activity() {
             if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo, force, done) else done(false)
         }
         val card = CartaoAnimado(this); root.addView(card)
-        card.addView(TextView(this).apply { text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0, 10, 0, 18) })
+        val header = FrameLayout(this)
+        header.addView(TextView(this).apply { text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0, 10, 0, 18) }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        header.addView(TextView(this).apply { text = "☰"; textSize = 24f; setTextColor(0xffb5fb2a.toInt()); contentDescription = "Menu"; setPadding(10, 0, 10, 0); setOnClickListener { abrirMenu() } }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END))
+        card.addView(header)
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
         val connectTab = Button(this).apply { text = "CONEXÕES"; isAllCaps = false }
@@ -131,14 +134,13 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) {
             line("Existe uma instalação externa selecionada. Os arquivos não serão apagados.", 14f, 0xffd3eeee.toInt())
             Button(this).apply { text = "VOLTAR À PASTA INTERNA"; setOnClickListener { voltarPastaInterna() }; panel.addView(this) }
         }
         status = line("Verificando arquivos locais…", 14f, 0xffd3eeee.toInt())
         install = Button(this).apply {
-            text = "PREPARAR ARQUIVOS DA API"
+            text = "INSTALAR API"
             setOnClickListener { startPreparation() }
             panel.addView(this)
         }
@@ -147,12 +149,6 @@ class MainActivity : Activity() {
         startApi = Button(this).apply {
             text = "INICIAR API"
             setOnClickListener { iniciarApi() }
-            panel.addView(this)
-        }
-        line("Após preparar os arquivos, o aplicativo inicia a API. O Android pode encerrar processos em segundo plano; confira o estado ao voltar ao aplicativo.", 14f, 0xff8aabb3.toInt())
-        Button(this).apply {
-            text = "REINICIAR API"
-            setOnClickListener { confirmarReinicio() }
             panel.addView(this)
         }
         line("Os dados e sessões do Tasker não são importados automaticamente.", 14f, 0xff8aabb3.toInt())
@@ -171,16 +167,21 @@ class MainActivity : Activity() {
         overlay = FrameLayout(this)
         overlay.addView(ScrollView(this).apply { isFillViewport = true; addView(root) })
         val footer = TextView(this).apply {
-            text = "Andredye Oliveira Melo"; gravity = android.view.Gravity.CENTER; textSize = 11f
+            text = "Andredye Oliveira Melo"; gravity = android.view.Gravity.CENTER; textSize = 24f
             setTextColor(0xffb5fb2a.toInt()); letterSpacing = .09f; setTypeface(null, android.graphics.Typeface.BOLD)
         }
         val footerParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM)
         footerParams.bottomMargin = (15 * resources.displayMetrics.density).toInt(); overlay.addView(footer, footerParams)
         setContentView(overlay)
         worker.execute {
-            val message = runCatching { Preparacao.status(applicationContext) }.getOrElse { "Não foi possível verificar os arquivos locais." }
+            val pronto = runCatching { Preparacao.pastaPreparada(applicationContext) != null }.getOrDefault(false)
             val api = ApiLocal.status(applicationContext)
-            ui { status.text = message; setApiStatus(api) }
+            ui {
+                atualizarInstalacao(pronto)
+                setApiStatus(api)
+                if (pronto && !api.startsWith("API ONLINE")) iniciarApi()
+                else if (pronto) runCatching { ServicoApi.iniciar(this) }
+            }
         }
         timer.postDelayed(poll, 5000)
     }
@@ -267,19 +268,38 @@ class MainActivity : Activity() {
                 }
             }.show()
     }
+    private fun atualizarInstalacao(pronto: Boolean) {
+        status.visibility = View.GONE
+        install.visibility = if (pronto) View.GONE else View.VISIBLE
+    }
+    private fun abrirMenu() {
+        val dialog = android.app.Dialog(this)
+        val card = CartaoAnimado(this)
+        card.addView(TextView(this).apply { text = "MENU"; textSize = 20f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()) })
+        fun item(title: String, action: () -> Unit) {
+            card.addView(Button(this).apply { text = title; setOnClickListener { dialog.dismiss(); action() } })
+        }
+        item("SUPORTE TÉCNICO") { openSettings(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5581997573129"))) }
+        item("REINICIAR API") { confirmarReinicio() }
+        item("FECHAR") { }
+        dialog.setContentView(card)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        dialog.setOnShowListener { dialog.window?.setLayout((resources.displayMetrics.widthPixels - (32*resources.displayMetrics.density).toInt()).coerceAtMost((420*resources.displayMetrics.density).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT) }
+        dialog.show()
+    }
     private fun startPreparation() {
         install.isEnabled = false; startApi.isEnabled = false
-        status.text = "Preparando…"
+        status.visibility = View.VISIBLE; status.text = "Instalando API…"
         worker.execute {
             try {
                 val message = Preparacao.preparar(applicationContext) { update -> ui { status.text = update } }
-                ui { status.text = message }
+                ui { atualizarInstalacao(true) }
                 ui { runCatching { ServicoApi.iniciar(this) } }
                 val api = try { ApiLocal.iniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
                 catch (e: Exception) { "API OFFLINE — ${e.message ?: "erro inesperado"}." }
                 ui { setApiStatus(api) }
             } catch (e: Exception) {
-                ui { status.text = "Não foi possível preparar: ${e.message ?: "erro inesperado"}." }
+                ui { status.visibility = View.VISIBLE; status.text = "Não foi possível instalar: ${e.message ?: "erro inesperado"}." }
             } finally { ui { install.isEnabled = true; startApi.isEnabled = true } }
         }
     }
@@ -314,7 +334,7 @@ class MainActivity : Activity() {
         apiOnlineReported = online
         if (justOnline) iniciarAviso()
         if (justOffline && ::overlay.isInitialized) pararAviso()
-        if (justOnline && ::conexoes.isInitialized) { conexoes.atualizar(true); if (::premium.isInitialized) premium.render() }
+        if (justOnline && ::conexoes.isInitialized) { conexoes.atualizar(true); if (::premium.isInitialized) premium.atualizarAvatarAposConexao() }
     }
     private fun shortcut(label: String, description: String, action: () -> Unit) {
         val density = resources.displayMetrics.density

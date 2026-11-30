@@ -83,6 +83,7 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
             }
         }
     }
+    fun atualizarAvatarAposConexao() { if (!custom.isFile && ativoAgora()) buscarAvatar(false, false) }
     private fun ativoAgora(): Boolean { val l = state(); return l != null && l.tipo == "premium" && !l.expired }
     fun atualizarAutomatico() {
         if (state() != ultimaLicenca) render()
