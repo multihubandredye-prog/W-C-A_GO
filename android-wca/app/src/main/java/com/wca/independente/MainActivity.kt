@@ -319,8 +319,7 @@ class MainActivity : Activity() {
         form.addView(name)
         val spinner = android.widget.Spinner(this).apply { adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, plans) }
         form.addView(spinner)
-        AlertDialog.Builder(this).setTitle("Renovar Premium").setMessage("Número principal: $phone
-Escolha o plano. A ativação depende de confirmação do desenvolvedor.")
+        AlertDialog.Builder(this).setTitle("Renovar Premium").setMessage("Número principal: $phone\nEscolha o plano. A ativação depende de confirmação do desenvolvedor.")
             .setView(form).setNegativeButton("CANCELAR", null).setPositiveButton("CONTINUAR") { _, _ ->
                 val userName = name.text.toString().trim(); val index = spinner.selectedItemPosition.coerceIn(0, names.lastIndex)
                 if (userName.length < 2) { AlertDialog.Builder(this).setMessage("Informe um nome válido.").setPositiveButton("OK", null).show(); return@setPositiveButton }
