@@ -12,7 +12,9 @@ import android.view.View
 class LogoWhatsAnimado(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val icon = requireNotNull(context.getDrawable(R.drawable.whatsapp_marca)).mutate()
+    // PNG evita ambiguidades de comandos de arco SVG no VectorDrawable em alguns Androids.
+    // Uma falha de carregamento não deve impedir o aplicativo de abrir.
+    private val icon = runCatching { context.getDrawable(R.drawable.whatsapp_marca)?.mutate() }.getOrNull()
     private var angle = 0f
     private var running = false
     private var lastFrame = 0L
@@ -33,7 +35,6 @@ class LogoWhatsAnimado(context: Context) : View(context) {
     init { contentDescription = "WhatsApp" }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); sync() }
     override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); sync() }
-    override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); sync() }
     override fun onDetachedFromWindow() { running = false; Choreographer.getInstance().removeFrameCallback(callback); super.onDetachedFromWindow() }
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -43,6 +44,6 @@ class LogoWhatsAnimado(context: Context) : View(context) {
         paint.shader = gradient; paint.style = Paint.Style.STROKE; paint.strokeWidth = 3 * density
         canvas.drawCircle(x, y, radius, paint); paint.shader = null
         val half = (13.5f * density).toInt()
-        icon.setBounds(x.toInt()-half, y.toInt()-half, x.toInt()+half, y.toInt()+half); icon.draw(canvas)
+        icon?.let { it.setBounds(x.toInt()-half, y.toInt()-half, x.toInt()+half, y.toInt()+half); it.draw(canvas) }
     }
 }

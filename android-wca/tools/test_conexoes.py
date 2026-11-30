@@ -165,7 +165,14 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v,p)
         for v in ('SweepGradient', '3_000_000_000L', 'removeFrameCallback', 'R.drawable.whatsapp_marca'):
             self.assertIn(v,logo)
-        self.assertTrue((BASE/'res/drawable/whatsapp_marca.xml').exists())
+        self.assertTrue((BASE/'res/drawable-nodpi/whatsapp_marca.png').exists())
+    def test_logo_startup_avoids_vector_parser_failure(self):
+        logo=(BASE/'java/com/wca/independente/LogoWhatsAnimado.kt').read_text()
+        self.assertIn('runCatching { context.getDrawable(R.drawable.whatsapp_marca)?.mutate() }', logo)
+        self.assertNotIn('requireNotNull(context.getDrawable', logo)
+        self.assertNotIn('override fun onVisibilityChanged', logo)
+        self.assertFalse((BASE/'res/drawable/whatsapp_marca.xml').exists())
+        self.assertEqual((BASE/'res/drawable-nodpi/whatsapp_marca.png').read_bytes()[:8],b'\x89PNG\r\n\x1a\n')
     def test_device_information_and_review_flow_are_separate_and_safe(self):
         main=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
         info=(BASE/'java/com/wca/independente/InfoAparelho.kt').read_text()
