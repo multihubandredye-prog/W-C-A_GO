@@ -75,11 +75,11 @@ jobs:
           cat > apk-preview/NOTAS.txt <<'NOTAS'
           PRÉ-RELEASE DE DESENVOLVIMENTO — NÃO É O WCA FUNCIONAL.
 
-          Este APK identifica WhatsApp e Business e prepara cópias dos arquivos da API com verificação SHA-256. Ainda NÃO instala nem executa a API, não conecta o WhatsApp, não abre as cenas e não possui receiver, automações ou controles de ativação. Não substitui o Tasker; não migre sessões nem dados para ele.
+          Este APK identifica WhatsApp e Business, prepara cópias dos binários com SHA-256 e TENTA executar a API local experimentalmente. A execução pode falhar conforme as restrições do Android. Não conecta o WhatsApp, não abre as cenas e não possui receiver, automações ou controles de ativação. Não substitui o Tasker; não migre sessões nem dados para ele.
 
           Teste o botão de preparar arquivos apenas se desejar baixar aproximadamente 80 MB. Os binários são guardados na pasta privada do aplicativo, não na pasta do Tasker.
 
-          APK assinado com chave persistente do WCA. A atualização por cima exige mesmo aplicativo e mesma assinatura: da prévia antiga de debug para esta pode ser necessário desinstalar uma única vez. As próximas versões assinadas pela mesma chave poderão ser instaladas por cima. Nenhuma função do WhatsApp deve ser testada nesta prévia.
+          APK assinado com chave persistente do WCA. A atualização por cima exige mesmo aplicativo e mesma assinatura: da prévia antiga de debug para esta pode ser necessário desinstalar uma única vez. As próximas versões assinadas pela mesma chave poderão ser instaladas por cima. A execução e estabilidade da API precisam ser testadas no aparelho; não conecte sessões reais nesta prévia.
           NOTAS
           gh release create "$TAG" "apk-preview/WCA-${APP_VERSION}-preview.apk" apk-preview/SHA256SUMS.txt \
             --target "$SOURCE_SHA" --prerelease \
