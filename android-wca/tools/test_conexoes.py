@@ -1,0 +1,30 @@
+import pathlib
+import re
+import unittest
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+BASE = ROOT / 'android-wca/app/src/main'
+class ConexoesTest(unittest.TestCase):
+    def test_config_compat_and_local(self):
+        env = (BASE/'assets/wca-default.env').read_text()
+        for s in ('APP_HOST=127.0.0.1','APP_PORT=3000','APP_BASIC_AUTH=user1:pass1,user2:pass2','DB_URI=file:storages/whatsapp.db?_foreign_keys=on','DB_KEYS_URI=file::memory:?cache=shared&_foreign_keys=on','WCA_EXPERIMENTAL_PRIMARY_SIGNAL_STORE=true','WHATSAPP_WEBHOOK=http://localhost:3129/Tasker','WHATSAPP_WEBHOOK_MAX_ATTEMPTS=1'):
+            self.assertIn(s, env)
+        self.assertNotIn('&amp;',env)
+        src = (BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
+        self.assertIn('if (!config.exists())',src)
+        self.assertIn('config.createNewFile()',src)
+        self.assertIn('listOf(auth, credential(context))',src)
+        self.assertIn('process?.isAlive == true && responding(context)',src)
+        self.assertIn('"APP_HOST"] = "127.0.0.1"',src)
+    def test_pairing_needs_user_action_and_does_not_delete_sessions(self):
+        s = (BASE/'java/com/wca/independente/Conexoes.kt').read_text()
+        for x in ('"/devices"', '/app/login-with-code?phone=', '"/app/login"', 'setPositiveButton("CRIAR")', 'setPositiveButton("GERAR CÓDIGO")', 'setPositiveButton("GERAR")', 'jid.isBlank()', 'state.lowercase() == "disconnected"'):
+            self.assertIn(x,s)
+        self.assertNotIn('"DELETE"', s)
+        self.assertNotIn('/app/logout', s)
+        self.assertNotIn('performAction(',s)
+    def test_qr_is_local_and_has_strict_path(self):
+        s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
+        self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
+        self.assertIn('scan-qr-[A-Za-z0-9-]+',s)
+        self.assertIn('out.size() + n <= 2 * 1024 * 1024',s)
+if __name__ == '__main__':unittest.main()

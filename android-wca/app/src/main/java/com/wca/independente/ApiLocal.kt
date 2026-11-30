@@ -23,6 +23,49 @@ object ApiLocal {
         check(p.edit().putString("credential", result).commit()) { "Não foi possível guardar a credencial da API." }
         return result
     }
+    // Cria a configuração só se estiver ausente; nunca sobrescreve a do usuário.
+    private fun prepararConfiguracao(context: Context, runtime: File): String {
+        val config = File(runtime, ".env")
+        if (!config.exists()) {
+            val defaults = context.assets.open("wca-default.env").bufferedReader().use { it.readText() }
+            // createNewFile impede substituição acidental se outro fluxo criar o arquivo.
+            if (config.createNewFile()) config.writeText(defaults)
+        }
+        check(config.isFile && config.length() in 1..(256 * 1024)) { "Configuração .env ausente ou inválida." }
+        val auth = config.readLines().firstOrNull { it.trim().startsWith("APP_BASIC_AUTH=") }
+            ?.substringAfter('=')?.trim()?.trim('"', '\'') ?: ""
+        // A credencial interna continua privada; as do .env permitem Tasker local.
+        return listOf(auth, credential(context)).filter { it.isNotBlank() }.joinToString(",")
+    }
+    fun configuracaoExiste(context: Context): Boolean = File(context.filesDir, "wca-runtime/.env").isFile
+
+    fun requisicao(context: Context, method: String, path: String, device: String? = null, body: String? = null): org.json.JSONObject {
+        require(path.startsWith("/") && !path.startsWith("//") && !path.contains("\n") && !path.contains("\r"))
+        synchronized(lock) {
+            check(process?.isAlive == true && responding(context)) { "A API iniciada pelo aplicativo não está online." }
+        }
+        val url = URL("http://127.0.0.1:$PORT$path")
+        val c = url.openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 130000; c.instanceFollowRedirects = false
+        c.requestMethod = method
+        c.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(credential(context).toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
+        c.setRequestProperty("Accept", "application/json")
+        if (!device.isNullOrBlank()) c.setRequestProperty("X-Device-Id", device)
+        try {
+            if (body != null) {
+                c.doOutput = true; c.setRequestProperty("Content-Type", "application/json")
+                c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            check(text.length <= 1_000_000) { "Resposta da API muito grande." }
+            val json = if (text.isBlank()) org.json.JSONObject() else org.json.JSONObject(text)
+            check(code in 200..299) { json.optString("message", "Erro HTTP $code").take(200) }
+            return json
+        } finally { c.disconnect() }
+    }
+
     private fun responseCode(path: String, cred: String?): Int {
         val c = URL("http://127.0.0.1:$PORT$path").openConnection() as HttpURLConnection
         c.connectTimeout = 1200; c.readTimeout = 1200
@@ -46,6 +89,39 @@ object ApiLocal {
         if (responding(context)) "API ONLINE — processo local respondeu autenticado."
         else "API INICIANDO ou indisponível — aguardando resposta."
     }
+    fun reiniciar(context: Context, report: (String) -> Unit): String = synchronized(lock) {
+        val p = process
+        if (p != null && p.isAlive) {
+            report("Encerrando somente a API iniciada pelo aplicativo…")
+            p.destroy()
+            if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly()
+                if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS))
+                    return@synchronized "API não foi encerrada; nenhuma nova instância foi iniciada."
+            }
+        }
+        process = null
+        iniciar(context, report)
+    }
+    fun imagemQr(url: String): android.graphics.Bitmap {
+        val parsed = android.net.Uri.parse(url)
+        val path = parsed.path ?: ""
+        require(parsed.scheme == "http" && parsed.host in listOf("127.0.0.1", "localhost") &&
+            (parsed.port == -1 || parsed.port == PORT) && path.matches(Regex("/statics/qrcode/scan-qr-[A-Za-z0-9-]+\\.png"))) {
+            "Endereço de QR Code inválido."
+        }
+        val c = URL("http://127.0.0.1:$PORT$path").openConnection() as HttpURLConnection
+        c.connectTimeout = 5000; c.readTimeout = 15000; c.instanceFollowRedirects = false
+        return try {
+            check(c.responseCode == 200) { "QR Code indisponível." }
+            val out = java.io.ByteArrayOutputStream()
+            c.inputStream.use { input ->
+                val buf = ByteArray(8192)
+                while (true) { val n = input.read(buf); if (n < 0) break; check(out.size() + n <= 2 * 1024 * 1024); out.write(buf, 0, n) }
+            }
+            android.graphics.BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size()) ?: error("Imagem de QR inválida.")
+        } finally { c.disconnect() }
+    }
     fun iniciar(context: Context, report: (String) -> Unit): String = synchronized(lock) {
         val existing = process
         if (existing != null && existing.isAlive) return@synchronized status(context)
@@ -60,7 +136,7 @@ object ApiLocal {
         report("Tentando iniciar a API no armazenamento privado…")
         val builder = ProcessBuilder("/system/bin/linker64", bin.absolutePath, "rest", "--port", PORT.toString(), "--host", "127.0.0.1")
             .directory(runtime).redirectErrorStream(true)
-        builder.environment()["APP_BASIC_AUTH"] = credential(context)
+        builder.environment()["APP_BASIC_AUTH"] = prepararConfiguracao(context, runtime)
         builder.environment()["APP_HOST"] = "127.0.0.1"
         val p = try { builder.start() } catch (e: Exception) {
             return@synchronized "API OFFLINE — não foi possível iniciar o binário neste Android: ${e.message ?: "erro"}."

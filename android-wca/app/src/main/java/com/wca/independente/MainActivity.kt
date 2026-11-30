@@ -26,13 +26,14 @@ class MainActivity : Activity() {
     private lateinit var apiStatus: TextView
     private lateinit var startApi: Button
     private lateinit var permissionSection: LinearLayout
+    private lateinit var conexoes: Conexoes
     private var apiOnlineReported = false
     private val notificationPermissionRequest = 100
     private val timer = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
         override fun run() {
             if (!isFinishing && !isDestroyed) {
-                if (install.isEnabled && startApi.isEnabled) worker.execute {
+                if (install.isEnabled && startApi.isEnabled && (!::conexoes.isInitialized || !conexoes.ocupado())) worker.execute {
                     val message = ApiLocal.status(applicationContext)
                     ui { setApiStatus(message) }
                 }
@@ -66,7 +67,7 @@ class MainActivity : Activity() {
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         line("WCA INDEPENDENTE", 24f, 0xffb5fb2a.toInt())
-        line("Versão 1.0-dev7", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev8", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam apenas neste aplicativo.", 15f, 0xffd3eeee.toInt())
         line("Pasta privada: ${applicationContext.filesDir.absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
@@ -84,11 +85,17 @@ class MainActivity : Activity() {
             panel.addView(this)
         }
         line("Após preparar os arquivos, o aplicativo inicia a API. O Android pode encerrar processos em segundo plano; confira o estado ao voltar ao aplicativo.", 14f, 0xff8aabb3.toInt())
-        line("Dados da API: ${applicationContext.filesDir.absolutePath}/wca-runtime/", 12f, 0xff8aabb3.toInt())
+        line("Dados da API e .env: ${applicationContext.filesDir.absolutePath}/wca-runtime/", 12f, 0xff8aabb3.toInt())
+        Button(this).apply {
+            text = "REINICIAR API"
+            setOnClickListener { confirmarReinicio() }
+            panel.addView(this)
+        }
         line("Os dados e sessões do Tasker não são importados automaticamente.", 14f, 0xff8aabb3.toInt())
         line("WHATSAPP NO APARELHO", 17f, 0xffb5fb2a.toInt())
         line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
-        line("Conexão por código ou QR e automação do WhatsApp: ainda não disponíveis.", 14f, 0xff8aabb3.toInt())
+        line("O código e o QR dependem da API. A abertura do WhatsApp é manual; cliques automáticos ainda não estão disponíveis.", 14f, 0xff8aabb3.toInt())
+        conexoes = Conexoes(this, panel, worker)
         permissionSection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             panel.addView(this)
@@ -127,11 +134,25 @@ class MainActivity : Activity() {
             ui { setApiStatus(api); startApi.isEnabled = true; install.isEnabled = true }
         }
     }
+    private fun confirmarReinicio() {
+        AlertDialog.Builder(this).setTitle("Reiniciar API?")
+            .setMessage("Somente o processo iniciado pelo APK será encerrado e iniciado novamente. A configuração .env será aplicada e nenhuma sessão será apagada. A opção experimental de chaves da configuração solicitada pode afetar o armazenamento: faça backup antes de usar com sessões importantes.")
+            .setNegativeButton("CANCELAR", null).setPositiveButton("REINICIAR") { _, _ ->
+                install.isEnabled = false; startApi.isEnabled = false
+                apiStatus.text = "Reiniciando API…"
+                worker.execute {
+                    val message = try { ApiLocal.reiniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
+                    catch (e: Exception) { "API OFFLINE — ${e.message ?: "erro inesperado"}." }
+                    ui { setApiStatus(message); install.isEnabled = true; startApi.isEnabled = true }
+                }
+            }.show()
+    }
     private fun setApiStatus(message: String) {
         apiStatus.text = message
         val online = message.startsWith("API ONLINE")
         if (online && !apiOnlineReported) Notificacoes.apiRespondeu(this)
         apiOnlineReported = online
+        if (online && ::conexoes.isInitialized) conexoes.atualizar(true)
     }
     private fun shortcut(label: String, description: String, action: () -> Unit) {
         val density = resources.displayMetrics.density
