@@ -103,9 +103,10 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             }
         }
     }
-    fun carregarAvatar(id: String, jid: String, view: ImageView) {
+    fun carregarAvatar(id: String, jid: String, view: ImageView, force: Boolean = false, done: ((Boolean) -> Unit)? = null) {
         val expectedTag = view.tag
         worker.execute {
+            var success = false
             try {
                 val digest = java.security.MessageDigest.getInstance("SHA-256").digest((id + "|" + jid).toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
                 val cache = java.io.File(activity.cacheDir, "avatar-$digest.img")
@@ -115,9 +116,9 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 if (existing != null) ui { if (view.isAttachedToWindow && view.tag == expectedTag) view.setImageBitmap(existing) }
                 // O arquivo é mostrado imediatamente. Só revalidamos após um dia;
                 // o link temporário, sozinho, não é suficiente para cache confiável.
-                if (existing != null && checked > 0 && System.currentTimeMillis() - checked in 0 until 86_400_000L) return@execute
+                if (!force && existing != null && checked > 0 && System.currentTimeMillis() - checked in 0 until 86_400_000L) { success = true; return@execute }
                 val attempted = prefs.getLong("attempt-$digest", 0L)
-                if (attempted > 0 && System.currentTimeMillis() - attempted in 0 until 3_600_000L) return@execute
+                if (!force && attempted > 0 && System.currentTimeMillis() - attempted in 0 until 3_600_000L) { success = existing != null; return@execute }
                 prefs.edit().putLong("attempt-$digest", System.currentTimeMillis()).apply()
                 val path = "/user/avatar?phone=${Uri.encode(jid)}&is_preview=false&is_community=false"
                 val url = ApiLocal.requisicao(activity.applicationContext, "GET", path, id).optJSONObject("results")?.optString("url").orEmpty()
@@ -125,7 +126,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 val host = uri.host?.lowercase().orEmpty()
                 check(uri.scheme == "https" && (host.endsWith(".whatsapp.net") || host.endsWith(".fbcdn.net")))
                 if (existing != null && prefs.getString("url-$digest", "") == url) {
-                    prefs.edit().putLong("checked-$digest", System.currentTimeMillis()).apply(); return@execute
+                    prefs.edit().putLong("checked-$digest", System.currentTimeMillis()).apply(); success = true; return@execute
                 }
                 val connection = URL(url).openConnection() as HttpsURLConnection
                 connection.instanceFollowRedirects = false; connection.connectTimeout = 5000; connection.readTimeout = 5000
@@ -146,7 +147,9 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 try { stream.write(bytes); atomic.finishWrite(stream) } catch (e: Exception) { atomic.failWrite(stream); throw e }
                 prefs.edit().putString("url-$digest", url).putLong("checked-$digest", System.currentTimeMillis()).apply()
                 ui { if (view.isAttachedToWindow && view.tag == expectedTag) view.setImageBitmap(bitmap) }
+                success = true
             } catch (_: Exception) { /* Cache anterior permanece disponível se a rede falhar. */ }
+            finally { if (done != null) ui { done(success) } }
         }
     }
     private fun confirmarCriacao() {

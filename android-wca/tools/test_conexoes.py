@@ -51,6 +51,15 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v, s)
         self.assertNotIn('Esta etapa baixa os arquivos da última release', s)
         self.assertNotIn('Pasta selecionada:', s)
+    def test_premium_photo_actions_and_centering(self):
+        s=(BASE/'java/com/wca/independente/Premium.kt').read_text()
+        m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
+        c=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
+        for v in ('ic_menu_edit', 'photoWrap.addView(edit)', 'EDITAR FOTO DE PERFIL', 'ATUALIZAR FOTO', 'RESETAR', 'confirmarReset()', 'custom.isFile', 'buscarAvatar(true, true)'):
+            self.assertIn(v, s)
+        self.assertIn('gravity = android.view.Gravity.CENTER_VERTICAL', m)
+        self.assertIn('force: Boolean = false', c)
+        self.assertIn('!force && existing != null', c)
     def test_legacy_external_data_is_preserved(self):
         p=(BASE/'java/com/wca/independente/Preparacao.kt').read_text()
         a=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()

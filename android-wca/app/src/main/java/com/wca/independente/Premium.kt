@@ -2,6 +2,14 @@ package com.wca.independente
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.Toast
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -22,21 +30,32 @@ import java.util.concurrent.ExecutorService
 import javax.net.ssl.HttpsURLConnection
 
 /** Apresenta o estado local da licença independentemente das conexões. */
-class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatar: (String, String, ImageView) -> Unit) {
+class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatar: (String, String, ImageView, Boolean, (Boolean) -> Unit) -> Unit) {
     private var ultimaLicenca: LicencaLocal.State? = null
     private val custom = File(activity.filesDir, "foto-personalizada-wca")
     private val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; parent.addView(this) }
+    private val density = activity.resources.displayMetrics.density
+    private fun dp(value: Int) = (value * density).toInt()
+    private val photoWrap = FrameLayout(activity).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(110), dp(110)).apply { gravity = Gravity.CENTER; bottomMargin = dp(10) }
+    }
     private val photo = ImageView(activity).apply {
-        val d = activity.resources.displayMetrics.density
-        layoutParams = LinearLayout.LayoutParams((88*d).toInt(), (88*d).toInt())
+        layoutParams = FrameLayout.LayoutParams(dp(100), dp(100), Gravity.CENTER)
         setBackgroundColor(0xff153643.toInt()); scaleType = ImageView.ScaleType.CENTER_CROP
         outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, outline: Outline) { outline.setOval(0,0,view.width,view.height) } }; clipToOutline = true
         contentDescription = "Foto do perfil Premium"
     }
-    private val label = TextView(activity).apply { gravity = Gravity.CENTER; textSize = 17f; setTextColor(0xffb5fb2a.toInt()) }
-    private val edit = Button(activity).apply { text = "ALTERAR FOTO"; setOnClickListener { editar() } }
+    private val edit = ImageView(activity).apply {
+        layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.BOTTOM or Gravity.END)
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xffb5fb2a.toInt()) }
+        setImageResource(android.R.drawable.ic_menu_edit); setColorFilter(0xff071018.toInt()); setPadding(dp(7),dp(7),dp(7),dp(7))
+        contentDescription = "Editar foto de perfil"; isClickable = true; isFocusable = true; setOnClickListener { editar() }
+        elevation = dp(4).toFloat()
+    }
+    private val label = TextView(activity).apply { gravity = Gravity.CENTER; textSize = 17f; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,dp(18)) }
     init {
-        box.addView(photo); box.addView(label); box.addView(edit)
+        photoWrap.addView(photo); photoWrap.addView(edit)
+        box.addView(photoWrap); box.addView(label)
         render()
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed && !activity.isFinishing) block() }
@@ -45,8 +64,7 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         val license = state()
         ultimaLicenca = license
         val active = license != null && license.tipo == "premium" && !license.expired
-        photo.visibility = if (active) View.VISIBLE else View.GONE
-        edit.visibility = if (active) View.VISIBLE else View.GONE
+        photoWrap.visibility = if (active) View.VISIBLE else View.GONE
         label.text = when {
             license == null -> "LICENÇA INDISPONÍVEL · verifique o acesso aos arquivos"
             license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\n${license.expiracao} · ${license.origem}"
@@ -58,13 +76,7 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
             if (picture != null) { photo.tag = "custom"; photo.setImageBitmap(picture) }
             else {
                 photo.tag = "avatar-padrao"; photo.setImageDrawable(null)
-                worker.execute {
-                    try {
-                        val arr = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices").optJSONArray("results") ?: org.json.JSONArray()
-                        val dev = (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("state").equals("logged_in", true) && it.optString("jid").isNotBlank() }
-                        if (dev != null) ui { if (!custom.exists() && ativoAgora()) avatar(dev.optString("id"), dev.optString("jid"), photo) }
-                    } catch (_: Exception) { }
-                }
+                buscarAvatar(false, false)
             }
         }
     }
@@ -72,12 +84,65 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     fun atualizarAutomatico() {
         if (state() != ultimaLicenca) render()
     }
+    private fun aviso(text: String) { Toast.makeText(activity, text, Toast.LENGTH_LONG).show() }
+    private fun buscarAvatar(force: Boolean, feedback: Boolean) {
+        worker.execute {
+            try {
+                val arr = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices").optJSONArray("results") ?: org.json.JSONArray()
+                val dev = (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("state").equals("logged_in", true) && it.optString("jid").isNotBlank() }
+                if (dev == null) { if (feedback) ui { aviso("Nenhuma conexão disponível para atualizar a foto.") }; return@execute }
+                ui {
+                    if (!custom.exists() && ativoAgora()) avatar(dev.optString("id"), dev.optString("jid"), photo, force) { ok ->
+                        if (feedback) aviso(if (ok) "Foto atualizada." else "Não foi possível atualizar a foto. A imagem anterior foi mantida.")
+                    }
+                }
+            } catch (_: Exception) { if (feedback) ui { aviso("Não foi possível consultar a API para atualizar a foto.") } }
+        }
+    }
+    private fun modal(title: String, message: String): Pair<Dialog, CartaoAnimado> {
+        val dialog = Dialog(activity); val card = CartaoAnimado(activity)
+        card.addView(TextView(activity).apply { text = title; textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,dp(12)) })
+        card.addView(TextView(activity).apply { text = message; textSize = 14f; gravity = Gravity.CENTER; setTextColor(0xffd0e8e0.toInt()); setPadding(0,0,0,dp(12)) })
+        dialog.setContentView(card); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(.85f); dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialog.setOnShowListener {
+            dialog.window?.setLayout((activity.resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(420)), ViewGroup.LayoutParams.WRAP_CONTENT)
+            card.alpha = 0f; card.scaleX = .94f; card.scaleY = .94f; card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).start()
+        }
+        return dialog to card
+    }
     private fun editar() {
-        AlertDialog.Builder(activity).setTitle("Foto de perfil")
-            .setItems(arrayOf("Escolher imagem", "Usar foto do WhatsApp")) { _, which ->
-                if (which == 0) activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PHOTO)
-                else { custom.delete(); render() }
-            }.setNegativeButton("CANCELAR", null).show()
+        val (dialog, card) = modal("EDITAR FOTO DE PERFIL", "Altere a imagem personalizada, atualize a foto atual ou resete para o padrão do sistema.")
+        card.addView(ImageView(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { gravity = Gravity.END }
+            setImageResource(android.R.drawable.ic_popup_sync); setColorFilter(0xffb5fb2a.toInt()); setPadding(dp(8), dp(8), dp(8), dp(8))
+            contentDescription = "ATUALIZAR FOTO"; isClickable = true; isFocusable = true
+            setOnClickListener { dialog.dismiss(); confirmarAtualizacao() }
+        }, 0)
+        card.addView(Button(activity).apply { text = "ALTERAR FOTO"; setOnClickListener {
+            dialog.dismiss(); activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PHOTO)
+        } })
+        card.addView(Button(activity).apply { text = "RESETAR"; setOnClickListener { dialog.dismiss(); confirmarReset() } })
+        card.addView(Button(activity).apply { text = "FECHAR"; setOnClickListener { dialog.dismiss() } })
+        dialog.show()
+    }
+    private fun confirmarAtualizacao() {
+        val (dialog, card) = modal("Atualizar foto?", "Se a foto do WhatsApp tiver mudado, a nova imagem será carregada. Se continuar a mesma, nada será alterado.")
+        card.addView(Button(activity).apply { text = "SIM"; setOnClickListener {
+            dialog.dismiss()
+            if (custom.isFile) aviso("Sua foto personalizada está em uso e não será substituída.")
+            else { aviso("Atualizando sua foto…"); buscarAvatar(true, true) }
+        } })
+        card.addView(Button(activity).apply { text = "NÃO"; setOnClickListener { dialog.dismiss() } }); dialog.show()
+    }
+    private fun confirmarReset() {
+        val (dialog, card) = modal("Resetar foto?", "A imagem personalizada será removida e o avatar do WhatsApp será usado novamente.")
+        card.addView(Button(activity).apply { text = "SIM"; setOnClickListener {
+            dialog.dismiss()
+            if (custom.exists() && !custom.delete()) { aviso("Não foi possível remover a foto personalizada."); return@setOnClickListener }
+            photo.tag = "avatar-padrao"; photo.setImageDrawable(null); buscarAvatar(true, true)
+        } })
+        card.addView(Button(activity).apply { text = "NÃO"; setOnClickListener { dialog.dismiss() } }); dialog.show()
     }
     fun receberFoto(uri: Uri) {
         worker.execute {

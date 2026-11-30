@@ -61,6 +61,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
             val d = resources.displayMetrics.density
             setPadding((20*d).toInt(), (24*d).toInt(), (20*d).toInt(), (32*d).toInt())
             setBackgroundColor(0xff030508.toInt())
@@ -73,7 +74,9 @@ class MainActivity : Activity() {
             insets
         }
         val premiumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; root.addView(premiumPanel)
-        premium = Premium(this, premiumPanel, worker) { id, jid, photo -> if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo) }
+        premium = Premium(this, premiumPanel, worker) { id, jid, photo, force, done ->
+            if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo, force, done) else done(false)
+        }
         val card = CartaoAnimado(this); root.addView(card)
         card.addView(TextView(this).apply { text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0, 10, 0, 18) })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -110,7 +113,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("Versão 1.0-dev18", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev19", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) {
             line("Existe uma instalação externa selecionada. Os arquivos não serão apagados.", 14f, 0xffd3eeee.toInt())
