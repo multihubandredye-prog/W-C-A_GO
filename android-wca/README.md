@@ -1,0 +1,41 @@
+# WCA independente — migração em andamento
+
+**Estado: protótipo de desenvolvimento não funcional (`1.0-dev`).** Não substitui o Tasker, não executa a API, não recebe mensagens, não abre as cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
+
+Este projeto Android é independente dos XMLs e dos HTMLs existentes, que permanecem intocados. `INVENTARIO.md` é gerado pelo script `tools/inventario.py`. A análise automática é inicial: os códigos de ações/eventos, HTMLs embutidos no XML, dependências externas e fluxos precisam de leitura e testes manuais antes de declarar paridade.
+
+## Primeira entrega técnica
+
+- Projeto Kotlin/Gradle separado e uma tela nativa avisando claramente o estado de desenvolvimento.
+- Inventário reproduzível das tarefas, perfis, cenas e chamadas explícitas da ponte nas versões atuais dos HTMLs.
+- Workflow manual que compila um **artefato de desenvolvimento**, sem tag nem publicação em Releases. O debug usa assinatura temporária; não é garantia de atualização sobre builds posteriores.
+- Referência analisada: NOTAS-GL usa WebView com uma ponte assíncrona JavaScript/Kotlin e prepara assets sem editar HTML original. O WCA tem desafios adicionais (API Go/FFmpeg, serviço de longa duração, webhook, receiver, armazenamento e permissões). O modelo não foi copiado como se já resolvesse esses pontos.
+
+## Compilação local
+
+Requer JDK 17, SDK Android 35 e acesso às dependências. Em `android-wca/` execute `./gradlew assembleDebug`. O resultado é um APK de desenvolvimento em `app/build/outputs/apk/debug/`. Testes do inventário: `python3 -m unittest discover -s android-wca/tools -p 'test_*.py'` na raiz do repositório. Nunca use a chave do NOTAS-GL: um APK de produção necessita de assinatura própria e persistente, mantida como segredo.
+
+## Plano de migração e bloqueios
+
+1. **Inventário minucioso:** mapear cada ação das 12 tarefas e os eventos, caminhos, variáveis, intents, plugins, HTTP, arquivos e HTMLs embutidos. Resolver diferenças entre XML e cena publicada; o relatório atual só fornece contagens e indicações.
+2. **Runtime da API:** estudar build ARM64 existente, empacotamento/executabilidade Android, Go/CGO/SQLite, FFmpeg e inicialização. O workflow atual fixa FFmpeg em `/data/data/net.dinglisch.android.taskerm/files/WCA`; outro app não pode acessar essa pasta privada. Eliminar suposições sobre o UID e caminhos do Tasker no código e nos assets gerados, sem modificar os originais.
+3. **WebView e ponte:** portar chamadas identificadas por tela, com resultados e erros compatíveis. Não expor shell irrestrito ou métodos privilegiados a conteúdo remoto; restringir origem, navegação, entrada, diretórios e permissões. Não habilitar ponte até validar esse desenho. Testar callbacks, timeouts e todos os formatos de retorno.
+4. **Eventos e receiver:** reproduzir contrato do webhook HTTP do Tasker (incluindo método, porta, multipart, respostas e tratamento das requisições) e a tarefa receiver. Identificar autenticação, acesso local/remoto e compatibilidade com consumidores existentes.
+5. **Automações equivalentes aos perfis:** criar chave persistente de habilitação **por automação**, desligada/ativa com estado refletindo o serviço real; reconciliar agendamentos ao mudar, reiniciar aparelho ou atualizar o app. Não apresentar controles falsos. Investigar tempo e condições originais; WorkManager não garante intervalos exatos, portanto escolher mecanismo e explicar limitações por caso.
+6. **Tarefas de envio:** projetar armazenamento, execução e edição nativos, horários, fuso, reinicialização e regras de repetição. Exportar tarefas para o Tasker é funcionalidade separada e requer Tasker; automações internas não dependem dele.
+7. **Dados:** definir novo armazenamento privado e importação opcional mediante consentimento e backup. Não tocar em banco/sessões existentes nem assumir acesso à pasta privada do Tasker.
+8. **Releases:** workflow próprio, nome/versão APK independentes e assinatura protegida por secrets. O workflow atual de WCA dispara em **qualquer tag**, logo isolar com filtros para que `apk-v*` não acione a release Go/Tasker por engano. Não mudar o fluxo existente até planejar/testar e não publicar versão 1.0 antes de validar a paridade.
+9. **Validação real:** matriz Android e fabricantes, permissões, modo offline, inicialização/reinício, energia, segurança, recuperação, conversões de mídia, WhatsApp, chamadas, API e sessões. Não parear nem alterar dados de usuários reais sem autorização específica.
+
+## Mapa preliminar das automações
+
+| Perfil do XML | Possível equivalente | Estado |
+|---|---|---|
+| 001-RECEBER_DADOS | Servidor/receiver de eventos | Pendente; contrato a identificar |
+| 002-SYNC_ARQUIVOS_E_ICONES_UPTASKER | Sincronização periódica de recursos | Pendente; dependência UpTasker a investigar |
+| 003-TIMER_MONITOR_API | Monitoramento e recuperação da API | Pendente; intervalo e limites do Android a verificar |
+| 004-REINICIA_API_BOOT | Inicialização após boot | Pendente; permissão e restrições de execução a validar |
+| 005-UPDATE_MONITOR | Verificação de atualizações | Pendente; periodicidade real a confirmar |
+| 006-CENTRAL_DISPAROS | Disparos/agendamentos | Pendente; tipo do evento e garantias de execução a investigar |
+
+Esses nomes são orientações de levantamento, não afirmam que a equivalência já foi feita. Os controles só devem ser habilitados quando estiverem ligados a operações reais.
