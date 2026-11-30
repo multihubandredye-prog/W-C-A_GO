@@ -27,8 +27,9 @@ class ApiSafetyTest(unittest.TestCase):
         self.assertEqual(allowed[0].get('cleartextTrafficPermitted'), 'true')
     def test_previous_previews_keep_signing_configuration(self):
         s = (ROOT / 'android-wca/app/build.gradle.kts').read_text()
-        self.assertIn('applicationId = "com.wca.testeicone"', s)
+        self.assertIn('applicationId = "com.wca.automations"', s)
         self.assertIn('signingConfig = signingConfigs.getByName("wcaRelease")', s)
-        self.assertIn('versionCode = 32', s)
+        self.assertIn('versionCode = 1', s)
+        self.assertEqual(ET.parse(BASE / 'AndroidManifest.xml').getroot().find('application').get('{http://schemas.android.com/apk/res/android}label'), 'wca')
 
 if __name__ == '__main__': unittest.main()

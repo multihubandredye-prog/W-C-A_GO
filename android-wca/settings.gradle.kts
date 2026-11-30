@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WCA Independente"
+rootProject.name = "wca"
 include(":app")
