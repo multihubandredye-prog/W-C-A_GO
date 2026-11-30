@@ -47,7 +47,7 @@ jobs:
           test -n "$WCA_APK_STORE_PASSWORD" && test -n "$WCA_APK_KEY_ALIAS" && test -n "$WCA_APK_KEY_PASSWORD" || { echo 'Credenciais WCA ausentes.'; exit 1; }
           ./gradlew --no-daemon --max-workers=2 assembleRelease
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk | grep -E '^application-icon-.*\.png'
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk | grep -E '^application-icon-.*\.(png|xml)'
       - name: Preparar APK
         run: |
           set -eu
