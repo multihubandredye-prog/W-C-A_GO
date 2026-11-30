@@ -2,6 +2,10 @@ package com.wca.independente
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipDescription
@@ -137,49 +141,63 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 }
             }.show()
     }
-    private fun pedirTelefone(id: String) {
-        val input = EditText(activity).apply { hint = "Ex.: 5581XXXXXXXXX"; inputType = InputType.TYPE_CLASS_PHONE }
-        val dialog = AlertDialog.Builder(activity).setTitle("Conectar por código").setMessage("Informe o número com código do país e DDD. A API solicitará um código ao WhatsApp.")
-            .setView(input).setNegativeButton("CANCELAR", null).setPositiveButton("GERAR CÓDIGO", null).create()
+    private fun modal(title: String): Pair<Dialog, CartaoAnimado> {
+        val dialog = Dialog(activity)
+        val card = CartaoAnimado(activity)
+        val heading = text(title, 19f, 0xffb5fb2a.toInt()).apply { gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, 18) }
+        card.addView(heading)
+        dialog.setContentView(card)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(.85f)
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val phone = input.text.toString().filter { it.isDigit() }
-                if (phone.length !in 12..13) { input.error = "Informe 12 ou 13 dígitos, com país e DDD."; return@setOnClickListener }
-                dialog.dismiss(); status.text = "Solicitando código ao WhatsApp…"
-                job {
-                    val encoded = Uri.encode(phone)
-                    val result = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login-with-code?phone=$encoded", id).optJSONObject("results")
-                    val code = result?.optString("pair_code").orEmpty()
-                    check(code.matches(Regex("[A-Za-z0-9-]{6,20}"))) { "A API não retornou um código válido." }
-                    ui { mostrarCodigo(code) }
-                }
-            }
+            val width = (activity.resources.displayMetrics.widthPixels - 32 * activity.resources.displayMetrics.density).toInt()
+            dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+            card.alpha = 0f; card.scaleX = .94f; card.scaleY = .94f
+            card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).start()
         }
+        return dialog to card
+    }
+    private fun pedirTelefone(id: String) {
+        val (dialog, card) = modal("CONECTAR POR CÓDIGO")
+        card.addView(text("Informe o número com código do país e DDD.", 14f))
+        val input = EditText(activity).apply { hint = "Ex.: 5581XXXXXXXXX"; inputType = InputType.TYPE_CLASS_PHONE; setSingleLine() }
+        card.addView(input)
+        card.addView(Button(activity).apply { text = "GERAR CÓDIGO"; setOnClickListener {
+            val phone = input.text.toString().filter { it.isDigit() }
+            if (phone.length !in 12..13) { input.error = "Informe 12 ou 13 dígitos, com país e DDD."; return@setOnClickListener }
+            dialog.dismiss(); status.text = "Solicitando código ao WhatsApp…"
+            job {
+                val encoded = Uri.encode(phone)
+                val result = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login-with-code?phone=$encoded", id).optJSONObject("results")
+                val code = result?.optString("pair_code").orEmpty()
+                check(code.matches(Regex("[A-Za-z0-9-]{6,20}"))) { "A API não retornou um código válido." }
+                ui { mostrarCodigo(code) }
+            }
+        } })
+        card.addView(Button(activity).apply { text = "CANCELAR"; setOnClickListener { dialog.dismiss() } })
         dialog.show()
     }
     private fun mostrarCodigo(code: String) {
         status.text = "Código recebido. A conclusão depende da confirmação no WhatsApp."
-        val dialog = AlertDialog.Builder(activity).setTitle("CÓDIGO DE CONEXÃO")
-            .setMessage("$code\n\nO código é temporário. Você pode copiá-lo ou abrir o WhatsApp para a conexão assistida.")
-            .setNegativeButton("FECHAR") { _, _ -> AssistenteAcessibilidade.cancelarAssistencia() }
-            .setNeutralButton("COPIAR", null).setPositiveButton("ABRIR WHATSAPP", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { copiarCodigo(code) }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { escolherWhatsapp(code) }
-        }
+        val (dialog, card) = modal("CÓDIGO DE CONEXÃO")
+        val message = text(code, 28f, 0xffb5fb2a.toInt()).apply { gravity = android.view.Gravity.CENTER; setTextIsSelectable(true) }
+        card.addView(message)
+        card.addView(text("O código é temporário. Confirme a conexão no WhatsApp.", 14f))
+        val copy = Button(activity).apply { text = "COPIAR"; setOnClickListener { copiarCodigo(code) } }
+        val open = Button(activity).apply { text = "ABRIR WHATSAPP"; setOnClickListener { escolherWhatsapp(code) } }
+        card.addView(copy); card.addView(open)
+        card.addView(Button(activity).apply { text = "FECHAR"; setOnClickListener { dialog.dismiss() } })
         val expiration = android.os.Handler(android.os.Looper.getMainLooper())
         val expired = Runnable {
             if (dialog.isShowing) {
-                dialog.setMessage("Código expirado. Feche e solicite outro código.")
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled = false
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                message.text = "Código expirado. Feche e solicite outro."
+                copy.isEnabled = false; open.isEnabled = false
                 AssistenteAcessibilidade.cancelarAssistencia()
             }
         }
-        dialog.setOnCancelListener { AssistenteAcessibilidade.cancelarAssistencia() }
         dialog.setOnDismissListener { expiration.removeCallbacks(expired); AssistenteAcessibilidade.cancelarAssistencia() }
-        dialog.show()
-        expiration.postDelayed(expired, 30_000)
+        dialog.show(); expiration.postDelayed(expired, 30_000)
     }
     private fun copiarCodigo(code: String) {
         val clipboard = activity.getSystemService(ClipboardManager::class.java)

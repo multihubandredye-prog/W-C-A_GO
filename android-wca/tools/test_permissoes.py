@@ -10,7 +10,7 @@ class PermissoesTest(unittest.TestCase):
     def test_only_current_required_permissions_declared(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
         names = {x.get(A+'name') for x in root.findall('uses-permission')}
-        self.assertEqual(names, {'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'})
+        self.assertEqual(names, {'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE'})
         self.assertNotIn('android.permission.MANAGE_EXTERNAL_STORAGE', names)
     def test_buttons_are_conditioned_and_resume_rechecks(self):
         src = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
@@ -18,6 +18,16 @@ class PermissoesTest(unittest.TestCase):
             self.assertIn(value, src)
         self.assertNotIn('ABRIR CONFIGURAÇÕES DO APP', src)
         self.assertNotIn('API LOCAL • EXPERIMENTAL', src)
+    def test_foreground_service_is_private_and_declared(self):
+        root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
+        service = next(x for x in root.find('application').findall('service') if x.get(A+'name') == '.ServicoApi')
+        self.assertEqual(service.get(A+'exported'), 'false')
+        self.assertEqual(service.get(A+'foregroundServiceType'), 'specialUse')
+        s = (BASE / 'java/com/wca/independente/ServicoApi.kt').read_text()
+        self.assertIn('startForeground(', s)
+        self.assertIn('setOngoing(true)', s)
+        self.assertIn('START_STICKY', s)
+
     def test_accessibility_is_restricted_and_disclosed(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
         service = next(x for x in root.find('application').findall('service') if x.get(A+'name') == '.AssistenteAcessibilidade')

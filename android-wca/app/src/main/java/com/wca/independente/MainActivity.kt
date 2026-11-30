@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -47,27 +48,46 @@ class MainActivity : Activity() {
     } catch (_: PackageManager.NameNotFoundException) { false }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val panel = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val d = resources.displayMetrics.density
             setPadding((20*d).toInt(), (24*d).toInt(), (20*d).toInt(), (32*d).toInt())
             setBackgroundColor(0xff071018.toInt())
         }
         // Reservar espaço para a barra de status e a navegação em telas edge-to-edge.
-        panel.setOnApplyWindowInsetsListener { view, insets ->
+        root.setOnApplyWindowInsetsListener { view, insets ->
             val d = resources.displayMetrics.density
             view.setPadding((20*d).toInt(), (24*d).toInt() + insets.systemWindowInsetTop,
                 (20*d).toInt(), (32*d).toInt() + insets.systemWindowInsetBottom)
             insets
         }
+        val heading = TextView(this).apply { text = "WCA INDEPENDENTE"; textSize = 23f; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,(14*resources.displayMetrics.density).toInt()) }
+        root.addView(heading)
+        val card = CartaoAnimado(this); root.addView(card)
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
+        val connectTab = Button(this).apply { text = "CONEXÕES"; isAllCaps = false }
+        tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        card.addView(tabs)
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val connectionPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        card.addView(panel); card.addView(connectionPanel)
+        fun showTab(connections: Boolean) {
+            panel.visibility = if (connections) View.GONE else View.VISIBLE
+            connectionPanel.visibility = if (connections) View.VISIBLE else View.GONE
+            installTab.alpha = if (connections) .6f else 1f
+            connectTab.alpha = if (connections) 1f else .6f
+            if (connections && ::conexoes.isInitialized) conexoes.atualizar(false)
+        }
+        installTab.setOnClickListener { showTab(false) }; connectTab.setOnClickListener { showTab(true) }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
             this.text = text; textSize = size; setTextColor(color)
             val d = resources.displayMetrics.density
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("WCA INDEPENDENTE", 24f, 0xffb5fb2a.toInt())
-        line("Versão 1.0-dev10", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev11", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam apenas neste aplicativo.", 15f, 0xffd3eeee.toInt())
         line("Pasta privada: ${applicationContext.filesDir.absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
@@ -95,14 +115,21 @@ class MainActivity : Activity() {
         line("WHATSAPP NO APARELHO", 17f, 0xffb5fb2a.toInt())
         line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
         line("O código e o QR dependem da API. A conexão assistida por código requer acessibilidade habilitada.", 14f, 0xff8aabb3.toInt())
-        conexoes = Conexoes(this, panel, worker)
+        conexoes = Conexoes(this, connectionPanel, worker)
         permissionSection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             panel.addView(this)
         }
+        // A pasta externa específica do app contém apenas informações não sensíveis.
+        getExternalFilesDir(null)?.let { dir ->
+            runCatching {
+                val info = java.io.File(dir, "LEIA-ME-WCA.txt")
+                if (!info.exists()) info.writeText("Pasta de arquivos do WCA. A API e as sessões ficam na área interna protegida do aplicativo.\n")
+            }
+        }
         Notificacoes.preparar(this)
         atualizarPermissoes()
-        setContentView(ScrollView(this).apply { isFillViewport = true; addView(panel) })
+        setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
         worker.execute {
             val message = runCatching { Preparacao.status(applicationContext) }.getOrElse { "Não foi possível verificar os arquivos locais." }
             val api = ApiLocal.status(applicationContext)
@@ -117,6 +144,7 @@ class MainActivity : Activity() {
             try {
                 val message = Preparacao.preparar(applicationContext) { update -> ui { status.text = update } }
                 ui { status.text = message }
+                ui { runCatching { ServicoApi.iniciar(this) } }
                 val api = try { ApiLocal.iniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
                 catch (e: Exception) { "API OFFLINE — ${e.message ?: "erro inesperado"}." }
                 ui { setApiStatus(api) }
@@ -127,6 +155,7 @@ class MainActivity : Activity() {
     }
     private fun iniciarApi() {
         startApi.isEnabled = false; install.isEnabled = false
+        runCatching { ServicoApi.iniciar(this) }.onFailure { apiStatus.text = "Não foi possível iniciar o monitor em primeiro plano." }
         apiStatus.text = "Tentando iniciar a API…"
         worker.execute {
             val api = try { ApiLocal.iniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
@@ -151,8 +180,9 @@ class MainActivity : Activity() {
         apiStatus.text = message
         val online = message.startsWith("API ONLINE")
         if (online && !apiOnlineReported) Notificacoes.apiRespondeu(this)
+        val justOnline = online && !apiOnlineReported
         apiOnlineReported = online
-        if (online && ::conexoes.isInitialized) conexoes.atualizar(true)
+        if (justOnline && ::conexoes.isInitialized) conexoes.atualizar(true)
     }
     private fun shortcut(label: String, description: String, action: () -> Unit) {
         val density = resources.displayMetrics.density
