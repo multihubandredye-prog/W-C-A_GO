@@ -1,11 +1,14 @@
 package com.wca.independente
 
+import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.os.Bundle
+import android.os.Build
+import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
@@ -21,13 +24,16 @@ class MainActivity : Activity() {
     private lateinit var install: Button
     private lateinit var apiStatus: TextView
     private lateinit var startApi: Button
+    private lateinit var permissionSection: LinearLayout
+    private var apiOnlineReported = false
+    private val notificationPermissionRequest = 100
     private val timer = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
         override fun run() {
             if (!isFinishing && !isDestroyed) {
                 if (install.isEnabled && startApi.isEnabled) worker.execute {
                     val message = ApiLocal.status(applicationContext)
-                    ui { apiStatus.text = message }
+                    ui { setApiStatus(message) }
                 }
                 timer.postDelayed(this, 5000)
             }
@@ -45,6 +51,13 @@ class MainActivity : Activity() {
             setPadding((20*d).toInt(), (24*d).toInt(), (20*d).toInt(), (32*d).toInt())
             setBackgroundColor(0xff071018.toInt())
         }
+        // Reservar espaço para a barra de status e a navegação em telas edge-to-edge.
+        panel.setOnApplyWindowInsetsListener { view, insets ->
+            val d = resources.displayMetrics.density
+            view.setPadding((20*d).toInt(), (24*d).toInt() + insets.systemWindowInsetTop,
+                (20*d).toInt(), (32*d).toInt() + insets.systemWindowInsetBottom)
+            insets
+        }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
             this.text = text; textSize = size; setTextColor(color)
             val d = resources.displayMetrics.density
@@ -52,7 +65,7 @@ class MainActivity : Activity() {
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         line("WCA INDEPENDENTE", 24f, 0xffb5fb2a.toInt())
-        line("Prévia de desenvolvimento • 1.0-dev4", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev5", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam apenas neste aplicativo.", 15f, 0xffd3eeee.toInt())
         line("Pasta privada: ${applicationContext.filesDir.absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
@@ -62,34 +75,30 @@ class MainActivity : Activity() {
             setOnClickListener { startPreparation() }
             panel.addView(this)
         }
-        line("API LOCAL • EXPERIMENTAL", 17f, 0xffb5fb2a.toInt())
+        line("API LOCAL", 17f, 0xffb5fb2a.toInt())
         apiStatus = line("Verificando processo local…", 14f, 0xffd3eeee.toInt())
         startApi = Button(this).apply {
-            text = "TENTAR INICIAR API"
+            text = "INICIAR API"
             setOnClickListener { iniciarApi() }
             panel.addView(this)
         }
-        line("Após preparar os arquivos, o aplicativo tenta iniciar a API automaticamente. Esta é uma etapa experimental; o Android pode bloquear o binário. A execução em segundo plano ainda não está garantida.", 14f, 0xffffcf6b.toInt())
+        line("Após preparar os arquivos, o aplicativo inicia a API. O Android pode encerrar processos em segundo plano; confira o estado ao voltar ao aplicativo.", 14f, 0xff8aabb3.toInt())
         line("Dados da API: ${applicationContext.filesDir.absolutePath}/wca-runtime/", 12f, 0xff8aabb3.toInt())
-        line("Esta prévia ainda não substitui o Tasker e não importa dados nem sessões.", 14f, 0xffffcf6b.toInt())
+        line("Os dados e sessões do Tasker não são importados automaticamente.", 14f, 0xff8aabb3.toInt())
         line("WHATSAPP NO APARELHO", 17f, 0xffb5fb2a.toInt())
         line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
-        line("Seleção, conexão e cliques automáticos ainda não foram implementados. O aplicativo não acessa nem controla o WhatsApp nesta versão.", 14f, 0xff8aabb3.toInt())
-        line("PERMISSÕES", 17f, 0xffb5fb2a.toInt())
-        line("Nesta prévia, o acesso à internet é concedido na instalação. A acessibilidade ainda não foi implementada; nenhum clique automático é feito.", 14f, 0xffd3eeee.toInt())
-        Button(this).apply {
-            text = "ABRIR CONFIGURAÇÕES DO APP"
-            setOnClickListener {
-                runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-                    .onFailure { status.text = "Não foi possível abrir as configurações do aplicativo." }
-            }
+        line("Conexão por código ou QR e automação do WhatsApp: ainda não disponíveis.", 14f, 0xff8aabb3.toInt())
+        permissionSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             panel.addView(this)
         }
+        Notificacoes.preparar(this)
+        atualizarPermissoes()
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(panel) })
         worker.execute {
             val message = runCatching { Preparacao.status(applicationContext) }.getOrElse { "Não foi possível verificar os arquivos locais." }
             val api = ApiLocal.status(applicationContext)
-            ui { status.text = message; apiStatus.text = api }
+            ui { status.text = message; setApiStatus(api) }
         }
         timer.postDelayed(poll, 5000)
     }
@@ -102,7 +111,7 @@ class MainActivity : Activity() {
                 ui { status.text = message }
                 val api = try { ApiLocal.iniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
                 catch (e: Exception) { "API OFFLINE — ${e.message ?: "erro inesperado"}." }
-                ui { apiStatus.text = api }
+                ui { setApiStatus(api) }
             } catch (e: Exception) {
                 ui { status.text = "Não foi possível preparar: ${e.message ?: "erro inesperado"}." }
             } finally { ui { install.isEnabled = true; startApi.isEnabled = true } }
@@ -114,7 +123,67 @@ class MainActivity : Activity() {
         worker.execute {
             val api = try { ApiLocal.iniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
             catch (e: Exception) { "API OFFLINE — ${e.message ?: "erro inesperado"}." }
-            ui { apiStatus.text = api; startApi.isEnabled = true; install.isEnabled = true }
+            ui { setApiStatus(api); startApi.isEnabled = true; install.isEnabled = true }
+        }
+    }
+    private fun setApiStatus(message: String) {
+        apiStatus.text = message
+        val online = message.startsWith("API ONLINE")
+        if (online && !apiOnlineReported) Notificacoes.apiRespondeu(this)
+        apiOnlineReported = online
+    }
+    private fun shortcut(label: String, description: String, action: () -> Unit) {
+        val density = resources.displayMetrics.density
+        permissionSection.addView(TextView(this).apply {
+            text = description; textSize = 14f; setTextColor(0xffd3eeee.toInt())
+            setPadding(0, (6*density).toInt(), 0, (4*density).toInt())
+        })
+        permissionSection.addView(Button(this).apply { text = label; setOnClickListener { action() } })
+    }
+    private fun openSettings(intent: Intent) {
+        runCatching { startActivity(intent) }.onFailure {
+            runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+                .onFailure { status.text = "Não foi possível abrir as configurações do Android." }
+        }
+    }
+    private fun atualizarPermissoes() {
+        permissionSection.removeAllViews()
+        val missingInternet = checkSelfPermission(Manifest.permission.INTERNET) != PackageManager.PERMISSION_GRANTED
+        val notificationsMissing = !Notificacoes.ativadas(this)
+        val power = getSystemService(PowerManager::class.java)
+        val batteryRestricted = !power.isIgnoringBatteryOptimizations(packageName)
+        if (!missingInternet && !notificationsMissing && !batteryRestricted) return
+        permissionSection.addView(TextView(this).apply {
+            text = "AJUSTES NECESSÁRIOS"; textSize = 17f; setTextColor(0xffb5fb2a.toInt())
+        })
+        if (missingInternet) shortcut("CONFIGURAR INTERNET", "Acesso à internet não está disponível para o aplicativo.") {
+            openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+        if (notificationsMissing) shortcut("ATIVAR NOTIFICAÇÕES", "Permite receber o aviso quando a API responder.") {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                (!getPreferences(MODE_PRIVATE).getBoolean("notification_requested", false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+                getPreferences(MODE_PRIVATE).edit().putBoolean("notification_requested", true).apply()
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notificationPermissionRequest)
+            } else {
+                openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+        }
+        if (batteryRestricted) shortcut("AJUSTAR BATERIA", "Pode ajudar a reduzir interrupções. O Android ainda pode encerrar o processo; esta opção pode aumentar o consumo de bateria.") {
+            openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        }
+        // Nenhuma permissão de arquivos é necessária para os dados privados atuais.
+        // O atalho de acessibilidade só será oferecido quando o serviço existir.
+    }
+    override fun onResume() {
+        super.onResume()
+        if (::permissionSection.isInitialized) atualizarPermissoes()
+    }
+    @Deprecated("Android permission callback")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == notificationPermissionRequest) {
+            atualizarPermissoes()
+            if (apiOnlineReported && Notificacoes.ativadas(this)) Notificacoes.apiRespondeu(this)
         }
     }
     override fun onDestroy() { timer.removeCallbacks(poll); worker.shutdown(); super.onDestroy() }

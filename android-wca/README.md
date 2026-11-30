@@ -1,6 +1,6 @@
 # WCA independente — migração em andamento
 
-**Estado: protótipo de desenvolvimento (`1.0-dev4`).** Prepara e verifica arquivos da API e tenta iniciá-la experimentalmente via linker64; a execução depende do Android e ainda não foi validada em aparelho real; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
+**Estado: protótipo de desenvolvimento (`1.0-dev5`).** Prepara e verifica arquivos da API e tenta iniciá-la experimentalmente via linker64; a execução depende do Android e ainda não foi validada em aparelho real; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
 
 Este projeto Android é independente dos XMLs e dos HTMLs existentes, que permanecem intocados. `INVENTARIO.md` é gerado pelo script `tools/inventario.py`. A análise automática é inicial: os códigos de ações/eventos, HTMLs embutidos no XML, dependências externas e fluxos precisam de leitura e testes manuais antes de declarar paridade.
 
@@ -47,3 +47,7 @@ Esses nomes são orientações de levantamento, não afirmam que a equivalência
 Após a preparação, ou pelo botão de tentativa, o app executa o binário verificado com `/system/bin/linker64` e diretório de trabalho privado `files/wca-runtime` (diferente de `files/wca-core`, que guarda os binários). A porta é 3000 em `127.0.0.1`, com credencial Basic aleatória privada; a interface só mostra online ao verificar uma requisição autorizada bem-sucedida e outra não autorizada rejeitada. Se a porta já estiver ocupada, não inicia nem interfere com outro processo. Se a inicialização não confirmar a autenticação, o app encerra a própria tentativa. A conta do Tasker não é acessada nem há importação de dados.
 
 **Limitações:** Android pode negar a execução de binário baixado e o processo pode terminar ao fechar ou pelo sistema. Ainda não há serviço em primeiro plano, restauração após boot, FFmpeg no caminho adequado, receiver, conexão WhatsApp ou equivalência com o Tasker. Executar binários baixados e a autenticação real ainda precisam ser testados no Android do usuário; não realizar pareamento nem testar com sessões reais sem autorização.
+
+## Ajustes de permissões (dev5)
+
+A tela mostra atalhos individuais apenas para ajustes ainda pendentes: notificações e otimização de bateria. A notificação de resposta da API é pontual e seu texto orienta conferir o estado atual; não é um serviço permanente. Android 13+ solicita POST_NOTIFICATIONS ao usuário; se o pedido estiver bloqueado ou o canal desligado, abre as configurações. A exceção de bateria é opcional, pedida pelo diálogo do sistema, pode aumentar o consumo e não garante que o processo sobreviva. O acesso à internet é permissão normal já concedida pelo Android. Dados privados não exigem acesso amplo a arquivos, então não se solicita tal permissão. Não existe ainda serviço de acessibilidade; só será declarado e solicitado quando a função real estiver implementada. A tela reavalia ao retornar das configurações.
