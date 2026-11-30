@@ -177,8 +177,10 @@ class MainActivity : Activity() {
             ui {
                 atualizarInstalacao(pronto)
                 setApiStatus(api)
-                if (pronto && !api.startsWith("API ONLINE")) iniciarApi()
-                else if (pronto) runCatching { ServicoApi.iniciar(this) }
+                val pausado = getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)
+                if (pronto && !pausado && !api.startsWith("API ONLINE")) iniciarApi()
+                else if (pronto && !pausado) runCatching { ServicoApi.iniciar(this) }
+                if (pausado) apiStatus.text = "WCA desabilitado."
             }
         }
         timer.postDelayed(poll, 5000)
@@ -279,11 +281,56 @@ class MainActivity : Activity() {
         }
         item("SUPORTE TÉCNICO") { openSettings(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5581997573129"))) }
         item("REINICIAR API") { confirmarReinicio() }
+        val paused = getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)
+        item(if (paused) "HABILITAR WCA" else "DESABILITAR WCA") { if (paused) iniciarApi() else confirmarDesabilitar() }
+        item("CONFIGURAÇÕES DA API") { editarConfiguracao() }
         item("FECHAR") { }
         dialog.setContentView(card)
         dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         dialog.setOnShowListener { dialog.window?.setLayout((resources.displayMetrics.widthPixels - (32*resources.displayMetrics.density).toInt()).coerceAtMost((420*resources.displayMetrics.density).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT) }
         dialog.show()
+    }
+    private fun confirmarDesabilitar() {
+        AlertDialog.Builder(this).setTitle("Desabilitar WCA?")
+            .setMessage("A API e seu monitor serão parados. Suas conexões e configurações serão preservadas; você poderá habilitar novamente pelo menu.")
+            .setNegativeButton("NÃO", null).setPositiveButton("SIM") { _, _ ->
+                val prefs = getSharedPreferences("api_local", MODE_PRIVATE)
+                if (!prefs.edit().putBoolean("wca_pausado", true).commit()) { apiStatus.text = "Não foi possível desabilitar o WCA."; return@setPositiveButton }
+                stopService(Intent(this, ServicoApi::class.java))
+                worker.execute {
+                    val stopped = runCatching { ApiLocal.pararParaTroca() }.getOrDefault(false)
+                    ui { setApiStatus(if (stopped) "WCA desabilitado." else "Não foi possível parar a API.") }
+                }
+            }.show()
+    }
+    private fun editarConfiguracao() {
+        worker.execute {
+            val file = java.io.File(Preparacao.raiz(applicationContext), "wca-runtime/.env")
+            val original = runCatching { check(file.isFile && file.length() in 1..262144); file.readText() }.getOrNull()
+            ui {
+                if (original == null) { AlertDialog.Builder(this).setMessage("A configuração ainda não existe. Instale e inicie a API primeiro.").setPositiveButton("OK", null).show(); return@ui }
+                val editor = android.widget.EditText(this).apply {
+                    setText(original); textSize = 13f; setTextColor(0xffd3eeee.toInt()); setSingleLine(false)
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    gravity = android.view.Gravity.TOP; minLines = 12
+                }
+                AlertDialog.Builder(this).setTitle("Configurações da API")
+                    .setMessage("Edite com cuidado. A configuração pode conter credenciais. As alterações serão aplicadas após reiniciar a API.")
+                    .setView(editor).setNegativeButton("CANCELAR", null).setPositiveButton("SALVAR") { _, _ ->
+                        val text = editor.text.toString()
+                        if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 262144) {
+                            AlertDialog.Builder(this).setMessage("Configuração vazia ou muito grande; nada foi salvo.").setPositiveButton("OK", null).show()
+                        } else worker.execute {
+                            val ok = runCatching {
+                                check(file.isFile && file.readText() == original) { "A configuração mudou enquanto estava aberta." }
+                                val atomic = android.util.AtomicFile(file); val out = atomic.startWrite()
+                                try { out.write(text.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) } catch (e: Exception) { atomic.failWrite(out); throw e }
+                            }.isSuccess
+                            ui { AlertDialog.Builder(this).setMessage(if (ok) "Configuração salva. Reinicie a API para aplicar." else "Não foi possível salvar. A configuração anterior foi preservada.").setPositiveButton("OK", null).show() }
+                        }
+                    }.show()
+            }
+        }
     }
     private fun startPreparation() {
         install.isEnabled = false; startApi.isEnabled = false
@@ -302,6 +349,7 @@ class MainActivity : Activity() {
         }
     }
     private fun iniciarApi() {
+        if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) { apiStatus.text = "Não foi possível habilitar o WCA."; return }
         startApi.isEnabled = false; install.isEnabled = false
         runCatching { ServicoApi.iniciar(this) }.onFailure { apiStatus.text = "Não foi possível iniciar o monitor em primeiro plano." }
         apiStatus.text = "Tentando iniciar a API…"
@@ -315,6 +363,8 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Reiniciar API?")
             .setMessage("Somente o processo iniciado pelo APK será encerrado e iniciado novamente. A configuração .env será aplicada e nenhuma sessão será apagada. A opção experimental de chaves da configuração solicitada pode afetar o armazenamento: faça backup antes de usar com sessões importantes.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("REINICIAR") { _, _ ->
+                if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) { apiStatus.text = "Não foi possível habilitar o WCA."; return@setPositiveButton }
+                runCatching { ServicoApi.iniciar(this) }
                 install.isEnabled = false; startApi.isEnabled = false
                 apiStatus.text = "Reiniciando API…"
                 worker.execute {
@@ -326,7 +376,7 @@ class MainActivity : Activity() {
     }
     private fun setApiStatus(message: String) {
         val online = message.startsWith("API ONLINE")
-        apiStatus.text = if (online) "API ONLINE" else message
+        apiStatus.text = if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)) "WCA desabilitado." else if (online) "API ONLINE" else message
         val justOnline = online && !apiOnlineReported
         val justOffline = !online && apiOnlineReported
         apiOnlineReported = online

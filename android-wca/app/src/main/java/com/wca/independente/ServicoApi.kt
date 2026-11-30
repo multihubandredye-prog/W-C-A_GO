@@ -34,7 +34,7 @@ class ServicoApi : Service() {
             .setOngoing(true).setOnlyAlertOnce(true).build()
     }
     private fun monitorar() {
-        if (encerrando) return
+        if (encerrando || getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)) return
         try {
             var estado = ApiLocal.status(applicationContext)
             if (estado.startsWith("API OFFLINE") && android.os.SystemClock.elapsedRealtime() >= proximaTentativa) {

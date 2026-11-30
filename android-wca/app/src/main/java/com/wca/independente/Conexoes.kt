@@ -35,7 +35,12 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     private val panel = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL; parent.addView(this) }
     private val list = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL }
     private val status = text("Aguardando consulta à API.", 14f)
-    private val title = text("CONEXÕES WHATSAPP", 17f, 0xffb5fb2a.toInt())
+    private val title = text("Gerenciar Dispositivos", 16f, 0xff1aa3c2.toInt())
+    private val density = activity.resources.displayMetrics.density
+    private fun dp(v: Int) = (v * density).toInt()
+    private fun surface(color: Int, stroke: Int, radius: Int = 12) = android.graphics.drawable.GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1).coerceAtLeast(1), stroke)
+    }
     private var busy = false
     private var currentDevices: List<JSONObject> = emptyList()
     private val monitor = android.os.Handler(android.os.Looper.getMainLooper())
@@ -43,10 +48,18 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     fun encerrar() { pairingGeneration++; monitor.removeCallbacksAndMessages(null) }
     fun ocupado(): Boolean = busy
     init {
-        panel.addView(title); panel.addView(status); panel.addView(list)
-        panel.addView(Button(activity).apply { text = "ATUALIZAR CONEXÕES"; setOnClickListener { atualizar(false) } })
-        panel.addView(Button(activity).apply { text = "CRIAR NOVA CONEXÃO"; setOnClickListener { confirmarCriacao() } })
-        panel.addView(Button(activity).apply { text = "REMOVER TODAS"; setOnClickListener { confirmarRemocao(null) } })
+        val header = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(TextView(activity).apply {
+            text = "▤  Remover todos"; textSize = 12f; setTextColor(0xffe85876.toInt()); setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = surface(0xff20121d.toInt(), 0xff592639.toInt()); setOnClickListener { confirmarRemocao(null) }
+        })
+        panel.addView(header); panel.addView(status); panel.addView(list)
+        panel.addView(TextView(activity).apply {
+            text = "+  CRIAR DISPOSITIVO"; gravity = android.view.Gravity.CENTER; textSize = 15f; letterSpacing = .08f
+            setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xff1aa3c2.toInt()); setPadding(dp(12),dp(16),dp(12),dp(16))
+            background = surface(0xff071d28.toInt(), 0xff163c4b.toInt()); setOnClickListener { confirmarCriacao() }
+        })
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) block() }
     private fun text(value: String, size: Float, color: Int = 0xffd3eeee.toInt()) = TextView(activity).apply {
@@ -57,13 +70,13 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         if (busy) return
         busy = true
         worker.execute {
-            try { operation() } catch (e: Exception) { ui { status.text = "Não foi possível concluir: ${e.message ?: "erro"}" } }
+            try { operation() } catch (e: Exception) { ui { status.visibility = View.VISIBLE; status.text = "Não foi possível concluir: ${e.message ?: "erro"}" } }
             finally { ui { busy = false; if (refreshAfter) atualizar(false) } }
         }
     }
     fun atualizar(silencioso: Boolean = false) {
         if (busy) return
-        if (!silencioso) status.text = "Consultando conexões…"
+        if (!silencioso) { status.visibility = View.VISIBLE; status.text = "Consultando conexões…" }
         job {
             val json = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")
             val devices = json.optJSONArray("results") ?: org.json.JSONArray()
@@ -72,7 +85,8 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             ui {
                 list.removeAllViews()
                 currentDevices = data.map { JSONObject(it.toString()) }
-                status.text = if (!saved) "Não foi possível atualizar o arquivo local de conexões; os dados anteriores foram preservados." else if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else "Conexões nesta API: ${data.size}"
+                status.text = if (!saved) "Não foi possível atualizar o arquivo local de conexões; os dados anteriores foram preservados." else if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else ""
+                status.visibility = if (status.text.isBlank()) View.GONE else View.VISIBLE
                 data.forEach { device ->
                     val id = device.optString("id")
                     if (id.isBlank()) return@forEach
@@ -85,24 +99,32 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         state.equals("disconnected", true) -> "DESCONECTADO"
                         else -> "NÃO VERIFICADO"
                     }
-                    val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-                    val avatar = ImageView(activity).apply {
-                        val px = (48 * resources.displayMetrics.density).toInt()
-                        layoutParams = LinearLayout.LayoutParams(px, px).apply { marginEnd = (12 * resources.displayMetrics.density).toInt() }
-                        setBackgroundColor(0xff163643.toInt())
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, outline: Outline) { outline.setOval(0, 0, view.width, view.height) } }
-                        clipToOutline = true
-                        contentDescription = "Foto de perfil de $shownName"
+                    val row = LinearLayout(activity).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                        setPadding(dp(12), dp(10), dp(10), dp(10)); background = surface(0xff030e13.toInt(), if (label == "CONECTADO") 0xff8bc51a.toInt() else 0xff244450.toInt(), 16)
                     }
-                    row.addView(avatar); row.addView(text("$shownName • $label\nID: $id", 14f)); list.addView(row)
-                    if (jid.isNotBlank() && state.equals("logged_in", true)) carregarAvatar(id, jid, avatar)
+                    val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                    val nameRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+                    nameRow.addView(text(shownName, 16f).apply { setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,0,dp(8),0) })
+                    nameRow.addView(TextView(activity).apply {
+                        text = if (label == "CONECTADO") "● ONLINE" else label; textSize = 10f; setTypeface(null, android.graphics.Typeface.BOLD)
+                        setTextColor(if (label == "CONECTADO") 0xffb5fb2a.toInt() else 0xffb3c1c8.toInt()); setPadding(dp(7),dp(3),dp(7),dp(3))
+                        background = surface(0xff172813.toInt(), 0xff31451f.toInt())
+                    })
+                    content.addView(nameRow)
+                    if (jid.isNotBlank()) content.addView(text(jid.substringBefore('@').substringBefore(':'), 13f, 0xff708796.toInt()).apply { setPadding(0,dp(3),0,0) })
+                    row.addView(content, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    row.addView(TextView(activity).apply {
+                        text = "▤"; textSize = 20f; gravity = android.view.Gravity.CENTER; contentDescription = "Remover dispositivo"
+                        setTextColor(0xffed4a71.toInt()); setPadding(dp(10),dp(7),dp(10),dp(7)); background = surface(0xff20121d.toInt(),0xff592639.toInt())
+                        setOnClickListener { confirmarRemocao(id) }
+                    })
+                    list.addView(row)
                     // Não iniciamos novo pareamento de um dispositivo com sessão existente.
                     if (jid.isBlank() && state.lowercase() == "disconnected") {
                         list.addView(Button(activity).apply { text = "CONECTAR POR CÓDIGO"; setOnClickListener { pedirTelefone(id) } })
                         list.addView(Button(activity).apply { text = "CONECTAR POR QR CODE"; setOnClickListener { pedirQr(id) } })
                     }
-                    list.addView(Button(activity).apply { text = "REMOVER DISPOSITIVO"; setOnClickListener { confirmarRemocao(id) } })
                 }
             }
         }
