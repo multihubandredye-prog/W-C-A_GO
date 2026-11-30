@@ -80,14 +80,17 @@ class ConfiguracoesApi(private val activity: Activity, private val worker: Execu
         val encoded = Base64.encodeToString(config.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
         val html = activity.assets.open("configuracoes-api.html").bufferedReader().use { it.readText() }.replace("__DADOS_INICIAIS__", encoded)
         val web = WebView(activity)
+        val salvando = java.util.concurrent.atomic.AtomicBoolean(false)
+        var progresso: ProgressoReinicio? = null
         val dialog = object : Dialog(activity) { override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("ConfigBridge"); web.destroy() } }
         web.setBackgroundColor(Color.TRANSPARENT)
         web.settings.javaScriptEnabled = true; web.settings.allowFileAccess = false; web.settings.allowContentAccess = false; web.settings.blockNetworkLoads = true
         web.webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(v: WebView?, r: WebResourceRequest?) = true }
         web.addJavascriptInterface(object {
-            @JavascriptInterface fun fechar() { ui { dialog.dismiss() } }
+            @JavascriptInterface fun fechar() { if (!salvando.get()) ui { if (!salvando.get()) dialog.dismiss() } }
             @JavascriptInterface fun salvar(json: String, restartNow: Boolean) {
-                if (json.length > 32768) return
+                if (json.length > 32768 || !salvando.compareAndSet(false, true)) return
+                ui { if (dialog.isShowing) dialog.setCancelable(false) }
                 worker.execute {
                     val result = runCatching {
                         val changes = JSONObject(json); val allowed = fields.associateBy { it.key }; val edits = linkedMapOf<String, String>()
@@ -140,10 +143,16 @@ class ConfiguracoesApi(private val activity: Activity, private val worker: Execu
                         val atomic = AtomicFile(file); val out = atomic.startWrite()
                         try { out.write(text.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) } catch (e: Exception) { atomic.failWrite(out); throw e }
                         check(file.readText() == text) { "Não foi possível confirmar a gravação." }
-                        if (restartNow) "Configurações salvas. ${restart()}" else "Configurações salvas. Reinicie a API para aplicá-las."
+                        if (restartNow) {
+                            ui { if (dialog.isShowing) { progresso = ProgressoReinicio(activity); progresso?.mostrar() } }
+                            "Configurações salvas. ${restart()}"
+                        } else "Configurações salvas. Reinicie a API para aplicá-las."
                     }
+                    salvando.set(false)
                     ui {
+                        progresso?.fechar(); progresso = null
                         if (!dialog.isShowing) return@ui
+                        dialog.setCancelable(true)
                         if (result.isSuccess) { dialog.dismiss(); DialogoWca.Builder(activity).setTitle("Configurações da API").setMessage(result.getOrThrow()).setPositiveButton("FECHAR", null).show() }
                         else {
                             val msg = JSONObject.quote(result.exceptionOrNull()?.message ?: "Não foi possível salvar.")

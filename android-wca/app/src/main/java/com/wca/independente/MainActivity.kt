@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var conexoes: Conexoes
     private lateinit var premium: Premium
     private lateinit var infoAparelho: InfoAparelho
+    private var progressoReinicio: ProgressoReinicio? = null
     private var apiOnlineReported = false
     private var telaVisivel = false
     private var avisoAtivo: View? = null
@@ -75,9 +76,11 @@ class MainActivity : Activity() {
                         ApiLocal.listaDispositivos(json).length() == 0
                     } else null
                     ui {
-                        primeiraListaVazia = lista?.getOrDefault(false) ?: false
-                        primeiraListaFalhou = lista?.isFailure == true
-                        setApiStatus(message); atualizarPrimeiraTela()
+                        if (progressoReinicio == null) {
+                            primeiraListaVazia = lista?.getOrDefault(false) ?: false
+                            primeiraListaFalhou = lista?.isFailure == true
+                            setApiStatus(message); atualizarPrimeiraTela()
+                        }
                     }
                 }
                 if (::premium.isInitialized) premium.atualizarAutomatico()
@@ -456,8 +459,12 @@ class MainActivity : Activity() {
         ConfiguracoesApi(this, worker) {
             if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false))
                 "A API está desabilitada; habilite-a para aplicar as configurações."
-            else runCatching { ApiLocal.reiniciar(applicationContext) { } }
-                .getOrElse { "A API não foi reiniciada: ${it.message.orEmpty()}" }
+            else {
+                val result = runCatching { ApiLocal.reiniciar(applicationContext) { } }
+                    .getOrElse { "A API não foi reiniciada: ${it.message.orEmpty()}" }
+                ui { setApiStatus(result); if (::conexoes.isInitialized && tabConexoes) conexoes.atualizar(true) }
+                result
+            }
         }.abrir()
     }
     private fun startPreparation() {
@@ -489,16 +496,29 @@ class MainActivity : Activity() {
     }
     private fun confirmarReinicio() {
         DialogoWca.Builder(this).setTitle("Reiniciar API?")
-            .setMessage("Somente o processo iniciado pelo APK será encerrado e iniciado novamente. A configuração .env será aplicada e nenhuma sessão será apagada. A opção experimental de chaves da configuração solicitada pode afetar o armazenamento: faça backup antes de usar com sessões importantes.")
+            .setMessage("A API será reiniciada para aplicar a configuração. Suas sessões e arquivos serão preservados.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("REINICIAR") { _, _ ->
-                if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) { apiStatus.text = "Não foi possível habilitar o WCA."; return@setPositiveButton }
-                runCatching { ServicoApi.iniciar(this) }
+                if (progressoReinicio != null) return@setPositiveButton
+                if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) {
+                    DialogoWca.Builder(this).setTitle("Não foi possível reiniciar").setMessage("Não foi possível habilitar o WCA.").setPositiveButton("FECHAR", null).show(); return@setPositiveButton
+                }
+                val progress = ProgressoReinicio(this); progressoReinicio = progress; progress.mostrar()
                 install.isEnabled = false; startApi.isEnabled = false
-                apiStatus.text = "Reiniciando API…"
+                setApiStatus("API INICIANDO — reiniciando…")
                 worker.execute {
-                    val message = try { ApiLocal.reiniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
+                    val message = try { ApiLocal.reiniciar(applicationContext) { update -> ui { if (progressoReinicio === progress) progress.etapa(update) } } }
                     catch (e: Exception) { "API OFFLINE — ${e.message ?: "erro inesperado"}." }
-                    ui { setApiStatus(message); install.isEnabled = true; startApi.isEnabled = true }
+                    ui {
+                        if (progressoReinicio === progress) { progress.fechar(); progressoReinicio = null }
+                        setApiStatus(message); install.isEnabled = true; startApi.isEnabled = true
+                        if (message.startsWith("API ONLINE")) {
+                            runCatching { ServicoApi.iniciar(this) }
+                            if (::conexoes.isInitialized && tabConexoes) conexoes.atualizar(true)
+                        } else {
+                            DialogoWca.Builder(this).setTitle("Não foi possível reiniciar").setMessage(message).setPositiveButton("FECHAR", null).show()
+                        }
+                        timer.removeCallbacks(poll); timer.post(poll)
+                    }
                 }
             }.show()
     }
@@ -580,6 +600,7 @@ class MainActivity : Activity() {
         if (apiOnlineReported) iniciarAviso()
         if (::permissionSection.isInitialized) atualizarPermissoes()
         if (::infoAparelho.isInitialized) infoAparelho.atualizar()
+        if (tabConexoes && apiOnlineReported && ::conexoes.isInitialized) conexoes.atualizar(true)
         if (::premium.isInitialized) premium.atualizarAutomatico()
     }
     override fun onPause() { telaVisivel = false; if (::overlay.isInitialized) pararAviso(); super.onPause() }
@@ -598,5 +619,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); super.onDestroy() }
 }

@@ -33,7 +33,8 @@ import java.util.concurrent.ExecutorService
 class Conexoes(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val aoConectar: () -> Unit) {
     private val panel = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL; parent.addView(this) }
     private val list = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL }
-    private val status = text("Aguardando consulta à API.", 14f)
+    private val status = text("", 14f).apply { visibility = View.GONE }
+    private val listaStatus = text("Aguardando consulta à API.", 14f)
     private val title = text("Gerenciar Dispositivos", 16f, 0xff1aa3c2.toInt())
     private val density = activity.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
@@ -41,6 +42,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1).coerceAtLeast(1), stroke)
     }
     private var busy = false
+    private var atualizacaoPendente = false
     private var currentDevices: List<JSONObject> = emptyList()
     private val monitor = android.os.Handler(android.os.Looper.getMainLooper())
     private var pairingGeneration = 0
@@ -54,7 +56,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             background = surface(0xff20121d.toInt(), 0xff592639.toInt()); setOnClickListener { confirmarRemocao(null) }
         })
         panel.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14); bottomMargin = dp(12) })
-        panel.addView(status); panel.addView(list)
+        panel.addView(status); panel.addView(listaStatus); panel.addView(list)
         panel.addView(TextView(activity).apply {
             text = "+  CRIAR DISPOSITIVO"; gravity = android.view.Gravity.CENTER; textSize = 15f; letterSpacing = .08f
             setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xff1aa3c2.toInt()); setPadding(dp(12),dp(16),dp(12),dp(16))
@@ -71,22 +73,26 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         busy = true
         worker.execute {
             try { operation() } catch (e: Exception) { ui { status.visibility = View.VISIBLE; status.text = "Não foi possível concluir: ${e.message ?: "erro"}" } }
-            finally { ui { busy = false; if (refreshAfter) atualizar(false) } }
+            finally { ui {
+                busy = false
+                if (refreshAfter || atualizacaoPendente) { atualizacaoPendente = false; atualizar(false) }
+            } }
         }
     }
     fun atualizar(silencioso: Boolean = false) {
-        if (busy) return
-        if (!silencioso) { status.visibility = View.VISIBLE; status.text = "Consultando conexões…" }
+        if (busy) { atualizacaoPendente = true; return }
+        if (!silencioso) { listaStatus.visibility = View.VISIBLE; listaStatus.text = "Consultando conexões…" }
         job {
+          try {
             val json = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")
-            val devices = json.optJSONArray("results") ?: org.json.JSONArray()
+            val devices = ApiLocal.listaDispositivos(json)
             val data = (0 until devices.length()).map { devices.getJSONObject(it) }
             val saved = runCatching { RegistroDispositivos.sincronizar(activity.applicationContext, devices) }.isSuccess
             ui {
                 list.removeAllViews()
                 currentDevices = data.map { JSONObject(it.toString()) }
-                status.text = if (!saved) "Não foi possível atualizar o arquivo local de conexões; os dados anteriores foram preservados." else if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else ""
-                status.visibility = if (status.text.isBlank()) View.GONE else View.VISIBLE
+                listaStatus.text = if (!saved) "Não foi possível atualizar o arquivo local de conexões; os dados anteriores foram preservados." else if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else ""
+                listaStatus.visibility = if (listaStatus.text.isBlank()) View.GONE else View.VISIBLE
                 data.forEach { device ->
                     val id = device.optString("id")
                     if (id.isBlank()) return@forEach
@@ -127,6 +133,9 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     }
                 }
             }
+          } catch (e: Exception) {
+            ui { listaStatus.visibility = View.VISIBLE; listaStatus.text = "Não foi possível atualizar as conexões: ${e.message ?: "erro"}. Tente novamente." }
+          }
         }
     }
     fun carregarAvatar(id: String, jid: String, view: ImageView, force: Boolean = false, done: ((Boolean) -> Unit)? = null) {
@@ -207,11 +216,11 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         val (dialog, card) = modal("CRIAR DISPOSITIVO")
         card.addView(text("Será criado um novo dispositivo nesta API. Nenhuma sessão existente será removida. Continuar?", 14f))
         card.addView(Button(activity).apply { text = "CRIAR"; setOnClickListener {
-            dialog.dismiss(); status.text = "Criando conexão…"
+            dialog.dismiss(); status.visibility = View.VISIBLE; status.text = "Criando conexão…"
             job(refreshAfter = true) {
                 val result = ApiLocal.requisicao(activity.applicationContext, "POST", "/devices", body = "{}").optJSONObject("results")
                 check(!result?.optString("id").isNullOrBlank()) { "A API não retornou o identificador." }
-                ui { status.text = "Conexão criada. Atualizando a lista…" }
+                ui { status.text = "Dispositivo criado." }
             }
         } })
         card.addView(Button(activity).apply { text = "CANCELAR"; setOnClickListener { dialog.dismiss() } })
@@ -242,8 +251,8 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         card.addView(Button(activity).apply { text = "GERAR CÓDIGO"; setOnClickListener {
             val phone = input.text.toString().filter { it.isDigit() }
             if (phone.length !in 12..13) { input.error = "Informe 12 ou 13 dígitos, com país e DDD."; return@setOnClickListener }
-            dialog.dismiss(); status.text = "Solicitando código ao WhatsApp…"
-            job {
+            dialog.dismiss(); status.visibility = View.VISIBLE; status.text = "Solicitando código ao WhatsApp…"
+            job(refreshAfter = true) {
                 val encoded = Uri.encode(phone)
                 val result = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login-with-code?phone=$encoded", id).optJSONObject("results")
                 val code = result?.optString("pair_code").orEmpty()
@@ -255,7 +264,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         dialog.show()
     }
     private fun mostrarCodigo(id: String, code: String, automatico: Boolean = false) {
-        status.text = "Código recebido. A conclusão depende da confirmação no WhatsApp."
+        status.visibility = View.VISIBLE; status.text = "Código recebido. A conclusão depende da confirmação no WhatsApp."
         val (dialog, card) = modal("CÓDIGO DE CONEXÃO")
         val message = text(code, 28f, 0xffb5fb2a.toInt()).apply { gravity = android.view.Gravity.CENTER; setTextIsSelectable(true) }
         card.addView(message)
@@ -272,7 +281,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 AssistenteAcessibilidade.cancelarAssistencia()
             }
         }
-        dialog.setOnDismissListener { pairingGeneration++; expiration.removeCallbacks(expired); AssistenteAcessibilidade.cancelarAssistencia() }
+        dialog.setOnDismissListener { pairingGeneration++; expiration.removeCallbacks(expired); AssistenteAcessibilidade.cancelarAssistencia(); atualizar(true) }
         dialog.show(); expiration.postDelayed(expired, 30_000); acompanharConexao(id, dialog)
         if (automatico) escolherWhatsapp(code)
     }
@@ -288,7 +297,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     var saved = true
                     try {
                         val json = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")
-                        val arr = json.optJSONArray("results") ?: org.json.JSONArray()
+                        val arr = ApiLocal.listaDispositivos(json)
                         connected = (0 until arr.length()).any {
                             val d = arr.getJSONObject(it)
                             d.optString("id") == id && d.optString("state").equals("logged_in", true) && d.optString("jid").let { jid -> jid.isNotBlank() && jid != "null" }
@@ -300,7 +309,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         if (connected) {
                             dialog.dismiss()
                             status.text = if (saved) "WhatsApp conectado." else "Conectado, mas não foi possível salvar a lista local."
-                            aoConectar(); monitor.post { atualizar(false) }
+                            aoConectar()
                         } else monitor.postDelayed(this, 1600)
                     }
                 }
@@ -382,12 +391,12 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             }.show()
     }
     private fun executarRemocao(snapshot: List<JSONObject>, all: Boolean) {
-        status.text = "Verificando dispositivos antes da remoção…"
-        job {
+        status.visibility = View.VISIBLE; status.text = "Verificando dispositivos antes da remoção…"
+        job(refreshAfter = true) {
             var removed = 0
             try {
                 fun current(): List<JSONObject> {
-                    val arr = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices").optJSONArray("results") ?: org.json.JSONArray()
+                    val arr = ApiLocal.listaDispositivos(ApiLocal.requisicao(activity.applicationContext, "GET", "/devices"))
                     return (0 until arr.length()).map { arr.getJSONObject(it) }
                 }
                 fun same(a: JSONObject, b: JSONObject): Boolean = a.optString("id") == b.optString("id") && a.optString("jid") == b.optString("jid") && a.optString("state") == b.optString("state")
@@ -413,8 +422,8 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         DialogoWca.Builder(activity).setTitle("Gerar QR Code")
             .setMessage("A API solicitará um QR Code de vinculação. Confirme a leitura no WhatsApp do aparelho que será conectado.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("GERAR") { _, _ ->
-                status.text = "Solicitando QR Code…"
-                job {
+                status.visibility = View.VISIBLE; status.text = "Solicitando QR Code…"
+                job(refreshAfter = true) {
                     val result = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login", id).optJSONObject("results")
                     val url = result?.optString("qr_link").orEmpty()
                     val seconds = result?.optInt("qr_duration", 0) ?: 0
@@ -424,7 +433,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         val image = ImageView(activity).apply { setImageBitmap(bitmap); adjustViewBounds = true; layoutParams = ViewGroup.LayoutParams(-1, -2) }
                         val dialog = DialogoWca.Builder(activity).setTitle("QR Code${if (seconds > 0) " • válido por aproximadamente $seconds s" else ""}")
                             .setView(image).setPositiveButton("FECHAR", null).create()
-                        dialog.setOnDismissListener { pairingGeneration++ }
+                        dialog.setOnDismissListener { pairingGeneration++; atualizar(true) }
                         dialog.show(); acompanharConexao(id, dialog)
                     }
                 }

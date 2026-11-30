@@ -196,6 +196,22 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v,html)
         self.assertNotIn('id="reload"',html)
         self.assertNotIn('window.confirm',html)
+    def test_refresh_and_real_restart_progress(self):
+        c=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
+        m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
+        p=(BASE/'java/com/wca/independente/ProgressoReinicio.kt').read_text()
+        for v in ('atualizacaoPendente = true', 'if (refreshAfter || atualizacaoPendente)', 'job(refreshAfter = true)', 'listaStatus', 'ApiLocal.listaDispositivos(json)', 'pairingGeneration++; atualizar(true)'):
+            self.assertIn(v,c)
+        for v in ('ProgressoReinicio(this)', 'progress.etapa(update)', 'progress.fechar()', 'message.startsWith("API ONLINE")', 'tabConexoes && apiOnlineReported'):
+            self.assertIn(v,m)
+        cfg=(BASE/'java/com/wca/independente/ConfiguracoesApi.kt').read_text()
+        html=(BASE/'assets/configuracoes-api.html').read_text()
+        self.assertIn('compareAndSet(false, true)',cfg)
+        self.assertIn('progresso = ProgressoReinicio(activity)',cfg)
+        self.assertIn('progresso?.fechar()',cfg)
+        self.assertIn('if(saving)return',html)
+        self.assertIn('dialog.setCancelable(false)',p)
+        self.assertNotIn('postDelayed',p)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
