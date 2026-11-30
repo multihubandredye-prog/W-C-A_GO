@@ -64,7 +64,7 @@ class PermissoesTest(unittest.TestCase):
             source = (BASE / 'java/com/wca/independente' / name).read_text()
             self.assertNotIn('AlertDialog.Builder(', source)
         source = (BASE / 'java/com/wca/independente/DialogoWca.kt').read_text()
-        for item in ('settings.blockNetworkLoads = true', 'settings.allowFileAccess = false', 'shouldOverrideUrlLoading', "class='plans'", 'esc(view.text.toString())'):
+        for item in ('settings.blockNetworkLoads = true', 'settings.allowFileAccess = false', 'shouldOverrideUrlLoading', "class='plans'", 'esc(view.text.toString())', 'display.heightPixels * 0.80f', 'overflow-y:auto', 'SOFT_INPUT_ADJUST_RESIZE'):
             self.assertIn(item, source)
     def test_notification_does_not_promise_running_service(self):
         src = (BASE / 'java/com/wca/independente/Notificacoes.kt').read_text()

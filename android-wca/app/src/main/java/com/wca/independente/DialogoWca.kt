@@ -65,6 +65,7 @@ class DialogoWca {
             val dialog = object : Dialog(activity) {
                 override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("WcaDialog"); web.destroy() }
             }
+            web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             web.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             web.settings.javaScriptEnabled = true
             web.settings.allowFileAccess = false; web.settings.allowContentAccess = false; web.settings.blockNetworkLoads = true
@@ -89,10 +90,11 @@ class DialogoWca {
             }, "WcaDialog")
             val buttons = listOfNotNull(negativo?.let { "<button class='action secondary' onclick=\"send('negative')\">${esc(it.first)}</button>" }, positivo?.let { "<button class='action' onclick=\"send('positive')\">${esc(it.first)}</button>" }).joinToString("")
             val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
-                *{box-sizing:border-box}html,body{margin:0;padding:0;background:transparent;font-family:system-ui,sans-serif;color:#d7e9eb}
-                .frame{padding:2px;background:linear-gradient(120deg,#0f9dcb,#b5fb2a,#0d2030);border-radius:23px;animation:glow 3s ease-in-out infinite alternate}
+                *{box-sizing:border-box}html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;font-family:system-ui,sans-serif;color:#d7e9eb}
+                body{display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
+                .frame{width:100%;max-height:100%;padding:2px;background:linear-gradient(120deg,#0f9dcb,#b5fb2a,#0d2030);border-radius:23px;animation:glow 3s ease-in-out infinite alternate}
                 @keyframes glow{from{box-shadow:0 0 8px #0f9dcb55}to{box-shadow:0 0 20px #b5fb2a55}}
-                main{border-radius:21px;background:#0a1822;padding:22px;max-height:80vh;overflow:auto}h2{color:#b5fb2a;text-align:center;font-size:19px;margin:0 0 16px}
+                main{border-radius:21px;background:#0a1822;padding:22px;max-height:calc(100vh - 20px);overflow-y:auto;overscroll-behavior:contain}h2{color:#b5fb2a;text-align:center;font-size:19px;margin:0 0 16px}
                 p{font-size:14px;line-height:1.5;white-space:pre-wrap;margin:0 0 18px}.field{display:block;color:#9eb3b9;font-size:13px}
                 textarea{width:100%;resize:vertical;color:#e3f2ee;background:#07121a;border:1px solid #315762;border-radius:10px;padding:12px;font:14px system-ui;margin:6px 0 12px}
                 .plans{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.plan,.action{font:600 13px system-ui;border-radius:11px;padding:13px 10px;color:#b5fb2a;background:#123941;border:1px solid #315b56}
@@ -101,7 +103,15 @@ class DialogoWca {
             <script>function choose(b){let g=b.parentElement;g.querySelectorAll('.plan').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');g.dataset.value=b.dataset.value}
             function send(w){let v={};document.querySelectorAll('textarea[id]').forEach(x=>v[x.id]=x.value);document.querySelectorAll('.plans[id]').forEach(x=>v[x.id]=Number(x.dataset.value));WcaDialog.action(w,JSON.stringify(v))}</script></body></html>"""
             dialog.setContentView(web); dialog.window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            dialog.setOnShowListener { dialog.window?.setLayout((activity.resources.displayMetrics.widthPixels - (32*activity.resources.displayMetrics.density).toInt()).coerceAtMost((480*activity.resources.displayMetrics.density).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT) }
+            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            dialog.setOnShowListener {
+                val display = activity.resources.displayMetrics
+                val width = (display.widthPixels - (32 * display.density).toInt()).coerceAtMost((480 * display.density).toInt())
+                // WebView não pode usar WRAP_CONTENT: antes do carregamento HTML ele
+                // mede poucos pixels e o Android corta título e botões.
+                val height = (display.heightPixels * 0.80f).toInt()
+                dialog.window?.setLayout(width, height)
+            }
             web.loadDataWithBaseURL("https://dialogo.wca.invalid/", html, "text/html", "UTF-8", null)
             return dialog
         }
