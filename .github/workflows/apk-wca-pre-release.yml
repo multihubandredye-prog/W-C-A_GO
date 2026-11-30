@@ -74,17 +74,15 @@ jobs:
           set -eu
           TAG="apk-wca-${APP_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           cat > apk-preview/NOTAS.txt <<'NOTAS'
-          PRÉ-RELEASE DE DESENVOLVIMENTO — NÃO É O WCA FUNCIONAL.
+          PRÉ-RELEASE DE DESENVOLVIMENTO — FUNÇÕES AINDA EM TESTE.
 
-          Este APK prepara binários com SHA-256, tenta iniciar a API local e oferece listagem de conexões e pareamento manual por código ou QR. O pareamento ainda precisa de teste no aparelho; não abre as cenas nem possui receiver nativo ou cliques automáticos. Não substitui o Tasker; não migre sessões nem dados importantes para ele.
+          Esta prévia prepara os binários, tenta iniciar a API local e permite listar conexões, solicitar código ou QR e abrir o WhatsApp. O serviço de acessibilidade, quando ativado, só tenta atuar após o usuário abrir o WhatsApp pela tela de código; pode não funcionar em todos os layouts. O código é temporário. A remoção individual ou de todos os dispositivos requer confirmação e pode desconectar sessões; sessões offline podem reaparecer. Não use sessões importantes antes de validar. Nenhuma conexão é removida automaticamente.
 
-          Teste o botão de preparar arquivos apenas se desejar baixar aproximadamente 80 MB. Os binários são guardados na pasta privada do aplicativo, não na pasta do Tasker.
+          A interface e as automações não reproduzem integralmente a Central ou o Tasker. Ainda não há receiver nativo completo. O webhook aponta para a porta 3129 do receiver Tasker, que pode não estar ativo.
 
-          A configuração .env é criada apenas se ausente e usa as credenciais Tasker solicitadas; a API é limitada ao próprio aparelho. As credenciais de exemplo são conhecidas por outros aplicativos do mesmo aparelho. A opção experimental de armazenamento de chaves está ativada conforme solicitado: faça backup e não use sessões importantes antes de validar a persistência.
+          A API é limitada ao próprio aparelho e usa credenciais de exemplo conhecidas por outros aplicativos locais. Arquivos e sessões ficam na pasta privada do aplicativo e podem ser perdidos ao desinstalar ou limpar dados.
 
-          O serviço de acessibilidade não lê telas e não executa cliques nesta versão. O webhook aponta para o receiver Tasker da porta 3129, que pode não estar ativo.
-
-          APK assinado com chave persistente do WCA. A atualização por cima exige mesmo aplicativo e mesma assinatura: da prévia antiga de debug para esta pode ser necessário desinstalar uma única vez. As próximas versões assinadas pela mesma chave poderão ser instaladas por cima. A execução, o pareamento e a persistência precisam ser testados no aparelho; evite conectar sessões importantes nesta prévia.
+          APK assinado com a chave persistente do WCA; versões assinadas com a mesma chave podem ser atualizadas por cima. Teste a execução, o pareamento e a persistência no aparelho.
           NOTAS
           gh release create "$TAG" "apk-preview/WCA-${APP_VERSION}-preview.apk" apk-preview/SHA256SUMS.txt \
             --target "$SOURCE_SHA" --prerelease \
