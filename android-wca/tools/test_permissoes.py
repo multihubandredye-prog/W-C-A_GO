@@ -14,10 +14,26 @@ class PermissoesTest(unittest.TestCase):
         self.assertNotIn('android.permission.MANAGE_EXTERNAL_STORAGE', names)
     def test_buttons_are_conditioned_and_resume_rechecks(self):
         src = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
-        for value in ['if (missingInternet) shortcut', 'if (notificationsMissing) shortcut', 'if (batteryRestricted) shortcut', 'isIgnoringBatteryOptimizations(packageName)', 'Notificacoes.ativadas(this)', 'onResume()', 'requestPermissions(', 'ACTION_APP_NOTIFICATION_SETTINGS', 'ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS']:
+        for value in ['if (missingInternet) shortcut', 'if (notificationsMissing) shortcut', 'if (batteryRestricted) shortcut', 'if (accessibilityMissing) shortcut', 'AssistenteAcessibilidade.habilitado(this)', 'ACTION_ACCESSIBILITY_SETTINGS', 'isIgnoringBatteryOptimizations(packageName)', 'Notificacoes.ativadas(this)', 'onResume()', 'requestPermissions(', 'ACTION_APP_NOTIFICATION_SETTINGS', 'ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS']:
             self.assertIn(value, src)
         self.assertNotIn('ABRIR CONFIGURAÇÕES DO APP', src)
         self.assertNotIn('API LOCAL • EXPERIMENTAL', src)
+    def test_accessibility_is_restricted_and_disclosed(self):
+        root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
+        service = next(x for x in root.find('application').findall('service') if x.get(A+'name') == '.AssistenteAcessibilidade')
+        self.assertEqual(service.get(A+'permission'), 'android.permission.BIND_ACCESSIBILITY_SERVICE')
+        cfg = ET.parse(BASE / 'res/xml/wca_acessibilidade.xml').getroot()
+        self.assertEqual(cfg.get(A+'packageNames'), 'com.whatsapp,com.whatsapp.w4b')
+        s = (BASE / 'java/com/wca/independente/AssistenteAcessibilidade.kt').read_text()
+        self.assertIn('onAccessibilityEvent(event: AccessibilityEvent?) = Unit', s)
+        self.assertNotIn('performAction(', s)
+        ui = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
+        self.assertIn('não lê telas', ui)
+    def test_launcher_has_png_fallbacks(self):
+        root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
+        self.assertEqual(root.find('application').get(A+'icon'), '@mipmap/ic_launcher')
+        for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
+            self.assertTrue((BASE / f'res/mipmap-{d}/ic_launcher.png').is_file())
     def test_notification_does_not_promise_running_service(self):
         src = (BASE / 'java/com/wca/independente/Notificacoes.kt').read_text()
         self.assertIn('verificar o estado atual', src)

@@ -2,6 +2,7 @@ package com.wca.independente
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
@@ -65,7 +66,7 @@ class MainActivity : Activity() {
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         line("WCA INDEPENDENTE", 24f, 0xffb5fb2a.toInt())
-        line("Versão 1.0-dev5", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev6", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam apenas neste aplicativo.", 15f, 0xffd3eeee.toInt())
         line("Pasta privada: ${applicationContext.filesDir.absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
@@ -152,7 +153,8 @@ class MainActivity : Activity() {
         val notificationsMissing = !Notificacoes.ativadas(this)
         val power = getSystemService(PowerManager::class.java)
         val batteryRestricted = !power.isIgnoringBatteryOptimizations(packageName)
-        if (!missingInternet && !notificationsMissing && !batteryRestricted) return
+        val accessibilityMissing = !AssistenteAcessibilidade.habilitado(this)
+        if (!missingInternet && !notificationsMissing && !batteryRestricted && !accessibilityMissing) return
         permissionSection.addView(TextView(this).apply {
             text = "AJUSTES NECESSÁRIOS"; textSize = 17f; setTextColor(0xffb5fb2a.toInt())
         })
@@ -171,8 +173,15 @@ class MainActivity : Activity() {
         if (batteryRestricted) shortcut("AJUSTAR BATERIA", "Pode ajudar a reduzir interrupções. O Android ainda pode encerrar o processo; esta opção pode aumentar o consumo de bateria.") {
             openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
         }
+        if (accessibilityMissing) shortcut("ATIVAR ACESSIBILIDADE", "Habilita o Assistente WCA nas configurações do Android.") {
+            AlertDialog.Builder(this)
+                .setTitle("Acessibilidade do WCA")
+                .setMessage("O assistente poderá ler o conteúdo da tela do WhatsApp para a futura conexão assistida. Nesta versão ele não lê telas, não registra dados e não executa cliques; a conexão por código e QR ainda não está disponível. Ative apenas se concordar.")
+                .setNegativeButton("AGORA NÃO", null)
+                .setPositiveButton("ABRIR CONFIGURAÇÕES") { _, _ -> openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .show()
+        }
         // Nenhuma permissão de arquivos é necessária para os dados privados atuais.
-        // O atalho de acessibilidade só será oferecido quando o serviço existir.
     }
     override fun onResume() {
         super.onResume()
