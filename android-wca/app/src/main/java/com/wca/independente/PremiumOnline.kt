@@ -56,9 +56,17 @@ object PremiumOnline {
         }
         return Resultado("O servidor retornou: ${status.ifBlank { "indisponível" }}. A licença anterior foi preservada; confira novamente ou fale com o suporte.")
     }
-    fun solicitar(context: Context, name: String, plan: String, amount: String): String {
+    /** Consulta somente leitura; um fallback do servidor sem campo registered é inconclusivo. */
+    fun consultarRenovacao(context: Context, telefone: String): JSONObject {
+        require(telefone.length in 10..15 && telefone == RegistroDispositivos.telefonePrincipal(context)) { "O número principal mudou." }
+        val resposta = call("/api?phone=$telefone")
+        check(telefone == RegistroDispositivos.telefonePrincipal(context)) { "O número principal mudou." }
+        check(resposta.has("registered") && resposta.opt("registered") is Boolean) { "Não foi possível confirmar os pedidos pendentes." }
+        return resposta
+    }
+    fun solicitar(context: Context, name: String, plan: String, amount: String, telefoneEsperado: String): String {
         val phone = RegistroDispositivos.telefonePrincipal(context)
-        require(phone.length in 10..15) { "Conecte primeiro um número principal." }
+        require(phone.length in 10..15 && phone == telefoneEsperado) { "O número principal mudou. Abra a renovação novamente." }
         require(name.trim().length >= 2) { "Informe seu nome." }
         val body = JSONObject().put("name", name.trim()).put("phone", phone).put("plan", plan).put("amount", amount).put("updatePending", false).put("requestId", "")
         val result = call("/api/premium/request", body)

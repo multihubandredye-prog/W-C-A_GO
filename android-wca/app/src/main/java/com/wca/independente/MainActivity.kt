@@ -506,27 +506,7 @@ class MainActivity : Activity() {
     private fun solicitarPremium() {
         val phone = RegistroDispositivos.telefonePrincipal(applicationContext)
         if (phone.length !in 10..15) { DialogoWca.Builder(this).setMessage("Conecte primeiro um número principal.").setPositiveButton("OK", null).show(); return }
-        val plans = arrayOf("1 mês — R$ 35,00", "3 meses — R$ 100,00", "6 meses — R$ 200,00", "1 ano — R$ 400,00")
-        val names = arrayOf("1 mês", "3 meses", "6 meses", "1 ano")
-        val prices = arrayOf("R$ 35,00", "R$ 100,00", "R$ 200,00", "R$ 400,00")
-        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; val d = resources.displayMetrics.density; setPadding((20*d).toInt(), 0, (20*d).toInt(), 0) }
-        val name = android.widget.EditText(this).apply { hint = "Seu nome"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS }
-        form.addView(name)
-        val spinner = android.widget.Spinner(this).apply { adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, plans) }
-        form.addView(spinner)
-        DialogoWca.Builder(this).setTitle("Renovar Premium").setMessage("Número principal: $phone\nEscolha o plano. A ativação depende de confirmação do desenvolvedor.")
-            .setView(form).setNegativeButton("CANCELAR", null).setPositiveButton("CONTINUAR") { _, _ ->
-                val userName = name.text.toString().trim(); val index = spinner.selectedItemPosition.coerceIn(0, names.lastIndex)
-                if (userName.length < 2) { DialogoWca.Builder(this).setMessage("Informe um nome válido.").setPositiveButton("OK", null).show(); return@setPositiveButton }
-                DialogoWca.Builder(this).setTitle("Confirmar pedido?")
-                    .setMessage("Nome: $userName\nNúmero: $phone\nPlano: ${names[index]}\nValor: ${prices[index]}\n\nSeus dados serão enviados ao servidor Premium.")
-                    .setNegativeButton("NÃO", null).setPositiveButton("ENVIAR PEDIDO") { _, _ ->
-                        worker.execute {
-                            val result = runCatching { PremiumOnline.solicitar(applicationContext, userName, names[index], prices[index]) }
-                            ui { DialogoWca.Builder(this).setTitle("Pedido Premium").setMessage(result.getOrElse { "Não foi possível enviar o pedido. ${it.message.orEmpty()}" }).setPositiveButton("FECHAR", null).show() }
-                        }
-                    }.show()
-            }.show()
+        RenovacaoPremium(this, phone).abrir()
     }
     private fun confirmarReinstalacaoApi() {
         DialogoWca.Builder(this).setTitle("Reinstalar API?")

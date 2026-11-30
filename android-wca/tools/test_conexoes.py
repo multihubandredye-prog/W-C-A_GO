@@ -110,8 +110,9 @@ class ConexoesTest(unittest.TestCase):
         m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
         o=(BASE/'java/com/wca/independente/PremiumOnline.kt').read_text()
         p=(BASE/'java/com/wca/independente/Preparacao.kt').read_text()
-        for v in ('ENVIAR PEDIDO', 'reinstalar = true', 'confirmarVerificacaoPremium()', 'solicitarPremium()', 'confirmarReinstalacaoApi()'):
+        for v in ('reinstalar = true', 'confirmarVerificacaoPremium()', 'solicitarPremium()', 'confirmarReinstalacaoApi()'):
             self.assertIn(v, m)
+        self.assertIn('ENVIAR PEDIDO', (BASE/'assets/renovacao-premium.html').read_text())
         menu=(BASE/'assets/menu-wca.html').read_text()
         for v in ('Verificar Premium', 'Assinatura Premium', 'Reinstalar API'):
             self.assertIn(v, menu)
