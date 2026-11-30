@@ -27,6 +27,15 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('setOnClickListener { copiarCodigo(code) }', s)
         self.assertIn('CartaoAnimado(activity)', s)
         self.assertIn('AssistenteAcessibilidade.cancelarAssistencia()', s)
+    def test_avatar_has_private_cache_and_limits_refresh(self):
+        s=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
+        for v in ('activity.cacheDir', 'checked-$digest', 'attempt-$digest', '86_400_000L', '3_600_000L', 'AtomicFile(cache)', 'url-$digest'):
+            self.assertIn(v, s)
+    def test_card_matches_central_animation_timing(self):
+        s=(BASE/'java/com/wca/independente/CartaoAnimado.kt').read_text()
+        self.assertIn('5000L', s)
+        self.assertIn('postInvalidateDelayed', s)
+        self.assertIn('Color.TRANSPARENT', s)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)

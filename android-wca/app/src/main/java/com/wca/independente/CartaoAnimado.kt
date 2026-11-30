@@ -21,8 +21,8 @@ class CartaoAnimado(context: Context) : LinearLayout(context) {
         paint.style = Paint.Style.FILL; paint.shader = null; paint.color = Color.rgb(10, 24, 34)
         canvas.drawRoundRect(r, 22*density, 22*density, paint)
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 2*density
-        val gradient = SweepGradient(width/2f, height/2f, intArrayOf(0xff174257.toInt(),0xff0f9dcb.toInt(),0xffb5fb2a.toInt(),0xff174257.toInt()), null)
-        val m = Matrix(); m.setRotate((android.os.SystemClock.uptimeMillis() % 7000L) * 360f / 7000f, width/2f, height/2f); gradient.setLocalMatrix(m)
+        val gradient = SweepGradient(width/2f, height/2f, intArrayOf(Color.TRANSPARENT, 0xff0f9dcb.toInt(), 0xffb5fb2a.toInt(), Color.TRANSPARENT, Color.TRANSPARENT), floatArrayOf(0f, 50f/360f, 110f/360f, 170f/360f, 1f))
+        val m = Matrix(); m.setRotate((android.os.SystemClock.uptimeMillis() % 5000L) * 360f / 5000f, width/2f, height/2f); gradient.setLocalMatrix(m)
         paint.shader = gradient; canvas.drawRoundRect(r, 22*density, 22*density, paint); paint.shader = null
         if (visibility == View.VISIBLE && isAttachedToWindow && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())) postInvalidateDelayed(45)
     }

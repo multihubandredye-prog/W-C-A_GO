@@ -85,7 +85,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     val avatar = ImageView(activity).apply {
                         val px = (48 * resources.displayMetrics.density).toInt()
                         layoutParams = LinearLayout.LayoutParams(px, px).apply { marginEnd = (12 * resources.displayMetrics.density).toInt() }
-                        setImageResource(android.R.drawable.sym_def_app_icon)
+                        setBackgroundColor(0xff163643.toInt())
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, outline: Outline) { outline.setOval(0, 0, view.width, view.height) } }
                         clipToOutline = true
@@ -106,11 +106,26 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     private fun carregarAvatar(id: String, jid: String, view: ImageView) {
         worker.execute {
             try {
+                val digest = java.security.MessageDigest.getInstance("SHA-256").digest((id + "|" + jid).toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+                val cache = java.io.File(activity.cacheDir, "avatar-$digest.img")
+                val prefs = activity.getSharedPreferences("avatar_cache", Activity.MODE_PRIVATE)
+                val checked = prefs.getLong("checked-$digest", 0L)
+                val existing = if (cache.isFile && cache.length() in 1..2_000_000) BitmapFactory.decodeFile(cache.absolutePath) else null
+                if (existing != null) ui { if (view.isAttachedToWindow) view.setImageBitmap(existing) }
+                // O arquivo é mostrado imediatamente. Só revalidamos após um dia;
+                // o link temporário, sozinho, não é suficiente para cache confiável.
+                if (existing != null && checked > 0 && System.currentTimeMillis() - checked in 0 until 86_400_000L) return@execute
+                val attempted = prefs.getLong("attempt-$digest", 0L)
+                if (attempted > 0 && System.currentTimeMillis() - attempted in 0 until 3_600_000L) return@execute
+                prefs.edit().putLong("attempt-$digest", System.currentTimeMillis()).apply()
                 val path = "/user/avatar?phone=${Uri.encode(jid)}&is_preview=false&is_community=false"
                 val url = ApiLocal.requisicao(activity.applicationContext, "GET", path, id).optJSONObject("results")?.optString("url").orEmpty()
                 val uri = Uri.parse(url)
                 val host = uri.host?.lowercase().orEmpty()
                 check(uri.scheme == "https" && (host.endsWith(".whatsapp.net") || host.endsWith(".fbcdn.net")))
+                if (existing != null && prefs.getString("url-$digest", "") == url) {
+                    prefs.edit().putLong("checked-$digest", System.currentTimeMillis()).apply(); return@execute
+                }
                 val connection = URL(url).openConnection() as HttpsURLConnection
                 connection.instanceFollowRedirects = false; connection.connectTimeout = 5000; connection.readTimeout = 5000
                 val bytes = try {
@@ -125,8 +140,12 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                 check(options.outWidth in 1..4096 && options.outHeight in 1..4096)
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@execute
+                val atomic = android.util.AtomicFile(cache)
+                val stream = atomic.startWrite()
+                try { stream.write(bytes); atomic.finishWrite(stream) } catch (e: Exception) { atomic.failWrite(stream); throw e }
+                prefs.edit().putString("url-$digest", url).putLong("checked-$digest", System.currentTimeMillis()).apply()
                 ui { if (view.isAttachedToWindow) view.setImageBitmap(bitmap) }
-            } catch (_: Exception) { /* Foto ausente ou indisponível: mantém o marcador. */ }
+            } catch (_: Exception) { /* Cache anterior permanece disponível se a rede falhar. */ }
         }
     }
     private fun confirmarCriacao() {
