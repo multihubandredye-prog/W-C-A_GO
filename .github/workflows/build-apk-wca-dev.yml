@@ -13,6 +13,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;34.0.0"
       - uses: gradle/actions/setup-gradle@v4
       - name: Inventário e testes
         run: python3 -m unittest discover -s android-wca/tools -p 'test_*.py'
@@ -21,7 +23,7 @@ jobs:
         run: ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: WCA-1.0-dev-nao-funcional
+          name: WCA-dev-nao-funcional
           path: android-wca/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7

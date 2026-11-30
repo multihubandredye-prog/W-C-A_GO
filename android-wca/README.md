@@ -1,12 +1,14 @@
 # WCA independente — migração em andamento
 
-**Estado: protótipo de desenvolvimento não funcional (`1.0-dev`).** Não substitui o Tasker, não executa a API, não recebe mensagens, não abre as cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
+**Estado: protótipo de desenvolvimento (`1.0-dev2`).** Prepara e verifica arquivos da API, mas ainda não instala nem executa a API; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
 
 Este projeto Android é independente dos XMLs e dos HTMLs existentes, que permanecem intocados. `INVENTARIO.md` é gerado pelo script `tools/inventario.py`. A análise automática é inicial: os códigos de ações/eventos, HTMLs embutidos no XML, dependências externas e fluxos precisam de leitura e testes manuais antes de declarar paridade.
 
 ## Primeira entrega técnica
 
-- Projeto Kotlin/Gradle separado e uma tela nativa avisando claramente o estado de desenvolvimento.
+- Projeto Kotlin/Gradle separado, ícone WebP reduzido e tela nativa avisando o estado de desenvolvimento.
+- Etapa inicial opcional: detecta WhatsApp e Business por nome de pacote, encontra a última release estável CORE/FULL com ambos os binários e seus SHA-256, baixa e valida cópias para o diretório privado. Informa se os arquivos estão preparados; isso **não** inicia nem instala a API. Não copia, toca ou substitui arquivos do Tasker.
+- Download exige arm64-v8a, rede, HTTPS GitHub e SHA-256 fornecido pela release; bloqueia redirecionamentos fora dos hosts permitidos, limita tamanho e não substitui pacotes previamente guardados.
 - Inventário reproduzível das tarefas, perfis, cenas e chamadas explícitas da ponte nas versões atuais dos HTMLs.
 - Workflow manual que compila um **artefato de desenvolvimento**, sem tag nem publicação em Releases. O debug usa assinatura temporária; não é garantia de atualização sobre builds posteriores.
 - Referência analisada: NOTAS-GL usa WebView com uma ponte assíncrona JavaScript/Kotlin e prepara assets sem editar HTML original. O WCA tem desafios adicionais (API Go/FFmpeg, serviço de longa duração, webhook, receiver, armazenamento e permissões). O modelo não foi copiado como se já resolvesse esses pontos.
