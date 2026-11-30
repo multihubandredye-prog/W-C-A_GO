@@ -31,6 +31,7 @@ import javax.net.ssl.HttpsURLConnection
 /** Apresenta o estado local da licença independentemente das conexões. */
 class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatar: (String, String, ImageView, Boolean, (Boolean) -> Unit) -> Unit) {
     private var ultimaLicenca: LicencaLocal.State? = null
+    private var ultimaDataExibida: LocalDate? = null
     private var ultimaTentativaAvatar = 0L
     private val custom = File(activity.filesDir, "foto-personalizada-wca")
     private val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; parent.addView(this) }
@@ -68,12 +69,7 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         photoWrap.visibility = if (active) View.VISIBLE else View.GONE
         welcome.visibility = if (active) View.VISIBLE else View.GONE
         if (active) welcome.nome = license?.nome.orEmpty()
-        label.text = when {
-            license == null -> "LICENÇA INDISPONÍVEL · verifique o acesso aos arquivos"
-            license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\n${license.expiracao}"
-            active -> "PREMIUM ATIVO\nVálido até ${license.expiracao}"
-            else -> "MODO TESTE · ${license.nome}\nVálido até ${license.expiracao}"
-        }
+        atualizarValidade(license)
         if (active) {
             val picture = if (custom.isFile) BitmapFactory.decodeFile(custom.absolutePath) else null
             if (picture != null) { photo.tag = "custom"; photo.setImageBitmap(picture) }
@@ -81,6 +77,18 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
                 photo.tag = "avatar-padrao"; photo.setImageDrawable(null)
                 buscarAvatar(false, false)
             }
+        }
+    }
+    private fun atualizarValidade(license: LicencaLocal.State?) {
+        val hoje = LocalDate.now(); ultimaDataExibida = hoje
+        val dias = license?.let { java.time.temporal.ChronoUnit.DAYS.between(hoje, it.expiracao) } ?: 0
+        val sufixo = when { dias < 0 -> "ASSINATURA EXPIRADA"; dias == 0L -> "VENCE HOJE"; dias == 1L -> "1 dia restante"; else -> "$dias dias restantes" }
+        val data = license?.expiracao?.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")).orEmpty()
+        label.text = when {
+            license == null -> "LICENÇA INDISPONÍVEL · verifique o acesso aos arquivos"
+            license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\nVenceu em $data"
+            license.tipo == "premium" -> "PREMIUM ATIVO\nVálido até $data · $sufixo"
+            else -> "MODO TESTE · ${license.nome}\nVálido até $data · $sufixo"
         }
     }
     fun atualizarAvatarAposConexao() {
@@ -92,6 +100,12 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     private fun ativoAgora(): Boolean { val l = state(); return l != null && l.tipo == "premium" && !l.expired }
     fun atualizarAutomatico() {
         if (state() != ultimaLicenca) render()
+        else if (ultimaDataExibida != LocalDate.now()) {
+            val anterior = ultimaDataExibida
+            val expiracao = ultimaLicenca?.expiracao
+            if (anterior != null && expiracao != null && expiracao.isBefore(anterior) != expiracao.isBefore(LocalDate.now())) render()
+            else atualizarValidade(ultimaLicenca)
+        }
         if (!custom.isFile && ativoAgora() && photo.drawable == null && android.os.SystemClock.elapsedRealtime() - ultimaTentativaAvatar >= 30_000L) {
             ultimaTentativaAvatar = android.os.SystemClock.elapsedRealtime()
             buscarAvatar(true, false)

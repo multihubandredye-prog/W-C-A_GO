@@ -155,6 +155,17 @@ class ConexoesTest(unittest.TestCase):
         for v in ("position:fixed", "function showHelp(anchor,title,text)", "getBoundingClientRect()", "window.innerHeight", "addEventListener('scroll',closeHelp", "showHelp(q,txt,helpText[val]||txt)"):
             self.assertIn(v, html)
         self.assertNotIn("info.classList.toggle('show'", html)
+    def test_first_phone_field_logo_and_premium_remaining_days(self):
+        m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
+        p=(BASE/'java/com/wca/independente/Premium.kt').read_text()
+        logo=(BASE/'java/com/wca/independente/LogoWhatsAnimado.kt').read_text()
+        for v in ('NÚMERO DO TELEFONE', '5581XXXXXXXX', 'primeiroCampo.visibility', 'LogoWhatsAnimado(this)', 'if (online) View.GONE else View.VISIBLE'):
+            self.assertIn(v,m)
+        for v in ('ChronoUnit.DAYS.between(hoje, it.expiracao)', 'VENCE HOJE', '1 dia restante', 'dias restantes', 'ultimaDataExibida'):
+            self.assertIn(v,p)
+        for v in ('SweepGradient', '3_000_000_000L', 'removeFrameCallback', 'R.drawable.whatsapp_marca'):
+            self.assertIn(v,logo)
+        self.assertTrue((BASE/'res/drawable/whatsapp_marca.xml').exists())
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)

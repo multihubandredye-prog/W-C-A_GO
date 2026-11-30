@@ -57,6 +57,7 @@ class MainActivity : Activity() {
     private var swipeAtivo = false
     private lateinit var overlay: FrameLayout
     private lateinit var primeiroNumero: android.widget.EditText
+    private lateinit var primeiroCampo: LinearLayout
     private lateinit var primeiroBotao: Button
     private lateinit var primeiroStatus: TextView
     @Volatile private var primeiraListaVazia = false
@@ -121,6 +122,10 @@ class MainActivity : Activity() {
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         card.addView(panel); card.addView(connectionPanel)
+        val logo = LogoWhatsAnimado(this)
+        root.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (90 * resources.displayMetrics.density).toInt()).apply {
+            topMargin = (20 * resources.displayMetrics.density).toInt(); bottomMargin = (12 * resources.displayMetrics.density).toInt()
+        })
         fun showTab(connections: Boolean) {
             if (connections == tabConexoes && panel.visibility == View.VISIBLE && !connections) return
             if (connections == tabConexoes && connectionPanel.visibility == View.VISIBLE && connections) return
@@ -156,18 +161,38 @@ class MainActivity : Activity() {
             setOnClickListener { startPreparation() }
             panel.addView(this)
         }
-        line("API LOCAL", 17f, 0xffb5fb2a.toInt())
         apiStatus = line("Verificando processo local…", 14f, 0xffd3eeee.toInt())
         startApi = Button(this).apply {
             text = "INICIAR API"
             setOnClickListener { iniciarApi() }
             panel.addView(this)
         }
-        primeiroStatus = line("Verificando se é possível iniciar a primeira conexão…", 14f, 0xff8aabb3.toInt())
-        primeiroNumero = android.widget.EditText(this).apply {
-            hint = "Número com código do país e DDD"; inputType = android.text.InputType.TYPE_CLASS_PHONE; setSingleLine()
-            filters = arrayOf(android.text.InputFilter.LengthFilter(18)); panel.addView(this)
+        primeiroStatus = line("", 14f, 0xff8aabb3.toInt()).apply { visibility = View.GONE }
+        val d = resources.displayMetrics.density
+        primeiroCampo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        primeiroCampo.addView(TextView(this).apply {
+            text = "NÚMERO DO TELEFONE"; textSize = 11f; letterSpacing = .18f
+            setTextColor(0xff78939f.toInt()); setPadding(0, (12*d).toInt(), 0, (7*d).toInt())
+        })
+        val caixaNumero = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding((14*d).toInt(), 0, (10*d).toInt(), 0)
+            background = GradientDrawable().apply { cornerRadius = 10*d; setColor(0xff050c12.toInt()); setStroke((1*d).toInt().coerceAtLeast(1), 0xff1d5064.toInt()) }
         }
+        val hashtag = TextView(this).apply { text = "#"; textSize = 18f; setTextColor(0xff607d89.toInt()); setPadding(0, 0, (12*d).toInt(), 0) }
+        caixaNumero.addView(hashtag)
+        primeiroNumero = android.widget.EditText(this).apply {
+            hint = "5581XXXXXXXX"; inputType = android.text.InputType.TYPE_CLASS_PHONE; setSingleLine()
+            textSize = 16f; setTextColor(0xffe7f3f2.toInt()); setHintTextColor(0xff6b8490.toInt())
+            background = null; setPadding(0, (13*d).toInt(), 0, (13*d).toInt())
+            filters = arrayOf(android.text.InputFilter.LengthFilter(18))
+            onFocusChangeListener = View.OnFocusChangeListener { _, focused ->
+                caixaNumero.background = GradientDrawable().apply { cornerRadius = 10*d; setColor(if (focused) 0xff09212c.toInt() else 0xff050c12.toInt()); setStroke((1*d).toInt().coerceAtLeast(1), if (focused) 0xff0f9dcb.toInt() else 0xff1d5064.toInt()) }
+                hashtag.setTextColor(if (focused) 0xff0f9dcb.toInt() else 0xff607d89.toInt())
+            }
+        }
+        caixaNumero.addView(primeiroNumero, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        primeiroCampo.addView(caixaNumero); panel.addView(primeiroCampo)
         primeiroBotao = Button(this).apply {
             text = "INSTALAR AGORA"; visibility = View.GONE; setOnClickListener {
                 val phone = primeiroNumero.text.toString().filter { it.isDigit() }
@@ -311,12 +336,12 @@ class MainActivity : Activity() {
         if (!::primeiroNumero.isInitialized || !::primeiroBotao.isInitialized) return
         val available = podeInstalarPrimeira()
         val phoneValid = primeiroNumero.text.toString().count { it.isDigit() } in 12..13
-        primeiroNumero.visibility = if (primeiraListaVazia) View.VISIBLE else View.GONE
-        primeiroStatus.visibility = if (primeiraListaVazia && available) View.GONE else View.VISIBLE
+        primeiroCampo.visibility = if (primeiraListaVazia) View.VISIBLE else View.GONE
+        primeiroStatus.visibility = if (primeiraListaFalhou || (primeiraListaVazia && !available)) View.VISIBLE else View.GONE
         if (!conexoesEmAndamento()) primeiroStatus.text = when {
             !apiOnlineReported -> "Aguardando a API ficar online."
             primeiraListaFalhou -> "Não foi possível verificar as conexões. Tentaremos novamente."
-            !primeiraListaVazia -> "Verificando conexões existentes. Se já houver um dispositivo, use a aba Conexões."
+            !primeiraListaVazia -> ""
             !todasPermissoes() -> "Conceda as permissões necessárias para continuar."
             !(installed("com.whatsapp") || installed("com.whatsapp.w4b")) -> "Instale o WhatsApp ou WhatsApp Business para continuar."
             else -> "Confira a licença para continuar."
@@ -473,7 +498,8 @@ class MainActivity : Activity() {
     }
     private fun setApiStatus(message: String) {
         val online = message.startsWith("API ONLINE")
-        apiStatus.text = if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)) "WCA desabilitado." else if (online) "API ONLINE" else message
+        apiStatus.text = if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)) "WCA desabilitado." else if (online) "" else message
+        apiStatus.visibility = if (online) View.GONE else View.VISIBLE
         val justOnline = online && !apiOnlineReported
         val justOffline = !online && apiOnlineReported
         apiOnlineReported = online
