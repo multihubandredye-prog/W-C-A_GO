@@ -31,9 +31,9 @@ class PermissoesTest(unittest.TestCase):
         self.assertIn('não lê telas', ui)
     def test_launcher_has_png_fallbacks(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
-        self.assertEqual(root.find('application').get(A+'icon'), '@mipmap/ic_launcher')
+        self.assertEqual(root.find('application').get(A+'icon'), '@mipmap/ic_launcher_legacy')
         for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
-            self.assertTrue((BASE / f'res/mipmap-{d}/ic_launcher.png').is_file())
+            self.assertTrue((BASE / f'res/mipmap-{d}/ic_launcher_legacy.png').is_file())
     def test_notification_does_not_promise_running_service(self):
         src = (BASE / 'java/com/wca/independente/Notificacoes.kt').read_text()
         self.assertIn('verificar o estado atual', src)

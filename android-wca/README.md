@@ -1,6 +1,6 @@
 # WCA independente — migração em andamento
 
-**Estado: protótipo de desenvolvimento (`1.0-dev6`).** Prepara e verifica arquivos da API e tenta iniciá-la experimentalmente via linker64; a execução depende do Android e ainda não foi validada em aparelho real; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
+**Estado: protótipo de desenvolvimento (`1.0-dev7`).** Prepara e verifica arquivos da API e tenta iniciá-la experimentalmente via linker64; a execução depende do Android e ainda não foi validada em aparelho real; não substitui o Tasker, não recebe mensagens, não abre cenas, não oferece automações e não migra sessões. Não é uma release 1.0 nem deve ser usado em produção.
 
 Este projeto Android é independente dos XMLs e dos HTMLs existentes, que permanecem intocados. `INVENTARIO.md` é gerado pelo script `tools/inventario.py`. A análise automática é inicial: os códigos de ações/eventos, HTMLs embutidos no XML, dependências externas e fluxos precisam de leitura e testes manuais antes de declarar paridade.
 
