@@ -129,6 +129,41 @@ object ApiLocal {
         process = null
         true
     }
+    const val NOME_SESSAO_PADRAO = "WhatsConnectApi - Tasker"
+    fun nomeSessaoValido(value: String): Boolean = value.length <= 80 && value.none {
+        it == '\"' || it == '\\' || it == '$' || it.code < 32 || it.code == 127
+    }
+    /** Altera somente APP_OS após confirmar que a API não tem dispositivo cadastrado. */
+    fun configurarNomePrimeiraSessao(context: Context, nome: String, report: (String) -> Unit): String = synchronized(lock) {
+        val escolhido = nome.trim().ifEmpty { NOME_SESSAO_PADRAO }
+        require(nomeSessaoValido(escolhido)) { "Nome inválido. Evite aspas, barras, cifrão e quebras de linha." }
+        check(!RegistroDispositivos.temRegistros(context)) { "Já existe uma conexão salva. Nenhum nome foi alterado." }
+        val anteriores = listaDispositivos(requisicao(context, "GET", "/devices"))
+        check(anteriores.length() == 0) { "Já existe um dispositivo. Nenhum nome foi alterado." }
+        val file = File(Preparacao.raiz(context), "wca-runtime/.env")
+        check(file.isFile && file.length() in 1..262144) { "Configuração da API indisponível." }
+        val original = file.readText()
+        val pattern = Regex("(?m)^[ \\t]*APP_OS[ \\t]*=[^\\r\\n]*")
+        val matches = pattern.findAll(original).toList()
+        check(matches.size <= 1) { "Nome duplicado na configuração. Nenhuma alteração foi feita." }
+        val replacement = "APP_OS=\"$escolhido\""
+        val anterior = matches.firstOrNull()?.value?.substringAfter('=')?.trim()?.removeSurrounding("\"")
+        if (anterior == escolhido) return@synchronized "API ONLINE"
+        val updated = if (matches.isEmpty()) original.trimEnd() + "\n$replacement\n" else pattern.replace(original) { replacement }
+        check(file.readText() == original) { "A configuração mudou. Tente novamente." }
+        report("Salvando nome da sessão…")
+        val atomic = android.util.AtomicFile(file); val out = atomic.startWrite()
+        try { out.write(updated.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) }
+        catch (e: Exception) { atomic.failWrite(out); throw e }
+        check(file.readText() == updated) { "Não foi possível confirmar o nome da sessão." }
+        report("Aplicando o nome e reiniciando a API…")
+        val status = reiniciar(context, report)
+        check(status.startsWith("API ONLINE")) { "Nome salvo, mas a API não ficou online. Verifique antes de tentar novamente." }
+        check(!RegistroDispositivos.temRegistros(context) && listaDispositivos(requisicao(context, "GET", "/devices")).length() == 0) {
+            "Uma conexão apareceu durante a preparação. Confira a aba Conexões."
+        }
+        status
+    }
     fun reiniciar(context: Context, report: (String) -> Unit): String = synchronized(lock) {
         val p = process
         if (p != null && p.isAlive) {

@@ -197,7 +197,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             finally { if (done != null) ui { done(success) } }
         }
     }
-    fun iniciarPrimeiraConexao(phone: String, podeIniciar: () -> Boolean, progresso: (String) -> Unit) {
+    fun iniciarPrimeiraConexao(phone: String, nome: String, podeIniciar: () -> Boolean, progresso: (String) -> Unit) {
         if (busy || phone.length !in 12..13 || !podeIniciar()) return
         progresso("Verificando conexões existentes…")
         job(refreshAfter = true) {
@@ -208,6 +208,10 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 val arr = ApiLocal.listaDispositivos(prior)
                 check(arr.length() == 0) { "Já existe um dispositivo. Use a aba Conexões." }
                 check(podeIniciar()) { "As permissões ou o estado da API mudaram." }
+                ApiLocal.configurarNomePrimeiraSessao(activity.applicationContext, nome) { etapa -> ui { progresso(etapa) } }
+                check(podeIniciar()) { "As permissões ou o estado da API mudaram." }
+                check(!RegistroDispositivos.temRegistros(activity.applicationContext)) { "Já existe uma conexão salva. Use a aba Conexões." }
+                check(ApiLocal.listaDispositivos(ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")).length() == 0) { "Já existe um dispositivo. Use a aba Conexões." }
                 ui { progresso("Criando dispositivo…") }
                 val result = ApiLocal.requisicao(activity.applicationContext, "POST", "/devices", body = "{}").optJSONObject("results")
                 val id = result?.optString("id").orEmpty()

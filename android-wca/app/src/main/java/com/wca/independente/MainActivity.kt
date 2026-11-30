@@ -83,6 +83,8 @@ class MainActivity : Activity() {
     private var swipeAtivo = false
     private lateinit var overlay: FrameLayout
     private lateinit var primeiroNumero: android.widget.EditText
+    private lateinit var primeiroNome: android.widget.EditText
+    private lateinit var primeiroNomeGrupo: LinearLayout
     private lateinit var primeiroCampo: LinearLayout
     private lateinit var primeiroBotao: Button
     private lateinit var primeiroStatus: TextView
@@ -151,16 +153,22 @@ class MainActivity : Activity() {
             if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo, force, done) else done(false)
         }
         val card = CartaoAnimado(this); conteudo.addView(card)
-        val header = FrameLayout(this)
-        header.addView(TextView(this).apply { text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0, 10, 0, 18) }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        header.addView(BotaoMenu(this).apply { setOnClickListener { abrirMenu() } }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END))
-        card.addView(header)
+        val headerDensity = resources.displayMetrics.density
+        val header = FrameLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(0, (6*headerDensity).toInt(), 0, (6*headerDensity).toInt()) }
+        header.addView(TextView(this).apply {
+            text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xffb5fb2a.toInt()); maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(12, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            setPadding((56*headerDensity).toInt(), 0, (56*headerDensity).toInt(), 0)
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        header.addView(BotaoMenu(this).apply { setOnClickListener { abrirMenu() } }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL).apply { setMargins(0, (5*headerDensity).toInt(), (7*headerDensity).toInt(), (5*headerDensity).toInt()) })
+        card.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
         val connectTab = Button(this).apply { text = "CONEXÕES"; isAllCaps = false }
         tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        card.addView(tabs)
+        card.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*headerDensity).toInt() })
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         card.addView(panel); card.addView(connectionPanel)
@@ -234,13 +242,42 @@ class MainActivity : Activity() {
             }
         }
         caixaNumero.addView(primeiroNumero, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        primeiroCampo.addView(caixaNumero); panel.addView(primeiroCampo)
+        primeiroCampo.addView(caixaNumero)
+        primeiroNomeGrupo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        primeiroNomeGrupo.addView(TextView(this).apply {
+            text = "NOME DA SESSÃO (OPCIONAL)"; textSize = 11f; letterSpacing = .12f
+            setTextColor(0xff78939f.toInt()); setPadding(0, (14*d).toInt(), 0, (7*d).toInt())
+        })
+        val caixaNome = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding((14*d).toInt(), 0, (10*d).toInt(), 0)
+            background = GradientDrawable().apply { cornerRadius = 10*d; setColor(0xff050c12.toInt()); setStroke((1*d).toInt().coerceAtLeast(1), 0xff1d5064.toInt()) }
+        }
+        caixaNome.addView(TextView(this).apply { text = "✦"; textSize = 18f; setTextColor(0xff81ac84.toInt()); setPadding(0, 0, (12*d).toInt(), 0) })
+        primeiroNome = android.widget.EditText(this).apply {
+            hint = "Ex: Meu WhatsApp"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            textSize = 16f; setTextColor(0xffe7f3f2.toInt()); setHintTextColor(0xff6b8490.toInt())
+            background = null; setPadding(0, (13*d).toInt(), 0, (13*d).toInt()); filters = arrayOf(android.text.InputFilter.LengthFilter(80))
+        }
+        caixaNome.addView(primeiroNome, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        caixaNome.addView(TextView(this).apply {
+            text = "?"; contentDescription = "Ajuda sobre o nome da sessão"; textSize = 15f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xffb5fb2a.toInt()); setPadding((10*d).toInt(), (8*d).toInt(), (10*d).toInt(), (8*d).toInt())
+            setOnClickListener { DialogoWca.Builder(this@MainActivity).setTitle("Nome da sessão")
+                .setMessage("Nome que o WhatsApp pode exibir em aparelhos conectados. Se deixar vazio, será usado WhatsConnectApi - Tasker.")
+                .setPositiveButton("ENTENDI", null).show() }
+        })
+        primeiroNomeGrupo.addView(caixaNome); primeiroCampo.addView(primeiroNomeGrupo); panel.addView(primeiroCampo)
         primeiroBotao = Button(this).apply {
             text = "INSTALAR AGORA"; visibility = View.GONE; setOnClickListener {
                 val phone = primeiroNumero.text.toString().filter { it.isDigit() }
                 if (podeInstalarPrimeira() && phone.length in 12..13) {
+                    val nome = primeiroNome.text.toString().trim()
+                    if (!ApiLocal.nomeSessaoValido(nome)) {
+                        primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = "Nome inválido. Evite aspas, barras e cifrão."; return@setOnClickListener
+                    }
                     primeiroBotao.isEnabled = false
-                    conexoes.iniciarPrimeiraConexao(phone, { podeInstalarPrimeira() }) { texto -> primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = texto }
+                    conexoes.iniciarPrimeiraConexao(phone, nome, { podeInstalarPrimeira() }) { texto -> primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = texto }
                 }
             }; panel.addView(this)
         }
@@ -390,7 +427,7 @@ class MainActivity : Activity() {
         val available = podeInstalarPrimeira()
         val phoneValid = primeiroNumero.text.toString().count { it.isDigit() } in 12..13
         primeiroCampo.visibility = if (primeiraListaVazia) View.VISIBLE else View.GONE
-        primeiroStatus.visibility = if (primeiraListaFalhou || (primeiraListaVazia && !available)) View.VISIBLE else View.GONE
+        primeiroStatus.visibility = if (conexoesEmAndamento() || primeiraListaFalhou || (primeiraListaVazia && !available)) View.VISIBLE else View.GONE
         if (!conexoesEmAndamento()) primeiroStatus.text = when {
             !apiOnlineReported -> "Aguardando a API ficar online."
             primeiraListaFalhou -> "Não foi possível verificar as conexões. Tentaremos novamente."
@@ -399,7 +436,9 @@ class MainActivity : Activity() {
             !(installed("com.whatsapp") || installed("com.whatsapp.w4b")) -> "Instale o WhatsApp ou WhatsApp Business para continuar."
             else -> "Confira a licença para continuar."
         }
-        primeiroNumero.isEnabled = available
+        primeiroNumero.isEnabled = available && !conexoesEmAndamento()
+        primeiroNomeGrupo.visibility = if (available && phoneValid) View.VISIBLE else View.GONE
+        primeiroNome.isEnabled = available && !conexoesEmAndamento()
         primeiroBotao.visibility = if (available && phoneValid) View.VISIBLE else View.GONE
         primeiroBotao.isEnabled = available && phoneValid && (!::conexoes.isInitialized || !conexoes.ocupado())
     }
