@@ -67,7 +67,7 @@ class MainActivity : Activity() {
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         line("WCA INDEPENDENTE", 24f, 0xffb5fb2a.toInt())
-        line("Versão 1.0-dev8", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev9", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam apenas neste aplicativo.", 15f, 0xffd3eeee.toInt())
         line("Pasta privada: ${applicationContext.filesDir.absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
@@ -94,7 +94,7 @@ class MainActivity : Activity() {
         line("Os dados e sessões do Tasker não são importados automaticamente.", 14f, 0xff8aabb3.toInt())
         line("WHATSAPP NO APARELHO", 17f, 0xffb5fb2a.toInt())
         line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
-        line("O código e o QR dependem da API. A abertura do WhatsApp é manual; cliques automáticos ainda não estão disponíveis.", 14f, 0xff8aabb3.toInt())
+        line("O código e o QR dependem da API. A conexão assistida por código requer acessibilidade habilitada.", 14f, 0xff8aabb3.toInt())
         conexoes = Conexoes(this, panel, worker)
         permissionSection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -197,7 +197,7 @@ class MainActivity : Activity() {
         if (accessibilityMissing) shortcut("ATIVAR ACESSIBILIDADE", "Habilita o Assistente WCA nas configurações do Android.") {
             AlertDialog.Builder(this)
                 .setTitle("Acessibilidade do WCA")
-                .setMessage("O assistente poderá ler o conteúdo da tela do WhatsApp para a futura conexão assistida. Nesta versão ele não lê telas, não registra dados e não executa cliques; a conexão por código e QR ainda não está disponível. Ative apenas se concordar.")
+                .setMessage("Quando você escolher abrir o WhatsApp para conectar por código, o assistente lê os elementos da tela e tenta selecionar os botões de vinculação e inserir o código. Ele age somente no WhatsApp selecionado e não confirma operações de segurança. A conexão assistida depende do layout do WhatsApp. Ative apenas se concordar.")
                 .setNegativeButton("AGORA NÃO", null)
                 .setPositiveButton("ABRIR CONFIGURAÇÕES") { _, _ -> openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 .show()

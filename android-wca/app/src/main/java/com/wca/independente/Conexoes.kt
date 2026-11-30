@@ -3,6 +3,11 @@ package com.wca.independente
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
 import android.graphics.Bitmap
 import android.net.Uri
 import android.text.InputType
@@ -22,11 +27,13 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     private val status = text("Aguardando consulta à API.", 14f)
     private val title = text("CONEXÕES WHATSAPP", 17f, 0xffb5fb2a.toInt())
     private var busy = false
+    private var currentDevices: List<JSONObject> = emptyList()
     fun ocupado(): Boolean = busy
     init {
         panel.addView(title); panel.addView(status); panel.addView(list)
         panel.addView(Button(activity).apply { text = "ATUALIZAR CONEXÕES"; setOnClickListener { atualizar(false) } })
         panel.addView(Button(activity).apply { text = "CRIAR NOVA CONEXÃO"; setOnClickListener { confirmarCriacao() } })
+        panel.addView(Button(activity).apply { text = "REMOVER TODAS"; setOnClickListener { confirmarRemocao(null) } })
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) block() }
     private fun text(value: String, size: Float, color: Int = 0xffd3eeee.toInt()) = TextView(activity).apply {
@@ -50,19 +57,27 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             val data = (0 until devices.length()).map { devices.getJSONObject(it) }
             ui {
                 list.removeAllViews()
+                currentDevices = data.map { JSONObject(it.toString()) }
                 status.text = if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else "Conexões nesta API: ${data.size}"
                 data.forEach { device ->
                     val id = device.optString("id")
                     if (id.isBlank()) return@forEach
                     val jid = device.optString("jid").takeUnless { it == "null" }.orEmpty()
                     val state = device.optString("state", "desconhecido")
-                    val shownName = device.optString("display_name").takeUnless { it.isBlank() || it == "null" } ?: jid.ifBlank { "Conexão" }
-                    list.addView(text("$shownName • $state", 14f))
+                    val shownName = device.optString("display_name").takeUnless { it.isBlank() || it == "null" } ?: jid.substringBefore('@').ifBlank { "Dispositivo" }
+                    val label = when {
+                        jid.isNotBlank() && state.equals("logged_in", true) -> "CONECTADO"
+                        state.equals("connected", true) || state.equals("connecting", true) -> "CONECTANDO"
+                        state.equals("disconnected", true) -> "DESCONECTADO"
+                        else -> "NÃO VERIFICADO"
+                    }
+                    list.addView(text("$shownName • $label\nID: $id", 14f))
                     // Não iniciamos novo pareamento de um dispositivo com sessão existente.
                     if (jid.isBlank() && state.lowercase() == "disconnected") {
                         list.addView(Button(activity).apply { text = "CONECTAR POR CÓDIGO"; setOnClickListener { pedirTelefone(id) } })
                         list.addView(Button(activity).apply { text = "CONECTAR POR QR CODE"; setOnClickListener { pedirQr(id) } })
                     }
+                    list.addView(Button(activity).apply { text = "REMOVER DISPOSITIVO"; setOnClickListener { confirmarRemocao(id) } })
                 }
             }
         }
@@ -81,11 +96,13 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     }
     private fun pedirTelefone(id: String) {
         val input = EditText(activity).apply { hint = "Ex.: 5581XXXXXXXXX"; inputType = InputType.TYPE_CLASS_PHONE }
-        AlertDialog.Builder(activity).setTitle("Conectar por código").setMessage("Informe o número com código do país e DDD. A API solicitará um código ao WhatsApp.")
-            .setView(input).setNegativeButton("CANCELAR", null).setPositiveButton("GERAR CÓDIGO") { _, _ ->
+        val dialog = AlertDialog.Builder(activity).setTitle("Conectar por código").setMessage("Informe o número com código do país e DDD. A API solicitará um código ao WhatsApp.")
+            .setView(input).setNegativeButton("CANCELAR", null).setPositiveButton("GERAR CÓDIGO", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val phone = input.text.toString().filter { it.isDigit() }
-                if (phone.length !in 12..13) { status.text = "Informe um número com 12 ou 13 dígitos, incluindo país e DDD."; return@setPositiveButton }
-                status.text = "Solicitando código ao WhatsApp…"
+                if (phone.length !in 12..13) { input.error = "Informe 12 ou 13 dígitos, com país e DDD."; return@setOnClickListener }
+                dialog.dismiss(); status.text = "Solicitando código ao WhatsApp…"
                 job {
                     val encoded = Uri.encode(phone)
                     val result = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login-with-code?phone=$encoded", id).optJSONObject("results")
@@ -93,25 +110,104 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     check(code.matches(Regex("[A-Za-z0-9-]{6,20}"))) { "A API não retornou um código válido." }
                     ui { mostrarCodigo(code) }
                 }
-            }.show()
+            }
+        }
+        dialog.show()
     }
     private fun mostrarCodigo(code: String) {
         status.text = "Código recebido. A conclusão depende da confirmação no WhatsApp."
-        AlertDialog.Builder(activity).setTitle("Código de conexão")
-            .setMessage("$code\n\nNo WhatsApp, abra Dispositivos conectados e escolha conectar com número de telefone. Confirme somente se você iniciou esta conexão.")
-            .setNegativeButton("FECHAR", null).setPositiveButton("ABRIR WHATSAPP") { _, _ -> escolherWhatsapp() }.show()
+        val dialog = AlertDialog.Builder(activity).setTitle("CÓDIGO DE CONEXÃO")
+            .setMessage("$code\n\nO código é temporário. Você pode copiá-lo ou abrir o WhatsApp para a conexão assistida.")
+            .setNegativeButton("FECHAR") { _, _ -> AssistenteAcessibilidade.cancelarAssistencia() }
+            .setNeutralButton("COPIAR", null).setPositiveButton("ABRIR WHATSAPP", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { copiarCodigo(code) }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { escolherWhatsapp(code) }
+        }
+        val expiration = android.os.Handler(android.os.Looper.getMainLooper())
+        val expired = Runnable {
+            if (dialog.isShowing) {
+                dialog.setMessage("Código expirado. Feche e solicite outro código.")
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled = false
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                AssistenteAcessibilidade.cancelarAssistencia()
+            }
+        }
+        dialog.setOnCancelListener { AssistenteAcessibilidade.cancelarAssistencia() }
+        dialog.setOnDismissListener { expiration.removeCallbacks(expired); AssistenteAcessibilidade.cancelarAssistencia() }
+        dialog.show()
+        expiration.postDelayed(expired, 30_000)
     }
-    private fun escolherWhatsapp() {
+    private fun copiarCodigo(code: String) {
+        val clipboard = activity.getSystemService(ClipboardManager::class.java)
+        val clip = ClipData.newPlainText("Código de conexão", code)
+        if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+        clipboard.setPrimaryClip(clip)
+        status.text = "Código copiado. Confirme a conexão no WhatsApp."
+        // Apaga apenas se ainda for o mesmo código, para não apagar outra cópia do usuário.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (Build.VERSION.SDK_INT >= 28 && clipboard.primaryClip?.getItemAt(0)?.text?.toString() == code) clipboard.clearPrimaryClip()
+        }, 60_000)
+    }
+    private fun escolherWhatsapp(code: String) {
         val options = listOf("WhatsApp" to "com.whatsapp", "WhatsApp Business" to "com.whatsapp.w4b").filter {
             try { activity.packageManager.getPackageInfo(it.second, 0); true } catch (_: Exception) { false }
         }
         if (options.isEmpty()) { status.text = "WhatsApp não encontrado neste aparelho."; return }
         val abrir: (Int) -> Unit = { i ->
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://settings/linked_devices")).setPackage(options[i].second)
-            runCatching { activity.startActivity(intent) }.onFailure { status.text = "Não foi possível abrir a tela de dispositivos. Abra o WhatsApp manualmente." }
+            val selected = options[i].second
+            val assisted = AssistenteAcessibilidade.iniciarAssistencia(activity, selected, code)
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://settings/linked_devices")).setPackage(selected)
+            runCatching { activity.startActivity(intent) }.onFailure {
+                AssistenteAcessibilidade.cancelarAssistencia()
+                status.text = "Não foi possível abrir os dispositivos conectados. Abra o WhatsApp manualmente."
+            }.onSuccess {
+                status.text = if (assisted) "Conexão assistida iniciada; confirme no WhatsApp." else "Acessibilidade indisponível. Insira o código manualmente no WhatsApp."
+            }
         }
         if (options.size == 1) abrir(0)
         else AlertDialog.Builder(activity).setTitle("Escolha o WhatsApp").setItems(options.map { it.first }.toTypedArray()) { _, i -> abrir(i) }.show()
+    }
+    private fun confirmarRemocao(id: String?) {
+        val all = id == null
+        val snapshot = currentDevices.filter { all || it.optString("id") == id }.map { JSONObject(it.toString()) }
+        if (snapshot.isEmpty()) { status.text = "Nenhuma conexão para remover. Atualize a lista."; return }
+        val warning = if (all) "Isso pode desconectar ${snapshot.size} sessões e apagar seus dados locais. A operação pode ser parcial. Confira os dispositivos antes de continuar." else "Dispositivo: $id\n\nUma conexão ativa será desconectada e seus dados locais podem ser apagados. Uma sessão offline pode continuar salva no WhatsApp e reaparecer."
+        AlertDialog.Builder(activity).setTitle(if (all) "Remover todas as conexões?" else "Remover este dispositivo?")
+            .setMessage(warning).setNegativeButton("CANCELAR", null)
+            .setPositiveButton(if (all) "REVISAR REMOÇÃO" else "REVISAR") { _, _ ->
+                AlertDialog.Builder(activity).setTitle("Confirmação final")
+                    .setMessage(if (all) "Confirma a remoção de todas as conexões desta API?" else "Confirma a remoção do dispositivo selecionado?")
+                    .setNegativeButton("NÃO", null).setPositiveButton("REMOVER") { _, _ -> executarRemocao(snapshot, all) }.show()
+            }.show()
+    }
+    private fun executarRemocao(snapshot: List<JSONObject>, all: Boolean) {
+        status.text = "Verificando dispositivos antes da remoção…"
+        job {
+            var removed = 0
+            try {
+                fun current(): List<JSONObject> {
+                    val arr = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices").optJSONArray("results") ?: org.json.JSONArray()
+                    return (0 until arr.length()).map { arr.getJSONObject(it) }
+                }
+                fun same(a: JSONObject, b: JSONObject): Boolean = a.optString("id") == b.optString("id") && a.optString("jid") == b.optString("jid") && a.optString("state") == b.optString("state")
+                val before = current()
+                if (all) check(before.map { it.optString("id") }.toSet() == snapshot.map { it.optString("id") }.toSet()) { "A lista mudou. Revise e confirme novamente." }
+                snapshot.forEach { old -> check(before.any { same(it, old) }) { "A conexão mudou. Revise e confirme novamente." } }
+                snapshot.forEach { d ->
+                    val id = d.optString("id"); val state = d.optString("state").lowercase()
+                    check(id.isNotBlank() && state in listOf("disconnected", "logged_in")) { "Estado não estabilizado. Aguarde e confira a lista." }
+                    check(current().any { same(it, d) }) { "O estado mudou. Confira a lista." }
+                    val route = if (state == "disconnected") "/devices/${Uri.encode(id)}" else "/app/logout"
+                    val result = ApiLocal.requisicao(activity.applicationContext, if (state == "disconnected") "DELETE" else "GET", route, id)
+                    check(result.optString("code") == "SUCCESS") { "A API não confirmou a remoção; confira a lista." }
+                    removed++
+                }
+                ui { status.text = "$removed dispositivo(s) removido(s). Sessões offline podem reaparecer; verifique também no WhatsApp." }
+            } catch (e: Exception) {
+                ui { status.text = "Remoção não concluída: $removed removido(s). ${e.message ?: "Confira a lista."}" }
+            }
+        }
     }
     private fun pedirQr(id: String) {
         AlertDialog.Builder(activity).setTitle("Gerar QR Code")

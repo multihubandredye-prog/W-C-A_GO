@@ -26,9 +26,11 @@ class PermissoesTest(unittest.TestCase):
         self.assertEqual(cfg.get(A+'packageNames'), 'com.whatsapp,com.whatsapp.w4b')
         s = (BASE / 'java/com/wca/independente/AssistenteAcessibilidade.kt').read_text()
         self.assertIn('onAccessibilityEvent(event: AccessibilityEvent?) = Unit', s)
-        self.assertNotIn('performAction(', s)
+        self.assertIn('packageNameExpected', s)
+        self.assertIn('ACTION_SET_TEXT', s)
+        self.assertIn('absoluteDeadline', s)
         ui = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
-        self.assertIn('não lê telas', ui)
+        self.assertIn('Quando você escolher abrir o WhatsApp', ui)
     def test_launcher_has_png_fallbacks(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
         self.assertEqual(root.find('application').get(A+'icon'), '@mipmap/ic_launcher_legacy')

@@ -17,11 +17,15 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('"APP_HOST"] = "127.0.0.1"',src)
     def test_pairing_needs_user_action_and_does_not_delete_sessions(self):
         s = (BASE/'java/com/wca/independente/Conexoes.kt').read_text()
-        for x in ('"/devices"', '/app/login-with-code?phone=', '"/app/login"', 'setPositiveButton("CRIAR")', 'setPositiveButton("GERAR CÓDIGO")', 'setPositiveButton("GERAR")', 'jid.isBlank()', 'state.lowercase() == "disconnected"'):
+        for x in ('"/devices"', '/app/login-with-code?phone=', '"/app/login"', 'setPositiveButton("CRIAR")', 'setPositiveButton("GERAR CÓDIGO"', 'setPositiveButton("GERAR")', 'jid.isBlank()', 'state.lowercase() == "disconnected"'):
             self.assertIn(x,s)
-        self.assertNotIn('"DELETE"', s)
-        self.assertNotIn('/app/logout', s)
-        self.assertNotIn('performAction(',s)
+        self.assertIn('"DELETE"', s)
+        self.assertIn('/app/logout', s)
+        self.assertIn('Confirmação final', s)
+        self.assertIn('A lista mudou', s)
+        self.assertIn('current().any { same(it, d) }', s)
+        self.assertIn('dialog.getButton(AlertDialog.BUTTON_NEUTRAL)', s)
+        self.assertIn('AssistenteAcessibilidade.cancelarAssistencia()', s)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
