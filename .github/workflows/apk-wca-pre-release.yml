@@ -84,7 +84,7 @@ jobs:
 
           O estado de licença é acompanhado pelo arquivo compartilhado da Central quando o acesso aos arquivos é autorizado pelo usuário; esse acesso pode dar ao app acesso amplo ao armazenamento. O aplicativo apenas lê esse arquivo. Caso não haja estado salvo, é criado um teste local de sete dias. A leitura local não verifica a autenticidade no servidor. Foto personalizada e cache de fotos são locais. Esses recursos precisam de teste real no aparelho.
 
-          A partir da dev32 o identificador do aplicativo é com.wca.testeicone, diferente das versões até a dev31. O Android instala como aplicativo separado, não atualiza por cima e não transfere sessões ou arquivos privados. Não desinstale nem limpe o aplicativo anterior antes de ter uma cópia segura e validar o novo. A mesma chave de assinatura é mantida; futuras versões com este novo identificador podem atualizar por cima. Teste a execução, o pareamento e a persistência no aparelho.
+          Prévia de instalação do aplicativo wca com identificador com.wca.automations. Instalação separada de versões anteriores, sem migração automática dos dados ou sessões. Assinada com a chave persistente do WCA. Teste o funcionamento no aparelho; esta versão ainda não é a versão final.
           NOTAS
           gh release create "$TAG" "apk-preview/WCA-${APP_VERSION}-preview.apk" apk-preview/SHA256SUMS.txt \
             --target "$SOURCE_SHA" --prerelease \
