@@ -37,7 +37,7 @@ object ApiLocal {
         // A credencial interna continua privada; as do .env permitem Tasker local.
         return listOf(auth, credential(context)).filter { it.isNotBlank() }.joinToString(",")
     }
-    fun configuracaoExiste(context: Context): Boolean = File(context.filesDir, "wca-runtime/.env").isFile
+    fun configuracaoExiste(context: Context): Boolean = File(Preparacao.raiz(context), "wca-runtime/.env").isFile
 
     fun requisicao(context: Context, method: String, path: String, device: String? = null, body: String? = null): org.json.JSONObject {
         require(path.startsWith("/") && !path.startsWith("//") && !path.contains("\n") && !path.contains("\r"))
@@ -89,6 +89,18 @@ object ApiLocal {
         if (responding(context)) "API ONLINE — processo local respondeu autenticado."
         else "API INICIANDO ou indisponível — aguardando resposta."
     }
+    fun pararParaTroca(): Boolean = synchronized(lock) {
+        val p = process
+        if (p != null && p.isAlive) {
+            p.destroy()
+            if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly()
+                if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) return@synchronized false
+            }
+        }
+        process = null
+        true
+    }
     fun reiniciar(context: Context, report: (String) -> Unit): String = synchronized(lock) {
         val p = process
         if (p != null && p.isAlive) {
@@ -130,7 +142,7 @@ object ApiLocal {
         report("Verificando arquivos preparados…")
         val binDir = Preparacao.pastaPreparada(context) ?: return@synchronized "API OFFLINE — prepare os arquivos primeiro."
         val bin = File(binDir, "whatsapp-wca-aarch64.bin")
-        val runtime = File(context.filesDir, "wca-runtime")
+        val runtime = File(Preparacao.raiz(context), "wca-runtime")
         check(runtime.isDirectory || runtime.mkdirs()) { "Não foi possível preparar a pasta da API." }
         // Não copiamos banco de dados e jamais acessamos o diretório privado do Tasker.
         report("Tentando iniciar a API no armazenamento privado…")

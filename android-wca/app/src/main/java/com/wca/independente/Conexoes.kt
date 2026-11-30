@@ -103,7 +103,8 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             }
         }
     }
-    private fun carregarAvatar(id: String, jid: String, view: ImageView) {
+    fun carregarAvatar(id: String, jid: String, view: ImageView) {
+        val expectedTag = view.tag
         worker.execute {
             try {
                 val digest = java.security.MessageDigest.getInstance("SHA-256").digest((id + "|" + jid).toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -111,7 +112,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 val prefs = activity.getSharedPreferences("avatar_cache", Activity.MODE_PRIVATE)
                 val checked = prefs.getLong("checked-$digest", 0L)
                 val existing = if (cache.isFile && cache.length() in 1..2_000_000) BitmapFactory.decodeFile(cache.absolutePath) else null
-                if (existing != null) ui { if (view.isAttachedToWindow) view.setImageBitmap(existing) }
+                if (existing != null) ui { if (view.isAttachedToWindow && view.tag == expectedTag) view.setImageBitmap(existing) }
                 // O arquivo é mostrado imediatamente. Só revalidamos após um dia;
                 // o link temporário, sozinho, não é suficiente para cache confiável.
                 if (existing != null && checked > 0 && System.currentTimeMillis() - checked in 0 until 86_400_000L) return@execute
@@ -144,7 +145,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 val stream = atomic.startWrite()
                 try { stream.write(bytes); atomic.finishWrite(stream) } catch (e: Exception) { atomic.failWrite(stream); throw e }
                 prefs.edit().putString("url-$digest", url).putLong("checked-$digest", System.currentTimeMillis()).apply()
-                ui { if (view.isAttachedToWindow) view.setImageBitmap(bitmap) }
+                ui { if (view.isAttachedToWindow && view.tag == expectedTag) view.setImageBitmap(bitmap) }
             } catch (_: Exception) { /* Cache anterior permanece disponível se a rede falhar. */ }
         }
     }

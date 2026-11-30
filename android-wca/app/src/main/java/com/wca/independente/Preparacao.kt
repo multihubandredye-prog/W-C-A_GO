@@ -121,8 +121,12 @@ object Preparacao {
             }
         }
     }.getOrDefault(false)
+    fun raiz(context: Context): File {
+        val externa = context.getSharedPreferences("api_local", Context.MODE_PRIVATE).getBoolean("armazenamento_externo", false)
+        return if (externa) context.getExternalFilesDir(null) ?: error("Armazenamento Android/data indisponível.") else context.filesDir
+    }
     fun pastaPreparada(context: Context): File? = synchronized(lock) {
-        val parent = File(context.filesDir, "wca-core")
+        val parent = File(raiz(context), "wca-core")
         val preferred = context.getSharedPreferences("api_local", Context.MODE_PRIVATE).getLong("prepared_release_id", 0L)
         if (preferred > 0) {
             val chosen = File(parent, "release-$preferred")
@@ -139,7 +143,7 @@ object Preparacao {
         require(Build.SUPPORTED_ABIS.contains("arm64-v8a")) { "Este pacote de API exige Android arm64-v8a." }
         progress("Consultando releases estáveis da API…")
         val r = latestRelease()
-        val parent = File(context.filesDir, "wca-core"); check(parent.isDirectory || parent.mkdirs())
+        val parent = File(raiz(context), "wca-core"); check(parent.isDirectory || parent.mkdirs())
         val dest = File(parent, "release-${r.id}")
         if (dest.exists()) {
             check(isValid(dest)) { "Pacote existente não passou na verificação; nenhum arquivo foi substituído." }

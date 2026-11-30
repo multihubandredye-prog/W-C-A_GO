@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var startApi: Button
     private lateinit var permissionSection: LinearLayout
     private lateinit var conexoes: Conexoes
+    private lateinit var premium: Premium
     private var apiOnlineReported = false
     private val notificationPermissionRequest = 100
     private val timer = Handler(Looper.getMainLooper())
@@ -63,6 +64,8 @@ class MainActivity : Activity() {
         }
         val heading = TextView(this).apply { text = "WCA INDEPENDENTE"; textSize = 23f; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,(14*resources.displayMetrics.density).toInt()) }
         root.addView(heading)
+        val premiumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; root.addView(premiumPanel)
+        premium = Premium(this, premiumPanel, worker) { id, jid, photo -> if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo) }
         val card = CartaoAnimado(this); root.addView(card)
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
@@ -87,10 +90,11 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("Versão 1.0-dev12", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev13", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
-        line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam apenas neste aplicativo.", 15f, 0xffd3eeee.toInt())
-        line("Pasta privada: ${applicationContext.filesDir.absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
+        line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam na pasta selecionada.", 15f, 0xffd3eeee.toInt())
+        line("Pasta selecionada: ${Preparacao.raiz(applicationContext).absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
+        Button(this).apply { text = "INSTALAR EM ANDROID/DATA"; setOnClickListener { escolherInstalacaoExterna() }; panel.addView(this) }
         status = line("Verificando arquivos locais…", 14f, 0xffd3eeee.toInt())
         install = Button(this).apply {
             text = "PREPARAR ARQUIVOS DA API"
@@ -105,7 +109,7 @@ class MainActivity : Activity() {
             panel.addView(this)
         }
         line("Após preparar os arquivos, o aplicativo inicia a API. O Android pode encerrar processos em segundo plano; confira o estado ao voltar ao aplicativo.", 14f, 0xff8aabb3.toInt())
-        line("Dados da API e .env: ${applicationContext.filesDir.absolutePath}/wca-runtime/", 12f, 0xff8aabb3.toInt())
+        line("Dados da API e .env: ${Preparacao.raiz(applicationContext).absolutePath}/wca-runtime/", 12f, 0xff8aabb3.toInt())
         Button(this).apply {
             text = "REINICIAR API"
             setOnClickListener { confirmarReinicio() }
@@ -116,6 +120,7 @@ class MainActivity : Activity() {
         line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
         line("O código e o QR dependem da API. A conexão assistida por código requer acessibilidade habilitada.", 14f, 0xff8aabb3.toInt())
         conexoes = Conexoes(this, connectionPanel, worker)
+        premium.render()
         permissionSection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             panel.addView(this)
@@ -136,6 +141,25 @@ class MainActivity : Activity() {
             ui { status.text = message; setApiStatus(api) }
         }
         timer.postDelayed(poll, 5000)
+    }
+    private fun escolherInstalacaoExterna() {
+        if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) { status.text = "Android/data já está selecionado. Prepare os arquivos da API."; return }
+        if (getExternalFilesDir(null) == null) { status.text = "Android/data indisponível neste aparelho."; return }
+        AlertDialog.Builder(this).setTitle("Nova instalação em Android/data?")
+            .setMessage("A API atual será parada e uma instalação nova será preparada em Android/data. Você poderá precisar conectar novamente. Os arquivos e sessões existentes não serão apagados automaticamente. Essa pasta é menos protegida e o Android pode bloquear a execução do binário. Continuar?")
+            .setNegativeButton("CANCELAR", null).setPositiveButton("SELECIONAR") { _, _ ->
+                stopService(Intent(this, ServicoApi::class.java))
+                install.isEnabled = false; startApi.isEnabled = false
+                worker.execute {
+                    val ok = runCatching { ApiLocal.pararParaTroca() }.getOrDefault(false)
+                    if (ok) getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("armazenamento_externo", true).remove("prepared_release_id").commit()
+                    ui {
+                        install.isEnabled = true; startApi.isEnabled = true
+                        status.text = if (ok) "Android/data selecionado. Reabra o aplicativo e prepare os arquivos; a instalação anterior foi preservada." else "Não foi possível parar a API; nenhum caminho foi alterado."
+                        apiStatus.text = "API parada."
+                    }
+                }
+            }.show()
     }
     private fun startPreparation() {
         install.isEnabled = false; startApi.isEnabled = false
@@ -245,6 +269,11 @@ class MainActivity : Activity() {
             atualizarPermissoes()
             if (apiOnlineReported && Notificacoes.ativadas(this)) Notificacoes.apiRespondeu(this)
         }
+    }
+    @Deprecated("Android activity result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == Premium.REQUEST_PHOTO && resultCode == Activity.RESULT_OK) data?.data?.let { premium.receberFoto(it) }
     }
     override fun onDestroy() { timer.removeCallbacks(poll); worker.shutdown(); super.onDestroy() }
 }
