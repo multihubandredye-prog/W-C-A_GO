@@ -38,6 +38,8 @@ document.addEventListener('click',e=>{if(helpAnchor&&!helpAnchor.contains(e.targ
 document.querySelector('.scroll').addEventListener('scroll',closeHelp,{passive:true});window.addEventListener('resize',closeHelp);document.addEventListener('keydown',e=>{if(e.key==='Escape')closeHelp()});
 function record(f,val){if(val===f.value)delete changes[f.key];else changes[f.key]=val}
 function setControl(key,val){if(controls[key])controls[key].set(val)}
+document.getElementById('overlay').addEventListener('click',e=>{if(e.target===e.currentTarget)fecharConfirm()});
+document.getElementById('eventOverlay').addEventListener('click',e=>{if(e.target===e.currentTarget)document.getElementById('eventNo').click()});
 function ask(title,text,yes,no){let o=document.getElementById('eventOverlay');document.getElementById('eventTitle').textContent=title;document.getElementById('eventText').textContent=text;o.style.display='flex';document.getElementById('eventYes').onclick=()=>{o.style.display='none';yes()};document.getElementById('eventNo').onclick=()=>{o.style.display='none';if(no)no()}}
 for(const f of data.fields){if(last!==f.group){last=f.group;host.appendChild(element('h2','',last))}let row=element('section','row'),label=element('div','label');label.appendChild(element('span','',f.title));let help=element('button','help','?');help.type='button';help.setAttribute('aria-label','Ajuda: '+f.title);label.appendChild(help);row.appendChild(label);help.setAttribute('aria-expanded','false');help.onclick=()=>showHelp(help,f.title,f.help);
 if(f.type==='eventos'){

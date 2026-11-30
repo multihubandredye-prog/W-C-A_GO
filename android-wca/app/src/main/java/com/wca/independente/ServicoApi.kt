@@ -24,6 +24,8 @@ class ServicoApi : Service() {
             NotificationChannel(channel, "API WCA em execução", NotificationManager.IMPORTANCE_LOW)
         )
         startForeground(3001, notificacao("Preparando monitoramento da API…"))
+        runCatching { ControleLicenca.agendar(applicationContext) }
+        executor.execute { runCatching { ControleLicenca.verificarSeDevido(applicationContext) } }
         executor.scheduleWithFixedDelay({ monitorar() }, 0, 30, TimeUnit.SECONDS)
     }
     private fun notificacao(texto: String): Notification {
@@ -36,6 +38,11 @@ class ServicoApi : Service() {
     private fun monitorar() {
         if (encerrando || getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)) return
         try {
+            val bloqueio = ControleLicenca.aplicar(applicationContext)
+            if (bloqueio != null) {
+                getSystemService(NotificationManager::class.java).notify(3001, notificacao(bloqueio))
+                return
+            }
             var estado = ApiLocal.status(applicationContext)
             if (estado.startsWith("API OFFLINE") && android.os.SystemClock.elapsedRealtime() >= proximaTentativa) {
                 estado = ApiLocal.iniciar(applicationContext) { }

@@ -52,5 +52,6 @@ scroller.addEventListener('touchstart',e=>{if(busy||!$('replyView').classList.co
 scroller.addEventListener('touchmove',e=>{if(!pullStart||e.touches.length!==1||scroller.scrollTop>0)return;let dx=Math.abs(e.touches[0].clientX-pullStart.x),dy=e.touches[0].clientY-pullStart.y;if(dx>Math.abs(dy)){pullStart=null;return}pullDelta=Math.max(0,dy);$('pull').textContent=pullDelta>=pullThreshold?'Solte para atualizar':'Puxe para baixo para atualizar'},{passive:true});
 scroller.addEventListener('touchend',()=>{if(pullStart&&pullDelta>=pullThreshold&&!busy){showAll=false;expandedText.clear();expandedThreads.clear();load()}else if(!busy)$('pull').textContent='Puxe para baixo para atualizar';pullStart=null;pullDelta=0},{passive:true});
 scroller.addEventListener('touchcancel',()=>{pullStart=null;pullDelta=0;if(!busy)$('pull').textContent='Puxe para baixo para atualizar'},{passive:true});
+$('confirm').addEventListener('click',e=>{if(e.target===e.currentTarget)$('no').click()});
 load();
 </script></body></html>

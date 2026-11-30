@@ -48,6 +48,11 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     private var pairingGeneration = 0
     fun encerrar() { pairingGeneration++; monitor.removeCallbacksAndMessages(null) }
     fun ocupado(): Boolean = busy
+    fun exibirIndisponivel(motivo: String?) {
+        list.removeAllViews(); currentDevices = emptyList()
+        listaStatus.visibility = View.VISIBLE
+        listaStatus.text = motivo ?: "API indisponível. As conexões serão atualizadas quando voltar a ficar online."
+    }
     init {
         val header = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

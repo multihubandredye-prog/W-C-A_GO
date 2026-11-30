@@ -68,9 +68,7 @@ class MainActivity : Activity() {
     private lateinit var primeiroCampo: LinearLayout
     private lateinit var primeiroBotao: Button
     private lateinit var primeiroStatus: TextView
-    private lateinit var resumoInstalacao: LinearLayout
-    private lateinit var resumoApi: TextView
-    private lateinit var resumoConexao: TextView
+    private lateinit var resumoInstalacao: CartaoEstadoInstalacao
     private var situacaoResumo = "NÃO VERIFICADO"
     private var dispositivosNaApi = false
     private var listaVerificada = false
@@ -92,6 +90,7 @@ class MainActivity : Activity() {
                             primeiraListaVazia = lista?.getOrDefault(false) ?: false
                             primeiraListaFalhou = lista?.isFailure == true
                             setApiStatus(message); atualizarPrimeiraTela()
+                            if (tabConexoes && apiOnlineReported && ::conexoes.isInitialized && !conexoes.ocupado()) conexoes.atualizar(true)
                         }
                     }
                 }
@@ -222,15 +221,7 @@ class MainActivity : Activity() {
                 }
             }; panel.addView(this)
         }
-        resumoInstalacao = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; visibility = View.GONE
-            setPadding((14*d).toInt(), (12*d).toInt(), (14*d).toInt(), (12*d).toInt())
-            background = GradientDrawable().apply { cornerRadius = 14*d; setColor(0xff07151e.toInt()); setStroke((1*d).toInt().coerceAtLeast(1), 0xff1a3b48.toInt()) }
-        }
-        resumoInstalacao.addView(TextView(this).apply { text = "RESUMO"; textSize = 12f; letterSpacing = .1f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()) })
-        resumoApi = TextView(this).apply { textSize = 13f; setPadding(0, (10*d).toInt(), 0, (4*d).toInt()); setTextColor(0xffd3eeee.toInt()) }; resumoInstalacao.addView(resumoApi)
-        resumoConexao = TextView(this).apply { textSize = 13f; setPadding(0, 0, 0, (8*d).toInt()); setTextColor(0xffa9c5c7.toInt()) }; resumoInstalacao.addView(resumoConexao)
-        resumoInstalacao.addView(Button(this).apply { text = "VER CONEXÕES"; setOnClickListener { trocarAba?.invoke(true) } })
+        resumoInstalacao = CartaoEstadoInstalacao(this).apply { visibility = View.GONE }
         panel.addView(resumoInstalacao, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*d).toInt() })
         primeiroNumero.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -243,6 +234,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             panel.addView(this)
         }
+        runCatching { ControleLicenca.agendar(applicationContext) }
         Notificacoes.preparar(this)
         Notificacoes.manager(this).cancel(1001) // Remove aviso pontual de versões anteriores.
         atualizarPermissoes()
@@ -359,8 +351,7 @@ class MainActivity : Activity() {
     }
     private fun podeInstalarPrimeira(): Boolean = apiOnlineReported && primeiraListaVazia && todasPermissoes() &&
         !RegistroDispositivos.temRegistros(applicationContext) &&
-        (installed("com.whatsapp") || installed("com.whatsapp.w4b")) &&
-        runCatching { !LicencaLocal.atual(applicationContext).expired }.getOrDefault(false)
+        (installed("com.whatsapp") || installed("com.whatsapp.w4b")) && ControleLicenca.motivo(applicationContext) == null
     private fun conexoesEmAndamento() = ::conexoes.isInitialized && conexoes.ocupado()
     private fun atualizarPrimeiraTela() {
         if (!::primeiroNumero.isInitialized || !::primeiroBotao.isInitialized) return
@@ -391,13 +382,11 @@ class MainActivity : Activity() {
         val saved = RegistroDispositivos.temRegistros(applicationContext)
         val show = install.visibility == View.GONE && (saved || (listaVerificada && dispositivosNaApi))
         resumoInstalacao.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show) return
+        if (!show) { resumoInstalacao.ocultar(); return }
         val api = when { progressoReinicio != null -> "Reiniciando"; apiOnlineReported -> "Online"; else -> "Indisponível" }
-        resumoApi.text = "API: $api"
         val phone = RegistroDispositivos.telefonePrincipal(applicationContext)
         val state = if (apiOnlineReported && listaVerificada) situacaoResumo else "NÃO VERIFICADO"
-        val suffix = if (phone.isNotBlank()) " · $phone" else ""
-        resumoConexao.text = "Conexão principal: $state$suffix"
+        resumoInstalacao.atualizar(api, state, phone, apiOnlineReported && progressoReinicio == null)
     }
     private fun atualizarInstalacao(pronto: Boolean) {
         status.visibility = View.GONE
@@ -431,10 +420,16 @@ class MainActivity : Activity() {
         DialogoWca.Builder(this).setTitle("Verificar Premium?")
             .setMessage("O número principal será consultado no servidor de assinaturas. Se a resposta for inconclusiva, sua licença atual será preservada.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("VERIFICAR") { _, _ ->
+                val progress = ProgressoReinicio(this, "VERIFICANDO ASSINATURA", "Iniciando consulta…"); progress.mostrar()
                 worker.execute {
-                    val resultado = runCatching { PremiumOnline.verificar(applicationContext) }
+                    ControleLicenca.registrarTentativa(applicationContext)
+                    val resultado = runCatching { PremiumOnline.verificar(applicationContext) { etapa -> ui { progress.etapa(etapa) } } }
+                    ui { progress.etapa("Aplicando o estado da assinatura…") }
+                    val bloqueio = ControleLicenca.aplicar(applicationContext)
                     ui {
-                        if (resultado.isSuccess) premium.render()
+                        progress.fechar()
+                        premium.render()
+                        if (bloqueio != null) setApiStatus("API OFFLINE — $bloqueio")
                         DialogoWca.Builder(this).setTitle("Verificação Premium")
                             .setMessage(resultado.getOrElse { "Não foi possível verificar. Sua licença foi preservada. ${it.message.orEmpty()}" })
                             .setPositiveButton("FECHAR", null).show()
@@ -576,6 +571,7 @@ class MainActivity : Activity() {
         if (justOffline) { primeiraListaVazia = false; listaVerificada = false; situacaoResumo = "NÃO VERIFICADO"; atualizarPrimeiraTela() }
         atualizarResumo()
         if (justOffline && ::overlay.isInitialized) pararAviso()
+        if (justOffline && ::conexoes.isInitialized) conexoes.exibirIndisponivel(ControleLicenca.motivo(applicationContext))
         if (justOnline && ::conexoes.isInitialized) { conexoes.atualizar(true); if (::premium.isInitialized) premium.atualizarAvatarAposConexao() }
     }
     private fun shortcut(label: String, description: String, action: () -> Unit) {

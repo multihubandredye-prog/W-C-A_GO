@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
 
-/** Consulta ou envia pedido somente após ação explícita. Não rebaixa licença em resposta ambígua. */
+/** Consulta automática ou manual; respostas inconclusivas não rebaixam licença. */
 object PremiumOnline {
     private const val BASE = "https://wca-api-three-alpha.vercel.app"
     private fun call(path: String, body: JSONObject? = null): JSONObject {
@@ -28,16 +28,30 @@ object PremiumOnline {
             return data
         } finally { connection.disconnect() }
     }
-    fun verificar(context: Context): String {
+    @Synchronized fun verificar(context: Context, progresso: (String) -> Unit = {}): String {
         val phone = RegistroDispositivos.telefonePrincipal(context)
         require(phone.length in 10..15) { "Conecte primeiro um número principal." }
+        progresso("Preparando consulta ao servidor…")
+        runCatching { call("/?phone=$phone") }
+        progresso("Aguardando resposta do servidor…")
+        Thread.sleep(2000)
+        progresso("Consultando assinatura do número principal…")
         val data = call("/?phone=$phone")
+        check(RegistroDispositivos.telefonePrincipal(context) == phone) { "O número principal mudou durante a consulta. Verifique novamente." }
         val status = data.optString("status").lowercase()
         if (status == "premium" || status == "expired") {
             val expiration = LocalDate.parse(data.getString("expiracao"))
             check(status != "expired" || expiration.isBefore(LocalDate.now())) { "O estado e a data da assinatura são inconsistentes." }
+            check(status != "premium" || !expiration.isBefore(LocalDate.now())) { "O estado e a data da assinatura são inconsistentes." }
+            progresso("Atualizando estado da assinatura…")
             val state = LicencaLocal.salvarVerificada(context, data.optString("nome"), expiration)
-            return "${if (state.expired) "ASSINATURA EXPIRADA" else "PREMIUM ATIVO"}\n${state.nome}\nVálido até ${state.expiracao}"
+            if (status == "premium") ControleLicenca.limparCancelamento(context, phone)
+            val date = state.expiracao.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"))
+            return "${if (state.expired) "ASSINATURA EXPIRADA" else "PREMIUM ATIVO"}\n${state.nome}\nVálido até $date"
+        }
+        if (status == "cancelled") {
+            ControleLicenca.cancelarConfirmado(context, phone)
+            return "ASSINATURA CANCELADA\nRenove para voltar a utilizar o WCA."
         }
         return "O servidor retornou: ${status.ifBlank { "indisponível" }}. A licença anterior foi preservada; confira novamente ou fale com o suporte."
     }

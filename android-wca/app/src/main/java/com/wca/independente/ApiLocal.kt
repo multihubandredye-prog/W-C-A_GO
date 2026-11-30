@@ -57,6 +57,7 @@ object ApiLocal {
     fun configuracaoExiste(context: Context): Boolean = File(Preparacao.raiz(context), "wca-runtime/.env").isFile
 
     fun requisicao(context: Context, method: String, path: String, device: String? = null, body: String? = null): org.json.JSONObject {
+        check(ControleLicenca.motivo(context) == null) { ControleLicenca.motivo(context) ?: "Licença indisponível." }
         require(path.startsWith("/") && !path.startsWith("//") && !path.contains("\n") && !path.contains("\r"))
         synchronized(lock) {
             check(process?.isAlive == true && responding(context)) { "A API iniciada pelo aplicativo não está online." }
@@ -162,6 +163,8 @@ object ApiLocal {
         } finally { c.disconnect() }
     }
     fun iniciar(context: Context, report: (String) -> Unit): String = synchronized(lock) {
+        val bloqueio = ControleLicenca.motivo(context)
+        if (bloqueio != null) return@synchronized "API OFFLINE — $bloqueio"
         val existing = process
         if (existing != null && existing.isAlive) return@synchronized status(context)
         process = null

@@ -74,6 +74,7 @@ class DialogoWca {
             }
             val handler = Handler(Looper.getMainLooper())
             web.addJavascriptInterface(object {
+                @JavascriptInterface fun fechar() { handler.post { if (dialog.isShowing) dialog.dismiss() } }
                 @JavascriptInterface fun action(which: String, values: String) {
                     if (which != "positive" && which != "negative") return
                     if (values.length > 600_000) return
@@ -100,7 +101,7 @@ class DialogoWca {
                 .plans{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.plan,.action{font:600 13px system-ui;border-radius:11px;padding:13px 10px;color:#b5fb2a;background:#123941;border:1px solid #315b56}
                 .plan.selected{background:#243b17;border-color:#b5fb2a}.actions{display:flex;gap:10px;margin-top:12px}.action{flex:1}.secondary{color:#bac9cb;background:#0b2028}.qr{display:block;max-width:100%;width:280px;margin:12px auto}
             </style></head><body><div class="frame"><main><h2>${esc(titulo)}</h2><p>${esc(mensagem)}</p>$fields<div class="actions">$buttons</div></main></div>
-            <script>function choose(b){let g=b.parentElement;g.querySelectorAll('.plan').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');g.dataset.value=b.dataset.value}
+            <script>document.body.addEventListener('click',function(e){if(!e.target.closest('.frame'))WcaDialog.fechar()});function choose(b){let g=b.parentElement;g.querySelectorAll('.plan').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');g.dataset.value=b.dataset.value}
             function send(w){let v={};document.querySelectorAll('textarea[id]').forEach(x=>v[x.id]=x.value);document.querySelectorAll('.plans[id]').forEach(x=>v[x.id]=Number(x.dataset.value));WcaDialog.action(w,JSON.stringify(v))}</script></body></html>"""
             dialog.setContentView(web); dialog.window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
             dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

@@ -90,7 +90,6 @@ class ConfiguracoesApi(private val activity: Activity, private val worker: Execu
             @JavascriptInterface fun fechar() { if (!salvando.get()) ui { if (!salvando.get()) dialog.dismiss() } }
             @JavascriptInterface fun salvar(json: String, restartNow: Boolean) {
                 if (json.length > 32768 || !salvando.compareAndSet(false, true)) return
-                ui { if (dialog.isShowing) dialog.setCancelable(false) }
                 worker.execute {
                     val result = runCatching {
                         val changes = JSONObject(json); val allowed = fields.associateBy { it.key }; val edits = linkedMapOf<String, String>()

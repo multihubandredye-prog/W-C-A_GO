@@ -196,6 +196,16 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v,html)
         self.assertNotIn('id="reload"',html)
         self.assertNotIn('window.confirm',html)
+    def test_cartao_de_instalacao_dados_reais_e_sem_botao_redundante(self):
+        src = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
+        card = (BASE / 'java/com/wca/independente/CartaoEstadoInstalacao.kt').read_text()
+        self.assertNotIn('text = "RESUMO"', src)
+        self.assertNotIn('text = "VER CONEXÕES"', src)
+        for token in ('API WCA', 'CONEXÃO PRINCIPAL', 'Typeface.BOLD', 'GradientDrawable', 'ValueAnimator', 'onDetachedFromWindow'):
+            self.assertIn(token, card)
+        self.assertIn('apiOnlineReported && listaVerificada', src)
+        self.assertIn('resumoInstalacao.atualizar(api, state, phone', src)
+
     def test_refresh_and_real_restart_progress(self):
         c=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
         m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
@@ -210,7 +220,7 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('progresso = ProgressoReinicio(activity)',cfg)
         self.assertIn('progresso?.fechar()',cfg)
         self.assertIn('if(saving)return',html)
-        self.assertIn('dialog.setCancelable(false)',p)
+        self.assertIn('dialog.setCanceledOnTouchOutside(true)',p)
         self.assertNotIn('postDelayed',p)
     def test_avatar_cache_primary_and_installation_summary(self):
         m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
@@ -218,7 +228,7 @@ class ConexoesTest(unittest.TestCase):
         c=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
         r=(BASE/'java/com/wca/independente/RegistroDispositivos.kt').read_text()
         a=(BASE/'java/com/wca/independente/AvatarCache.kt').read_text()
-        for v in ('RESUMO', 'VER CONEXÕES', 'listaVerificada', 'situacaoResumo', 'avatarWorker', 'imageWorker'):
+        for v in ('CartaoEstadoInstalacao', 'listaVerificada', 'situacaoResumo', 'avatarWorker', 'imageWorker'):
             self.assertIn(v,m)
         for v in ('mostrarAvatarSalvo', 'AvatarCache.ler', 'photo.drawable == null', 'RegistroDispositivos.principalNaApi', 'avatarEmAndamento'):
             self.assertIn(v,p)

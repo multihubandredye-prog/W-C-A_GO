@@ -33,15 +33,15 @@ object LicencaLocal {
             atomic.finishWrite(stream)
         } catch (e: Exception) { atomic.failWrite(stream); throw e }
     }
-    fun salvarVerificada(context: Context, name: String, expiration: LocalDate): State {
+    @Synchronized fun salvarVerificada(context: Context, name: String, expiration: LocalDate): State {
         val state = State("premium", name.trim().take(120).ifEmpty { "Premium" }, expiration, "Servidor Premium")
         save(context, state); return state
     }
-    fun importar(context: Context, text: String): State {
+    @Synchronized fun importar(context: Context, text: String): State {
         val state = parse(text, "Arquivo selecionado") ?: error("Arquivo de licença inválido ou sem data reconhecível.")
         save(context, state); return state
     }
-    fun atual(context: Context): State {
+    @Synchronized fun atual(context: Context): State {
         // Com acesso concedido pelo usuário, lê o arquivo original sem modificá-lo.
         val shared = File("/storage/emulated/0/.system_cache/.mode-system.log")
         val original = runCatching { if (shared.isFile && shared.length() in 1..8192) parse(shared.readText(), "Arquivo da Central") else null }.getOrNull()

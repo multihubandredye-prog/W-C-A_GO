@@ -32,6 +32,7 @@ import javax.net.ssl.HttpsURLConnection
 class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val imageWorker: ExecutorService, private val avatar: (String, String, ImageView, Boolean, (Boolean) -> Unit) -> Unit) {
     private var ultimaLicenca: LicencaLocal.State? = null
     private var ultimaDataExibida: LocalDate? = null
+    private var ultimoBloqueio: String? = null
     private var ultimaTentativaAvatar = 0L
     private val avatarEmAndamento = java.util.concurrent.atomic.AtomicBoolean(false)
     private val custom = File(activity.filesDir, "foto-personalizada-wca")
@@ -66,7 +67,8 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     fun render() {
         val license = state()
         ultimaLicenca = license
-        val active = license != null && license.tipo == "premium" && !license.expired
+        ultimoBloqueio = ControleLicenca.motivo(activity.applicationContext)
+        val active = license != null && license.tipo == "premium" && !license.expired && ultimoBloqueio == null
         photoWrap.visibility = if (active) View.VISIBLE else View.GONE
         welcome.visibility = if (active) View.VISIBLE else View.GONE
         if (active) welcome.nome = license?.nome.orEmpty()
@@ -98,6 +100,7 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         val data = license?.expiracao?.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")).orEmpty()
         label.text = when {
             license == null -> "LICENÇA INDISPONÍVEL · verifique o acesso aos arquivos"
+            ultimoBloqueio?.contains("cancelada", true) == true -> "ASSINATURA CANCELADA · ${license.nome}\nRenove para continuar"
             license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\nVenceu em $data"
             license.tipo == "premium" -> "PREMIUM ATIVO\nVálido até $data · $sufixo"
             else -> "MODO TESTE · ${license.nome}\nVálido até $data · $sufixo"
@@ -115,9 +118,9 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
             buscarAvatar(true, false)
         }
     }
-    private fun ativoAgora(): Boolean { val l = state(); return l != null && l.tipo == "premium" && !l.expired }
+    private fun ativoAgora(): Boolean { val l = state(); return l != null && l.tipo == "premium" && !l.expired && ControleLicenca.motivo(activity.applicationContext) == null }
     fun atualizarAutomatico() {
-        if (state() != ultimaLicenca) render()
+        if (state() != ultimaLicenca || ControleLicenca.motivo(activity.applicationContext) != ultimoBloqueio) render()
         else if (ultimaDataExibida != LocalDate.now()) {
             val anterior = ultimaDataExibida
             val expiracao = ultimaLicenca?.expiracao
