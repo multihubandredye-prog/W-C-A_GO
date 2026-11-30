@@ -134,6 +134,12 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v, html)
         self.assertNotIn('APP_BASIC_AUTH', cfg)
         self.assertNotIn('DB_URI', cfg)
+    def test_events_use_two_columns_help_and_bulk_selection(self):
+        html=(BASE/'assets/configuracoes-api.html').read_text()
+        cfg=(BASE/'java/com/wca/independente/ConfiguracoesApi.kt').read_text()
+        for s in ('grid-template-columns:repeat(2,minmax(0,1fr))', 'MARCAR TODAS', 'DESMARCAR TODAS', 'aria-checked', 'event-help', 'enablePresence', 'removeAck'):
+            self.assertIn(s, html)
+        self.assertIn('"message.ack" in events) edits["WHATSAPP_WEBHOOK_ACK_DELIVERED"] = "true"', cfg)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
