@@ -83,6 +83,16 @@ object ApiLocal {
         } finally { c.disconnect() }
     }
 
+    // A versão 1.3.50 serializa a fatia Go vazia como results:null. Só aceitamos
+    // esse formato na resposta de sucesso esperada; resposta ausente/inválida não libera criação.
+    fun listaDispositivos(json: org.json.JSONObject): org.json.JSONArray {
+        check(json.optString("code") == "SUCCESS") { "A API não confirmou a lista de dispositivos." }
+        val list = json.optJSONArray("results")
+        if (list != null) return list
+        if (json.has("results") && json.isNull("results") && json.optString("message") == "List devices") return org.json.JSONArray()
+        error("Não foi possível confirmar a lista de dispositivos.")
+    }
+
     private fun responseCode(path: String, cred: String?): Int {
         val c = URL("http://127.0.0.1:$PORT$path").openConnection() as HttpURLConnection
         c.connectTimeout = 1200; c.readTimeout = 1200

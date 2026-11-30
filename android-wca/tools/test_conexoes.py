@@ -125,6 +125,16 @@ class ConexoesTest(unittest.TestCase):
         for v in ('check(arr.length() == 0)', 'RegistroDispositivos.temRegistros', 'mostrarCodigo(id, code, true)', 'if (automatico) escolherWhatsapp(code)', 'wca-select://choice/0'):
             self.assertIn(v, c)
         self.assertIn('getOrDefault(true)', r)
+    def test_first_install_accepts_only_confirmed_null_list(self):
+        a=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
+        m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
+        c=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
+        for v in ('json.optString("code") == "SUCCESS"', 'json.has("results") && json.isNull("results")', 'json.optString("message") == "List devices"'):
+            self.assertIn(v,a)
+        self.assertIn('ApiLocal.listaDispositivos(json)',m)
+        self.assertIn('ApiLocal.listaDispositivos(prior)',c)
+        self.assertIn('if (online || install.visibility == View.VISIBLE) View.GONE',m)
+        self.assertIn('timer.removeCallbacks(poll); timer.post(poll)',m)
     def test_structured_api_settings_are_restricted_and_safe(self):
         cfg=(BASE/'java/com/wca/independente/ConfiguracoesApi.kt').read_text()
         html=(BASE/'assets/configuracoes-api.html').read_text()

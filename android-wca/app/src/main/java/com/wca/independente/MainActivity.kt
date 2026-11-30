@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     private lateinit var primeiroBotao: Button
     private lateinit var primeiroStatus: TextView
     @Volatile private var primeiraListaVazia = false
+    private var primeiraListaFalhou = false
     private val notificationPermissionRequest = 100
     private val timer = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
@@ -67,12 +68,15 @@ class MainActivity : Activity() {
             if (!isFinishing && !isDestroyed) {
                 if (install.isEnabled && startApi.isEnabled && (!::conexoes.isInitialized || !conexoes.ocupado())) worker.execute {
                     val message = ApiLocal.status(applicationContext)
-                    val empty = if (message.startsWith("API ONLINE") && !RegistroDispositivos.temRegistros(applicationContext)) runCatching {
+                    val lista = if (message.startsWith("API ONLINE") && !RegistroDispositivos.temRegistros(applicationContext)) runCatching {
                         val json = ApiLocal.requisicao(applicationContext, "GET", "/devices")
-                        val array = json.optJSONArray("results") ?: error("Lista indisponível")
-                        array.length() == 0
-                    }.getOrDefault(false) else false
-                    ui { primeiraListaVazia = empty; setApiStatus(message); atualizarPrimeiraTela() }
+                        ApiLocal.listaDispositivos(json).length() == 0
+                    } else null
+                    ui {
+                        primeiraListaVazia = lista?.getOrDefault(false) ?: false
+                        primeiraListaFalhou = lista?.isFailure == true
+                        setApiStatus(message); atualizarPrimeiraTela()
+                    }
                 }
                 if (::premium.isInitialized) premium.atualizarAutomatico()
                 timer.postDelayed(this, 5000)
@@ -302,11 +306,21 @@ class MainActivity : Activity() {
         !RegistroDispositivos.temRegistros(applicationContext) &&
         (installed("com.whatsapp") || installed("com.whatsapp.w4b")) &&
         runCatching { !LicencaLocal.atual(applicationContext).expired }.getOrDefault(false)
+    private fun conexoesEmAndamento() = ::conexoes.isInitialized && conexoes.ocupado()
     private fun atualizarPrimeiraTela() {
         if (!::primeiroNumero.isInitialized || !::primeiroBotao.isInitialized) return
         val available = podeInstalarPrimeira()
         val phoneValid = primeiroNumero.text.toString().count { it.isDigit() } in 12..13
         primeiroNumero.visibility = if (primeiraListaVazia) View.VISIBLE else View.GONE
+        primeiroStatus.visibility = if (primeiraListaVazia && available) View.GONE else View.VISIBLE
+        if (!conexoesEmAndamento()) primeiroStatus.text = when {
+            !apiOnlineReported -> "Aguardando a API ficar online."
+            primeiraListaFalhou -> "Não foi possível verificar as conexões. Tentaremos novamente."
+            !primeiraListaVazia -> "Verificando conexões existentes. Se já houver um dispositivo, use a aba Conexões."
+            !todasPermissoes() -> "Conceda as permissões necessárias para continuar."
+            !(installed("com.whatsapp") || installed("com.whatsapp.w4b")) -> "Instale o WhatsApp ou WhatsApp Business para continuar."
+            else -> "Confira a licença para continuar."
+        }
         primeiroNumero.isEnabled = available
         primeiroBotao.visibility = if (available && phoneValid) View.VISIBLE else View.GONE
         primeiroBotao.isEnabled = available && phoneValid && (!::conexoes.isInitialized || !conexoes.ocupado())
@@ -314,6 +328,7 @@ class MainActivity : Activity() {
     private fun atualizarInstalacao(pronto: Boolean) {
         status.visibility = View.GONE
         install.visibility = if (pronto) View.GONE else View.VISIBLE
+        if (::startApi.isInitialized) startApi.visibility = if (pronto && !apiOnlineReported) View.VISIBLE else View.GONE
     }
     private fun abrirMenu() {
         val dialog = android.app.Dialog(this)
@@ -427,7 +442,7 @@ class MainActivity : Activity() {
                 ui { setApiStatus(api) }
             } catch (e: Exception) {
                 ui { status.visibility = View.VISIBLE; status.text = "Não foi possível instalar: ${e.message ?: "erro inesperado"}." }
-            } finally { ui { install.isEnabled = true; startApi.isEnabled = true } }
+            } finally { ui { install.isEnabled = true; startApi.isEnabled = true; timer.removeCallbacks(poll); timer.post(poll) } }
         }
     }
     private fun iniciarApi() {
@@ -438,7 +453,7 @@ class MainActivity : Activity() {
         worker.execute {
             val api = try { ApiLocal.iniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
             catch (e: Exception) { "API OFFLINE — ${e.message ?: "erro inesperado"}." }
-            ui { setApiStatus(api); startApi.isEnabled = true; install.isEnabled = true }
+            ui { setApiStatus(api); startApi.isEnabled = true; install.isEnabled = true; timer.removeCallbacks(poll); timer.post(poll) }
         }
     }
     private fun confirmarReinicio() {
@@ -462,7 +477,9 @@ class MainActivity : Activity() {
         val justOnline = online && !apiOnlineReported
         val justOffline = !online && apiOnlineReported
         apiOnlineReported = online
-        if (justOnline) iniciarAviso()
+        if (::startApi.isInitialized) startApi.visibility = if (online || install.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        if (justOnline) { iniciarAviso(); timer.removeCallbacks(poll); timer.post(poll) }
+        if (justOffline) { primeiraListaVazia = false; atualizarPrimeiraTela() }
         if (justOffline && ::overlay.isInitialized) pararAviso()
         if (justOnline && ::conexoes.isInitialized) { conexoes.atualizar(true); if (::premium.isInitialized) premium.atualizarAvatarAposConexao() }
     }

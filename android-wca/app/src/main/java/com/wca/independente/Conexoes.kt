@@ -186,7 +186,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 check(podeIniciar()) { "As permissões ou o estado da API mudaram." }
                 check(!RegistroDispositivos.temRegistros(activity.applicationContext)) { "Já existe uma conexão salva. Use a aba Conexões." }
                 val prior = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")
-                val arr = prior.optJSONArray("results") ?: error("Não foi possível confirmar a lista de dispositivos.")
+                val arr = ApiLocal.listaDispositivos(prior)
                 check(arr.length() == 0) { "Já existe um dispositivo. Use a aba Conexões." }
                 check(podeIniciar()) { "As permissões ou o estado da API mudaram." }
                 ui { progresso("Criando dispositivo…") }
