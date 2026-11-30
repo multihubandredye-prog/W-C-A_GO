@@ -29,10 +29,11 @@ import java.util.concurrent.ExecutorService
 import javax.net.ssl.HttpsURLConnection
 
 /** Apresenta o estado local da licença independentemente das conexões. */
-class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatar: (String, String, ImageView, Boolean, (Boolean) -> Unit) -> Unit) {
+class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val imageWorker: ExecutorService, private val avatar: (String, String, ImageView, Boolean, (Boolean) -> Unit) -> Unit) {
     private var ultimaLicenca: LicencaLocal.State? = null
     private var ultimaDataExibida: LocalDate? = null
     private var ultimaTentativaAvatar = 0L
+    private val avatarEmAndamento = java.util.concurrent.atomic.AtomicBoolean(false)
     private val custom = File(activity.filesDir, "foto-personalizada-wca")
     private val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; parent.addView(this) }
     private val density = activity.resources.displayMetrics.density
@@ -74,8 +75,19 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
             val picture = if (custom.isFile) BitmapFactory.decodeFile(custom.absolutePath) else null
             if (picture != null) { photo.tag = "custom"; photo.setImageBitmap(picture) }
             else {
-                photo.tag = "avatar-padrao"; photo.setImageDrawable(null)
+                val phone = RegistroDispositivos.telefonePrincipal(activity.applicationContext)
+                val key = "avatar-$phone"
+                if (photo.tag != key) { photo.tag = key; photo.setImageDrawable(null) }
+                if (phone.isNotBlank() && photo.drawable == null) mostrarAvatarSalvo(phone, key)
                 buscarAvatar(false, false)
+            }
+        }
+    }
+    private fun mostrarAvatarSalvo(phone: String, key: String) {
+        imageWorker.execute {
+            val bitmap = AvatarCache.ler(activity.applicationContext, phone)
+            if (bitmap != null) ui {
+                if (!custom.isFile && ativoAgora() && photo.tag == key && photo.drawable == null) photo.setImageBitmap(bitmap)
             }
         }
     }
@@ -89,6 +101,12 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
             license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\nVenceu em $data"
             license.tipo == "premium" -> "PREMIUM ATIVO\nVálido até $data · $sufixo"
             else -> "MODO TESTE · ${license.nome}\nVálido até $data · $sufixo"
+        }
+    }
+    fun atualizarPrincipalSeNecessario() {
+        if (!custom.isFile && ativoAgora()) {
+            val phone = RegistroDispositivos.telefonePrincipal(activity.applicationContext)
+            if (phone.isNotBlank() && photo.tag != "avatar-$phone") render()
         }
     }
     fun atualizarAvatarAposConexao() {
@@ -113,17 +131,27 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     }
     private fun aviso(text: String) { Toast.makeText(activity, text, Toast.LENGTH_LONG).show() }
     private fun buscarAvatar(force: Boolean, feedback: Boolean) {
+        if (!avatarEmAndamento.compareAndSet(false, true)) { if (feedback) aviso("A atualização da foto já está em andamento."); return }
         worker.execute {
+            var delegado = false
             try {
-                val arr = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices").optJSONArray("results") ?: org.json.JSONArray()
-                val dev = (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("state").equals("logged_in", true) && it.optString("jid").isNotBlank() }
+                val arr = ApiLocal.listaDispositivos(ApiLocal.requisicao(activity.applicationContext, "GET", "/devices"))
+                val dev = RegistroDispositivos.principalNaApi(activity.applicationContext, arr)
                 if (dev == null) { if (feedback) ui { aviso("Nenhuma conexão disponível para atualizar a foto.") }; return@execute }
+                delegado = true
                 ui {
-                    if (!custom.exists() && ativoAgora()) avatar(dev.optString("id"), dev.optString("jid"), photo, force) { ok ->
-                        if (feedback) aviso(if (ok) "Foto atualizada." else "Não foi possível atualizar a foto. A imagem anterior foi mantida.")
-                    }
+                    if (!custom.exists() && ativoAgora()) {
+                        val phone = dev.optString("jid").substringBefore('@').substringBefore(':').filter(Char::isDigit)
+                        val key = "avatar-$phone"
+                        if (photo.tag != key) { photo.tag = key; photo.setImageDrawable(null); mostrarAvatarSalvo(phone, key) }
+                        avatar(dev.optString("id"), dev.optString("jid"), photo, force) { ok ->
+                            avatarEmAndamento.set(false)
+                            if (feedback) aviso(if (ok) "Foto atualizada." else "Não foi possível atualizar a foto. A imagem anterior foi mantida.")
+                        }
+                    } else avatarEmAndamento.set(false)
                 }
             } catch (_: Exception) { if (feedback) ui { aviso("Não foi possível consultar a API para atualizar a foto.") } }
+            finally { if (!delegado) avatarEmAndamento.set(false) }
         }
     }
     private fun modal(title: String, message: String): Pair<Dialog, CartaoAnimado> {
@@ -167,12 +195,12 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         card.addView(Button(activity).apply { text = "SIM"; setOnClickListener {
             dialog.dismiss()
             if (custom.exists() && !custom.delete()) { aviso("Não foi possível remover a foto personalizada."); return@setOnClickListener }
-            photo.tag = "avatar-padrao"; photo.setImageDrawable(null); buscarAvatar(true, true)
+            photo.tag = null; photo.setImageDrawable(null); render(); buscarAvatar(true, true)
         } })
         card.addView(Button(activity).apply { text = "NÃO"; setOnClickListener { dialog.dismiss() } }); dialog.show()
     }
     fun receberFoto(uri: Uri) {
-        worker.execute {
+        imageWorker.execute {
             try {
                 val bytes = activity.contentResolver.openInputStream(uri)?.use { input ->
                     val out = java.io.ByteArrayOutputStream(); val b = ByteArray(8192)

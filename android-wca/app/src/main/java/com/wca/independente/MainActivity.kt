@@ -24,6 +24,8 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
+    private val avatarWorker = Executors.newSingleThreadExecutor()
+    private val imageWorker = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
     private lateinit var install: Button
     private lateinit var apiStatus: TextView
@@ -43,11 +45,15 @@ class MainActivity : Activity() {
             worker.execute {
                 val result = runCatching {
                     val data = ApiLocal.requisicao(applicationContext, "GET", "/devices")
-                    check(!data.has("code") || data.optString("code") == "SUCCESS")
-                    val arr = data.optJSONArray("results") ?: org.json.JSONArray()
-                    RegistroDispositivos.situacaoPrincipal(applicationContext, arr)
-                }.getOrDefault("NÃO VERIFICADO")
-                ui { if (apiOnlineReported && telaVisivel) mostrarAvisoOnline(result) }
+                    val arr = ApiLocal.listaDispositivos(data)
+                    arr to RegistroDispositivos.situacaoPrincipal(applicationContext, arr)
+                }
+                ui {
+                    if (apiOnlineReported && telaVisivel) {
+                        result.onSuccess { (devices, situacao) -> atualizarResumoDispositivos(devices); mostrarAvisoOnline(situacao) }
+                            .onFailure { listaVerificada = false; situacaoResumo = "NÃO VERIFICADO"; atualizarResumo(); mostrarAvisoOnline("NÃO VERIFICADO") }
+                    }
+                }
             }
             avisoTimer.postDelayed(this, 8000)
         }
@@ -62,6 +68,12 @@ class MainActivity : Activity() {
     private lateinit var primeiroCampo: LinearLayout
     private lateinit var primeiroBotao: Button
     private lateinit var primeiroStatus: TextView
+    private lateinit var resumoInstalacao: LinearLayout
+    private lateinit var resumoApi: TextView
+    private lateinit var resumoConexao: TextView
+    private var situacaoResumo = "NÃO VERIFICADO"
+    private var dispositivosNaApi = false
+    private var listaVerificada = false
     @Volatile private var primeiraListaVazia = false
     private var primeiraListaFalhou = false
     private val notificationPermissionRequest = 100
@@ -113,7 +125,7 @@ class MainActivity : Activity() {
         val conteudo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         root.addView(conteudo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (20 * resources.displayMetrics.density).toInt() })
         val premiumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; conteudo.addView(premiumPanel)
-        premium = Premium(this, premiumPanel, worker) { id, jid, photo, force, done ->
+        premium = Premium(this, premiumPanel, avatarWorker, imageWorker) { id, jid, photo, force, done ->
             if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo, force, done) else done(false)
         }
         val card = CartaoAnimado(this); conteudo.addView(card)
@@ -210,12 +222,22 @@ class MainActivity : Activity() {
                 }
             }; panel.addView(this)
         }
+        resumoInstalacao = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = View.GONE
+            setPadding((14*d).toInt(), (12*d).toInt(), (14*d).toInt(), (12*d).toInt())
+            background = GradientDrawable().apply { cornerRadius = 14*d; setColor(0xff07151e.toInt()); setStroke((1*d).toInt().coerceAtLeast(1), 0xff1a3b48.toInt()) }
+        }
+        resumoInstalacao.addView(TextView(this).apply { text = "RESUMO"; textSize = 12f; letterSpacing = .1f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()) })
+        resumoApi = TextView(this).apply { textSize = 13f; setPadding(0, (10*d).toInt(), 0, (4*d).toInt()); setTextColor(0xffd3eeee.toInt()) }; resumoInstalacao.addView(resumoApi)
+        resumoConexao = TextView(this).apply { textSize = 13f; setPadding(0, 0, 0, (8*d).toInt()); setTextColor(0xffa9c5c7.toInt()) }; resumoInstalacao.addView(resumoConexao)
+        resumoInstalacao.addView(Button(this).apply { text = "VER CONEXÕES"; setOnClickListener { trocarAba?.invoke(true) } })
+        panel.addView(resumoInstalacao, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*d).toInt() })
         primeiroNumero.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { atualizarPrimeiraTela() }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        conexoes = Conexoes(this, connectionPanel, worker) { trocarAba?.invoke(true) }
+        conexoes = Conexoes(this, connectionPanel, worker, avatarWorker, { devices -> atualizarResumoDispositivos(devices) }) { trocarAba?.invoke(true) }
         premium.render()
         permissionSection = LayoutEspacado(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -358,10 +380,30 @@ class MainActivity : Activity() {
         primeiroBotao.visibility = if (available && phoneValid) View.VISIBLE else View.GONE
         primeiroBotao.isEnabled = available && phoneValid && (!::conexoes.isInitialized || !conexoes.ocupado())
     }
+    private fun atualizarResumoDispositivos(devices: org.json.JSONArray) {
+        listaVerificada = true; dispositivosNaApi = devices.length() > 0
+        situacaoResumo = RegistroDispositivos.situacaoPrincipal(applicationContext, devices)
+        if (::premium.isInitialized) premium.atualizarPrincipalSeNecessario()
+        atualizarResumo()
+    }
+    private fun atualizarResumo() {
+        if (!::resumoInstalacao.isInitialized || !::install.isInitialized) return
+        val saved = RegistroDispositivos.temRegistros(applicationContext)
+        val show = install.visibility == View.GONE && (saved || (listaVerificada && dispositivosNaApi))
+        resumoInstalacao.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        val api = when { progressoReinicio != null -> "Reiniciando"; apiOnlineReported -> "Online"; else -> "Indisponível" }
+        resumoApi.text = "API: $api"
+        val phone = RegistroDispositivos.telefonePrincipal(applicationContext)
+        val state = if (apiOnlineReported && listaVerificada) situacaoResumo else "NÃO VERIFICADO"
+        val suffix = if (phone.isNotBlank()) " · $phone" else ""
+        resumoConexao.text = "Conexão principal: $state$suffix"
+    }
     private fun atualizarInstalacao(pronto: Boolean) {
         status.visibility = View.GONE
         install.visibility = if (pronto) View.GONE else View.VISIBLE
         if (::startApi.isInitialized) startApi.visibility = if (pronto && !apiOnlineReported) View.VISIBLE else View.GONE
+        atualizarResumo()
     }
     private fun abrirMenu() {
         val dialog = android.app.Dialog(this)
@@ -531,7 +573,8 @@ class MainActivity : Activity() {
         apiOnlineReported = online
         if (::startApi.isInitialized) startApi.visibility = if (online || install.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         if (justOnline) { iniciarAviso(); timer.removeCallbacks(poll); timer.post(poll) }
-        if (justOffline) { primeiraListaVazia = false; atualizarPrimeiraTela() }
+        if (justOffline) { primeiraListaVazia = false; listaVerificada = false; situacaoResumo = "NÃO VERIFICADO"; atualizarPrimeiraTela() }
+        atualizarResumo()
         if (justOffline && ::overlay.isInitialized) pararAviso()
         if (justOnline && ::conexoes.isInitialized) { conexoes.atualizar(true); if (::premium.isInitialized) premium.atualizarAvatarAposConexao() }
     }
@@ -619,5 +662,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
 }

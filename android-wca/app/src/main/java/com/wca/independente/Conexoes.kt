@@ -30,7 +30,7 @@ import org.json.JSONObject
 import java.util.concurrent.ExecutorService
 
 /** Ações de pareamento só ocorrem após escolha explícita do usuário. */
-class Conexoes(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val aoConectar: () -> Unit) {
+class Conexoes(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatarWorker: ExecutorService, private val aoAtualizar: (org.json.JSONArray) -> Unit, private val aoConectar: () -> Unit) {
     private val panel = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL; parent.addView(this) }
     private val list = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL }
     private val status = text("", 14f).apply { visibility = View.GONE }
@@ -91,6 +91,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             ui {
                 list.removeAllViews()
                 currentDevices = data.map { JSONObject(it.toString()) }
+                aoAtualizar(devices)
                 listaStatus.text = if (!saved) "Não foi possível atualizar o arquivo local de conexões; os dados anteriores foram preservados." else if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else ""
                 listaStatus.visibility = if (listaStatus.text.isBlank()) View.GONE else View.VISIBLE
                 data.forEach { device ->
@@ -140,14 +141,17 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     }
     fun carregarAvatar(id: String, jid: String, view: ImageView, force: Boolean = false, done: ((Boolean) -> Unit)? = null) {
         val expectedTag = view.tag
-        worker.execute {
+        avatarWorker.execute {
             var success = false
             try {
+                val phone = jid.substringBefore('@').substringBefore(':').filter(Char::isDigit)
                 val digest = java.security.MessageDigest.getInstance("SHA-256").digest((id + "|" + jid).toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
                 val cache = java.io.File(activity.cacheDir, "avatar-$digest.img")
                 val prefs = activity.getSharedPreferences("avatar_cache", Activity.MODE_PRIVATE)
                 val checked = prefs.getLong("checked-$digest", 0L)
-                val existing = if (cache.isFile && cache.length() in 1..2_000_000) BitmapFactory.decodeFile(cache.absolutePath) else null
+                val stored = AvatarCache.ler(activity.applicationContext, phone)
+                val existing = stored ?: if (cache.isFile && cache.length() in 1..2_000_000) BitmapFactory.decodeFile(cache.absolutePath) else null
+                if (stored == null && existing != null) runCatching { AvatarCache.salvar(activity.applicationContext, phone, cache.readBytes()) }
                 if (existing != null) ui { if (view.isAttachedToWindow && view.tag == expectedTag) view.setImageBitmap(existing) }
                 // O arquivo é mostrado imediatamente. Só revalidamos após um dia;
                 // o link temporário, sozinho, não é suficiente para cache confiável.
@@ -177,6 +181,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                 check(options.outWidth in 1..4096 && options.outHeight in 1..4096)
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@execute
+                AvatarCache.salvar(activity.applicationContext, phone, bytes)
                 val atomic = android.util.AtomicFile(cache)
                 val stream = atomic.startWrite()
                 try { stream.write(bytes); atomic.finishWrite(stream) } catch (e: Exception) { atomic.failWrite(stream); throw e }
@@ -394,6 +399,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         status.visibility = View.VISIBLE; status.text = "Verificando dispositivos antes da remoção…"
         job(refreshAfter = true) {
             var removed = 0
+            val confirmados = mutableListOf<JSONObject>()
             try {
                 fun current(): List<JSONObject> {
                     val arr = ApiLocal.listaDispositivos(ApiLocal.requisicao(activity.applicationContext, "GET", "/devices"))
@@ -410,11 +416,20 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     val route = if (state == "disconnected") "/devices/${Uri.encode(id)}" else "/app/logout"
                     val result = ApiLocal.requisicao(activity.applicationContext, if (state == "disconnected") "DELETE" else "GET", route, id)
                     check(result.optString("code") == "SUCCESS") { "A API não confirmou a remoção; confira a lista." }
-                    removed++
+                    removed++; confirmados.add(d)
                 }
                 ui { status.text = "$removed dispositivo(s) removido(s). Sessões offline podem reaparecer; verifique também no WhatsApp." }
             } catch (e: Exception) {
                 ui { status.text = "Remoção não concluída: $removed removido(s). ${e.message ?: "Confira a lista."}" }
+            } finally {
+                if (confirmados.isNotEmpty()) {
+                    val resultado = runCatching {
+                        val arr = ApiLocal.listaDispositivos(ApiLocal.requisicao(activity.applicationContext, "GET", "/devices"))
+                        val atuais = (0 until arr.length()).map { arr.getJSONObject(it) }
+                        RegistroDispositivos.removerConfirmados(activity.applicationContext, confirmados, atuais)
+                    }
+                    if (resultado.isFailure) ui { status.visibility = View.VISIBLE; status.text = "Confira as conexões: não foi possível confirmar a atualização do registro local." }
+                }
             }
         }
     }

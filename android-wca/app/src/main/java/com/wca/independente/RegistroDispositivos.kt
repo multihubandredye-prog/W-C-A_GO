@@ -25,13 +25,41 @@ object RegistroDispositivos {
             principal?.optString("jid").orEmpty().substringBefore('@').substringBefore(':').filter { it.isDigit() }
         }.getOrDefault("")
     }
+    /** Escolhe o principal salvo; sem registro, a primeira sessão efetivamente conectada. */
+    fun principalNaApi(context: Context, devices: JSONArray): JSONObject? = synchronized(lock) {
+        val principal = telefonePrincipal(context)
+        val connected = (0 until devices.length()).mapNotNull { devices.optJSONObject(it) }.filter {
+            it.optString("state").equals("logged_in", true) && it.optString("jid").let { jid -> jid.isNotBlank() && jid != "null" }
+        }
+        if (principal.isNotBlank()) connected.firstOrNull { it.optString("jid").substringBefore('@').substringBefore(':').filter(Char::isDigit) == principal }
+        else if (!temRegistros(context)) connected.firstOrNull() else null
+    }
+    /** Só remove do índice local itens explicitamente removidos e comprovadamente ausentes na API. */
+    fun removerConfirmados(context: Context, removidos: List<JSONObject>, atuais: List<JSONObject>) = synchronized(lock) {
+        val file = File(context.filesDir, "connections/devices.json")
+        if (!file.isFile) return@synchronized
+        check(file.length() in 1..1_000_000) { "Registro local inválido; nenhuma alteração foi feita." }
+        val prior = JSONArray(file.readText())
+        fun num(jid: String) = jid.substringBefore('@').substringBefore(':').filter(Char::isDigit)
+        val vivos = atuais.map { num(it.optString("jid")) }.filter { it.isNotBlank() }.toSet()
+        val idsVivos = atuais.map { it.optString("id") }.toSet()
+        val apagar = removidos.filter { it.optString("id") !in idsVivos }.map { num(it.optString("jid")) }.filter { it.isNotBlank() && it !in vivos }.toSet()
+        if (apagar.isEmpty()) return@synchronized
+        val keep = (0 until prior.length()).map { prior.getJSONObject(it) }.filterNot { num(it.optString("jid")) in apagar }
+        val perdeuPrincipal = (0 until prior.length()).map { prior.getJSONObject(it) }.any { it.optBoolean("is_principal") && num(it.optString("jid")) in apagar }
+        if (perdeuPrincipal && keep.none { it.optBoolean("is_principal") }) keep.firstOrNull { num(it.optString("jid")).isNotBlank() }?.put("is_principal", true)
+        val output = JSONArray(); keep.forEach { output.put(it) }
+        val atomic = AtomicFile(file); val stream = atomic.startWrite()
+        try { stream.write(output.toString(2).toByteArray(Charsets.UTF_8)); atomic.finishWrite(stream) }
+        catch (e: Exception) { atomic.failWrite(stream); throw e }
+    }
     fun situacaoPrincipal(context: Context, devices: JSONArray): String = synchronized(lock) {
         val file = File(context.filesDir, "connections/devices.json")
         val principal = runCatching {
             val list = JSONArray(file.readText())
             (0 until list.length()).map { list.getJSONObject(it) }.firstOrNull { it.optBoolean("is_principal", false) }?.optString("jid").orEmpty()
         }.getOrDefault("")
-        fun phone(jid: String) = jid.substringBefore('@').filter { it.isDigit() }
+        fun phone(jid: String) = jid.substringBefore('@').substringBefore(':').filter { it.isDigit() }
         val wanted = phone(principal)
         if (wanted.isBlank()) return@synchronized "NÃO VERIFICADO"
         val found = (0 until devices.length()).map { devices.getJSONObject(it) }.firstOrNull { phone(it.optString("jid")) == wanted }

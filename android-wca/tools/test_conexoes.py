@@ -47,7 +47,7 @@ class ConexoesTest(unittest.TestCase):
         self.assertNotIn('wca-api-three-alpha.vercel.app', s)
     def test_tabs_swipe_and_online_banner(self):
         s=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
-        for v in ('dispatchTouchEvent', '115*density', 'elementoInterativo', 'mostrarAvisoOnline(result)', 'API ONLINE', 'fundoAba'):
+        for v in ('dispatchTouchEvent', '115*density', 'elementoInterativo', 'mostrarAvisoOnline(situacao)', 'API ONLINE', 'fundoAba'):
             self.assertIn(v, s)
         self.assertNotIn('Esta etapa baixa os arquivos da última release', s)
         self.assertNotIn('Pasta selecionada:', s)
@@ -212,6 +212,21 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('if(saving)return',html)
         self.assertIn('dialog.setCancelable(false)',p)
         self.assertNotIn('postDelayed',p)
+    def test_avatar_cache_primary_and_installation_summary(self):
+        m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
+        p=(BASE/'java/com/wca/independente/Premium.kt').read_text()
+        c=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
+        r=(BASE/'java/com/wca/independente/RegistroDispositivos.kt').read_text()
+        a=(BASE/'java/com/wca/independente/AvatarCache.kt').read_text()
+        for v in ('RESUMO', 'VER CONEXÕES', 'listaVerificada', 'situacaoResumo', 'avatarWorker', 'imageWorker'):
+            self.assertIn(v,m)
+        for v in ('mostrarAvatarSalvo', 'AvatarCache.ler', 'photo.drawable == null', 'RegistroDispositivos.principalNaApi', 'avatarEmAndamento'):
+            self.assertIn(v,p)
+        for v in ('AvatarCache.salvar', 'AvatarCache.ler', 'removerConfirmados', 'confirmados.add(d)'):
+            self.assertIn(v,c)
+        for v in ('principalNaApi', 'if (principal.isNotBlank())', 'removerConfirmados', 'it.optString("id") !in idsVivos', 'keep.firstOrNull'):
+            self.assertIn(v,r)
+        self.assertIn('context.filesDir',a)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
