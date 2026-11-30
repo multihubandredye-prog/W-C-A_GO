@@ -58,6 +58,14 @@ class PermissoesTest(unittest.TestCase):
             adaptive = (BASE / f'res/mipmap-anydpi-v26/{name}.xml').read_text()
             self.assertIn('@mipmap/ic_launcher_foreground', adaptive)
             self.assertIn('@color/ic_launcher_background', adaptive)
+    def test_dialogs_use_local_html_without_remote_access(self):
+        files = ('MainActivity.kt', 'Conexoes.kt', 'Premium.kt')
+        for name in files:
+            source = (BASE / 'java/com/wca/independente' / name).read_text()
+            self.assertNotIn('AlertDialog.Builder(', source)
+        source = (BASE / 'java/com/wca/independente/DialogoWca.kt').read_text()
+        for item in ('settings.blockNetworkLoads = true', 'settings.allowFileAccess = false', 'shouldOverrideUrlLoading', "class='plans'", 'esc(view.text.toString())'):
+            self.assertIn(item, source)
     def test_notification_does_not_promise_running_service(self):
         src = (BASE / 'java/com/wca/independente/Notificacoes.kt').read_text()
         self.assertIn('wca_api_foreground', src)

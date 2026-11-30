@@ -1,7 +1,6 @@
 package com.wca.independente
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -374,10 +373,10 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         val snapshot = currentDevices.filter { all || it.optString("id") == id }.map { JSONObject(it.toString()) }
         if (snapshot.isEmpty()) { status.text = "Nenhuma conexão para remover. Atualize a lista."; return }
         val warning = if (all) "Isso pode desconectar ${snapshot.size} sessões e apagar seus dados locais. A operação pode ser parcial. Confira os dispositivos antes de continuar." else "Dispositivo: $id\n\nUma conexão ativa será desconectada e seus dados locais podem ser apagados. Uma sessão offline pode continuar salva no WhatsApp e reaparecer."
-        AlertDialog.Builder(activity).setTitle(if (all) "Remover todas as conexões?" else "Remover este dispositivo?")
+        DialogoWca.Builder(activity).setTitle(if (all) "Remover todas as conexões?" else "Remover este dispositivo?")
             .setMessage(warning).setNegativeButton("CANCELAR", null)
             .setPositiveButton(if (all) "REVISAR REMOÇÃO" else "REVISAR") { _, _ ->
-                AlertDialog.Builder(activity).setTitle("Confirmação final")
+                DialogoWca.Builder(activity).setTitle("Confirmação final")
                     .setMessage(if (all) "Confirma a remoção de todas as conexões desta API?" else "Confirma a remoção do dispositivo selecionado?")
                     .setNegativeButton("NÃO", null).setPositiveButton("REMOVER") { _, _ -> executarRemocao(snapshot, all) }.show()
             }.show()
@@ -411,7 +410,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         }
     }
     private fun pedirQr(id: String) {
-        AlertDialog.Builder(activity).setTitle("Gerar QR Code")
+        DialogoWca.Builder(activity).setTitle("Gerar QR Code")
             .setMessage("A API solicitará um QR Code de vinculação. Confirme a leitura no WhatsApp do aparelho que será conectado.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("GERAR") { _, _ ->
                 status.text = "Solicitando QR Code…"
@@ -423,7 +422,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     ui {
                         status.text = "QR gerado. Consulte novamente as conexões após a confirmação."
                         val image = ImageView(activity).apply { setImageBitmap(bitmap); adjustViewBounds = true; layoutParams = ViewGroup.LayoutParams(-1, -2) }
-                        val dialog = AlertDialog.Builder(activity).setTitle("QR Code${if (seconds > 0) " • válido por aproximadamente $seconds s" else ""}")
+                        val dialog = DialogoWca.Builder(activity).setTitle("QR Code${if (seconds > 0) " • válido por aproximadamente $seconds s" else ""}")
                             .setView(image).setPositiveButton("FECHAR", null).create()
                         dialog.setOnDismissListener { pairingGeneration++ }
                         dialog.show(); acompanharConexao(id, dialog)

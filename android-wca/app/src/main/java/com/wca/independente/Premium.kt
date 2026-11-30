@@ -1,7 +1,6 @@
 package com.wca.independente
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -171,7 +170,7 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
                 val atomic = android.util.AtomicFile(custom); val stream = atomic.startWrite()
                 try { stream.write(bytes); atomic.finishWrite(stream) } catch (e: Exception) { atomic.failWrite(stream); throw e }
                 ui { render() }
-            } catch (_: Exception) { ui { AlertDialog.Builder(activity).setMessage("Não foi possível abrir a imagem. Escolha uma imagem válida de até 8 MB.").setPositiveButton("OK", null).show() } }
+            } catch (_: Exception) { ui { DialogoWca.Builder(activity).setMessage("Não foi possível abrir a imagem. Escolha uma imagem válida de até 8 MB.").setPositiveButton("OK", null).show() } }
         }
     }
     companion object { const val REQUEST_PHOTO = 2091 }

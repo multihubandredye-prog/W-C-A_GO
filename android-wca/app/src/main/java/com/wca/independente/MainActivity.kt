@@ -2,7 +2,6 @@ package com.wca.independente
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
@@ -278,7 +277,7 @@ class MainActivity : Activity() {
         aviso.postDelayed({ if (avisoAtivo === aviso) aviso.animate().alpha(0f).translationX(120*d).setDuration(800).withEndAction { if (avisoAtivo === aviso) { overlay.removeView(aviso); avisoAtivo = null } }.start() }, 3000)
     }
     private fun voltarPastaInterna() {
-        AlertDialog.Builder(this).setTitle("Voltar à pasta interna?")
+        DialogoWca.Builder(this).setTitle("Voltar à pasta interna?")
             .setMessage("A API será parada e a instalação interna anterior voltará a ser selecionada. As sessões da pasta externa não serão movidas nem apagadas. Reabra o aplicativo após a alteração.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("VOLTAR") { _, _ ->
                 stopService(Intent(this, ServicoApi::class.java))
@@ -338,14 +337,14 @@ class MainActivity : Activity() {
         dialog.show()
     }
     private fun confirmarVerificacaoPremium() {
-        AlertDialog.Builder(this).setTitle("Verificar Premium?")
+        DialogoWca.Builder(this).setTitle("Verificar Premium?")
             .setMessage("O número principal será consultado no servidor de assinaturas. Se a resposta for inconclusiva, sua licença atual será preservada.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("VERIFICAR") { _, _ ->
                 worker.execute {
                     val resultado = runCatching { PremiumOnline.verificar(applicationContext) }
                     ui {
                         if (resultado.isSuccess) premium.render()
-                        AlertDialog.Builder(this).setTitle("Verificação Premium")
+                        DialogoWca.Builder(this).setTitle("Verificação Premium")
                             .setMessage(resultado.getOrElse { "Não foi possível verificar. Sua licença foi preservada. ${it.message.orEmpty()}" })
                             .setPositiveButton("FECHAR", null).show()
                     }
@@ -354,7 +353,7 @@ class MainActivity : Activity() {
     }
     private fun solicitarPremium() {
         val phone = RegistroDispositivos.telefonePrincipal(applicationContext)
-        if (phone.length !in 10..15) { AlertDialog.Builder(this).setMessage("Conecte primeiro um número principal.").setPositiveButton("OK", null).show(); return }
+        if (phone.length !in 10..15) { DialogoWca.Builder(this).setMessage("Conecte primeiro um número principal.").setPositiveButton("OK", null).show(); return }
         val plans = arrayOf("1 mês — R$ 35,00", "3 meses — R$ 100,00", "6 meses — R$ 200,00", "1 ano — R$ 400,00")
         val names = arrayOf("1 mês", "3 meses", "6 meses", "1 ano")
         val prices = arrayOf("R$ 35,00", "R$ 100,00", "R$ 200,00", "R$ 400,00")
@@ -363,22 +362,22 @@ class MainActivity : Activity() {
         form.addView(name)
         val spinner = android.widget.Spinner(this).apply { adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, plans) }
         form.addView(spinner)
-        AlertDialog.Builder(this).setTitle("Renovar Premium").setMessage("Número principal: $phone\nEscolha o plano. A ativação depende de confirmação do desenvolvedor.")
+        DialogoWca.Builder(this).setTitle("Renovar Premium").setMessage("Número principal: $phone\nEscolha o plano. A ativação depende de confirmação do desenvolvedor.")
             .setView(form).setNegativeButton("CANCELAR", null).setPositiveButton("CONTINUAR") { _, _ ->
                 val userName = name.text.toString().trim(); val index = spinner.selectedItemPosition.coerceIn(0, names.lastIndex)
-                if (userName.length < 2) { AlertDialog.Builder(this).setMessage("Informe um nome válido.").setPositiveButton("OK", null).show(); return@setPositiveButton }
-                AlertDialog.Builder(this).setTitle("Confirmar pedido?")
+                if (userName.length < 2) { DialogoWca.Builder(this).setMessage("Informe um nome válido.").setPositiveButton("OK", null).show(); return@setPositiveButton }
+                DialogoWca.Builder(this).setTitle("Confirmar pedido?")
                     .setMessage("Nome: $userName\nNúmero: $phone\nPlano: ${names[index]}\nValor: ${prices[index]}\n\nSeus dados serão enviados ao servidor Premium.")
                     .setNegativeButton("NÃO", null).setPositiveButton("ENVIAR PEDIDO") { _, _ ->
                         worker.execute {
                             val result = runCatching { PremiumOnline.solicitar(applicationContext, userName, names[index], prices[index]) }
-                            ui { AlertDialog.Builder(this).setTitle("Pedido Premium").setMessage(result.getOrElse { "Não foi possível enviar o pedido. ${it.message.orEmpty()}" }).setPositiveButton("FECHAR", null).show() }
+                            ui { DialogoWca.Builder(this).setTitle("Pedido Premium").setMessage(result.getOrElse { "Não foi possível enviar o pedido. ${it.message.orEmpty()}" }).setPositiveButton("FECHAR", null).show() }
                         }
                     }.show()
             }.show()
     }
     private fun confirmarReinstalacaoApi() {
-        AlertDialog.Builder(this).setTitle("Reinstalar API?")
+        DialogoWca.Builder(this).setTitle("Reinstalar API?")
             .setMessage("Os binários serão baixados e verificados novamente. A configuração e as sessões serão preservadas. A API será reiniciada após a instalação.")
             .setNegativeButton("NÃO", null).setPositiveButton("SIM") { _, _ ->
                 install.isEnabled = false; startApi.isEnabled = false; status.visibility = View.VISIBLE; status.text = "Reinstalando API…"
@@ -388,14 +387,14 @@ class MainActivity : Activity() {
                         getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()
                         ui { runCatching { ServicoApi.iniciar(this) } }
                         val result = ApiLocal.reiniciar(applicationContext) { update -> ui { apiStatus.text = update } }
-                        ui { atualizarInstalacao(true); setApiStatus(result); AlertDialog.Builder(this).setMessage("Reinstalação concluída. $result").setPositiveButton("OK", null).show() }
+                        ui { atualizarInstalacao(true); setApiStatus(result); DialogoWca.Builder(this).setMessage("Reinstalação concluída. $result").setPositiveButton("OK", null).show() }
                     } catch (e: Exception) { ui { status.visibility = View.VISIBLE; status.text = "Não foi possível reinstalar: ${e.message.orEmpty()}" } }
                     finally { ui { install.isEnabled = true; startApi.isEnabled = true } }
                 }
             }.show()
     }
     private fun confirmarDesabilitar() {
-        AlertDialog.Builder(this).setTitle("Desabilitar WCA?")
+        DialogoWca.Builder(this).setTitle("Desabilitar WCA?")
             .setMessage("A API e seu monitor serão parados. Suas conexões e configurações serão preservadas; você poderá habilitar novamente pelo menu.")
             .setNegativeButton("NÃO", null).setPositiveButton("SIM") { _, _ ->
                 val prefs = getSharedPreferences("api_local", MODE_PRIVATE)
@@ -412,25 +411,25 @@ class MainActivity : Activity() {
             val file = java.io.File(Preparacao.raiz(applicationContext), "wca-runtime/.env")
             val original = runCatching { check(file.isFile && file.length() in 1..262144); file.readText() }.getOrNull()
             ui {
-                if (original == null) { AlertDialog.Builder(this).setMessage("A configuração ainda não existe. Instale e inicie a API primeiro.").setPositiveButton("OK", null).show(); return@ui }
+                if (original == null) { DialogoWca.Builder(this).setMessage("A configuração ainda não existe. Instale e inicie a API primeiro.").setPositiveButton("OK", null).show(); return@ui }
                 val editor = android.widget.EditText(this).apply {
                     setText(original); textSize = 13f; setTextColor(0xffd3eeee.toInt()); setSingleLine(false)
                     inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                     gravity = android.view.Gravity.TOP; minLines = 12
                 }
-                AlertDialog.Builder(this).setTitle("Configurações da API")
+                DialogoWca.Builder(this).setTitle("Configurações da API")
                     .setMessage("Edite com cuidado. A configuração pode conter credenciais. As alterações serão aplicadas após reiniciar a API.")
                     .setView(editor).setNegativeButton("CANCELAR", null).setPositiveButton("SALVAR") { _, _ ->
                         val text = editor.text.toString()
                         if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 262144) {
-                            AlertDialog.Builder(this).setMessage("Configuração vazia ou muito grande; nada foi salvo.").setPositiveButton("OK", null).show()
+                            DialogoWca.Builder(this).setMessage("Configuração vazia ou muito grande; nada foi salvo.").setPositiveButton("OK", null).show()
                         } else worker.execute {
                             val ok = runCatching {
                                 check(file.isFile && file.readText() == original) { "A configuração mudou enquanto estava aberta." }
                                 val atomic = android.util.AtomicFile(file); val out = atomic.startWrite()
                                 try { out.write(text.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) } catch (e: Exception) { atomic.failWrite(out); throw e }
                             }.isSuccess
-                            ui { AlertDialog.Builder(this).setMessage(if (ok) "Configuração salva. Reinicie a API para aplicar." else "Não foi possível salvar. A configuração anterior foi preservada.").setPositiveButton("OK", null).show() }
+                            ui { DialogoWca.Builder(this).setMessage(if (ok) "Configuração salva. Reinicie a API para aplicar." else "Não foi possível salvar. A configuração anterior foi preservada.").setPositiveButton("OK", null).show() }
                         }
                     }.show()
             }
@@ -464,7 +463,7 @@ class MainActivity : Activity() {
         }
     }
     private fun confirmarReinicio() {
-        AlertDialog.Builder(this).setTitle("Reiniciar API?")
+        DialogoWca.Builder(this).setTitle("Reiniciar API?")
             .setMessage("Somente o processo iniciado pelo APK será encerrado e iniciado novamente. A configuração .env será aplicada e nenhuma sessão será apagada. A opção experimental de chaves da configuração solicitada pode afetar o armazenamento: faça backup antes de usar com sessões importantes.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("REINICIAR") { _, _ ->
                 if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) { apiStatus.text = "Não foi possível habilitar o WCA."; return@setPositiveButton }
@@ -531,7 +530,7 @@ class MainActivity : Activity() {
             openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
         }
         if (storageMissing) shortcut("PERMITIR LEITURA DA LICENÇA", "Necessário para acompanhar automaticamente o arquivo de licença compartilhado da Central.") {
-            AlertDialog.Builder(this).setTitle("Acesso a arquivos")
+            DialogoWca.Builder(this).setTitle("Acesso a arquivos")
                 .setMessage("Para acompanhar automaticamente o arquivo .mode-system.log criado pela Central, o Android pode solicitar acesso a todos os arquivos. O WCA usará esse acesso para ler o estado da licença; ele não modificará o arquivo da Central. Você pode não conceder, mas nesse caso o estado compartilhado pode não ser detectado.")
                 .setNegativeButton("AGORA NÃO", null).setPositiveButton("CONTINUAR") { _, _ ->
                     if (Build.VERSION.SDK_INT >= 30) openSettings(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
@@ -539,7 +538,7 @@ class MainActivity : Activity() {
                 }.show()
         }
         if (accessibilityMissing) shortcut("ATIVAR ACESSIBILIDADE", "Habilita o Assistente WCA nas configurações do Android.") {
-            AlertDialog.Builder(this)
+            DialogoWca.Builder(this)
                 .setTitle("Acessibilidade do WCA")
                 .setMessage("Quando você escolher abrir o WhatsApp para conectar por código, o assistente lê os elementos da tela e tenta selecionar os botões de vinculação e inserir o código. Ele age somente no WhatsApp selecionado e não confirma operações de segurança. A conexão assistida depende do layout do WhatsApp. Ative apenas se concordar.")
                 .setNegativeButton("AGORA NÃO", null)
