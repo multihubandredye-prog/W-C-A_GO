@@ -47,6 +47,7 @@ jobs:
           test -n "$WCA_APK_STORE_PASSWORD" && test -n "$WCA_APK_KEY_ALIAS" && test -n "$WCA_APK_KEY_PASSWORD" || { echo 'Credenciais WCA ausentes.'; exit 1; }
           ./gradlew --no-daemon --max-workers=2 assembleRelease
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk | grep '^application-icon-'
       - name: Preparar APK
         run: |
           set -eu
@@ -78,6 +79,8 @@ jobs:
           Este APK identifica WhatsApp e Business, prepara cópias dos binários com SHA-256 e TENTA executar a API local experimentalmente. A execução pode falhar conforme as restrições do Android. Não conecta o WhatsApp, não abre as cenas e não possui receiver, automações ou controles de ativação. Não substitui o Tasker; não migre sessões nem dados para ele.
 
           Teste o botão de preparar arquivos apenas se desejar baixar aproximadamente 80 MB. Os binários são guardados na pasta privada do aplicativo, não na pasta do Tasker.
+
+          O serviço de acessibilidade pode ser habilitado pelo usuário; nesta versão não lê telas, não guarda dados e não executa cliques. Os ícones incluem PNG em múltiplas densidades e ícone adaptativo; alguns gerenciadores de APK ainda podem exibir um ícone genérico.
 
           APK assinado com chave persistente do WCA. A atualização por cima exige mesmo aplicativo e mesma assinatura: da prévia antiga de debug para esta pode ser necessário desinstalar uma única vez. As próximas versões assinadas pela mesma chave poderão ser instaladas por cima. A execução e estabilidade da API precisam ser testadas no aparelho; não conecte sessões reais nesta prévia.
           NOTAS
