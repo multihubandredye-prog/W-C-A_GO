@@ -17,7 +17,7 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('"APP_HOST"] = "127.0.0.1"',src)
     def test_pairing_needs_user_action_and_does_not_delete_sessions(self):
         s = (BASE/'java/com/wca/independente/Conexoes.kt').read_text()
-        for x in ('"/devices"', '/app/login-with-code?phone=', '"/app/login"', 'setPositiveButton("CRIAR")', 'text = "GERAR CÓDIGO"', 'setPositiveButton("GERAR")', 'jid.isBlank()', 'state.lowercase() == "disconnected"'):
+        for x in ('"/devices"', '/app/login-with-code?phone=', '"/app/login"', 'text = "CRIAR"', 'text = "GERAR CÓDIGO"', 'setPositiveButton("GERAR")', 'jid.isBlank()', 'state.lowercase() == "disconnected"'):
             self.assertIn(x,s)
         self.assertIn('"DELETE"', s)
         self.assertIn('/app/logout', s)
@@ -33,13 +33,17 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v, s)
     def test_card_matches_central_animation_timing(self):
         s=(BASE/'java/com/wca/independente/CartaoAnimado.kt').read_text()
-        self.assertIn('5000L', s)
-        self.assertIn('postInvalidateDelayed', s)
+        self.assertIn('duration = 5000', s)
+        self.assertIn('addUpdateListener', s)
         self.assertIn('Color.TRANSPARENT', s)
-    def test_premium_verifies_and_photo_is_private(self):
+    def test_license_is_local_and_photo_is_private(self):
         s=(BASE/'java/com/wca/independente/Premium.kt').read_text()
-        for v in ('wca-api-three-alpha.vercel.app', 'VERIFICAR PREMIUM', 'ACTION_OPEN_DOCUMENT', 'android.util.AtomicFile(custom)', 'isBefore(LocalDate.now())', 'setMessage("O número'):
+        l=(BASE/'java/com/wca/independente/LicencaLocal.kt').read_text()
+        for v in ('IMPORTAR ESTADO DA CENTRAL', 'ACTION_OPEN_DOCUMENT', 'android.util.AtomicFile(custom)', 'LicencaLocal.atual(activity)'):
             self.assertIn(v, s)
+        for v in ('.mode-system.log', 'MODO', 'plusDays(7)', 'check(!file(context).exists())'):
+            self.assertIn(v, l)
+        self.assertNotIn('wca-api-three-alpha.vercel.app', s)
     def test_legacy_external_data_is_preserved(self):
         p=(BASE/'java/com/wca/independente/Preparacao.kt').read_text()
         a=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()

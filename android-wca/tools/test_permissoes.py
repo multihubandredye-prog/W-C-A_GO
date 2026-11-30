@@ -43,7 +43,9 @@ class PermissoesTest(unittest.TestCase):
         self.assertIn('Quando você escolher abrir o WhatsApp', ui)
     def test_launcher_has_png_fallbacks(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
-        self.assertEqual(root.find('application').get(A+'icon'), '@mipmap/ic_launcher_legacy')
+        self.assertEqual(root.find('application').get(A+'icon'), '@drawable/icone_apk')
+        self.assertEqual(root.find('application').get(A+'roundIcon'), '@drawable/icone_apk')
+        self.assertTrue((BASE / 'res/drawable/icone_apk.png').is_file())
         for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
             self.assertTrue((BASE / f'res/mipmap-{d}/ic_launcher_legacy.png').is_file())
     def test_notification_does_not_promise_running_service(self):

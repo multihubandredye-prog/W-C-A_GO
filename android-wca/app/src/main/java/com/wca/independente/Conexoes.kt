@@ -150,16 +150,18 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         }
     }
     private fun confirmarCriacao() {
-        AlertDialog.Builder(activity).setTitle("Criar conexão")
-            .setMessage("Será criado um novo dispositivo nesta API. Nenhuma sessão existente será removida. Continuar?")
-            .setNegativeButton("CANCELAR", null).setPositiveButton("CRIAR") { _, _ ->
-                status.text = "Criando conexão…"
-                job {
-                    val result = ApiLocal.requisicao(activity.applicationContext, "POST", "/devices", body = "{}").optJSONObject("results")
-                    check(!result?.optString("id").isNullOrBlank()) { "A API não retornou o identificador." }
-                    ui { status.text = "Conexão criada. Toque em atualizar para selecionar código ou QR." }
-                }
-            }.show()
+        val (dialog, card) = modal("CRIAR DISPOSITIVO")
+        card.addView(text("Será criado um novo dispositivo nesta API. Nenhuma sessão existente será removida. Continuar?", 14f))
+        card.addView(Button(activity).apply { text = "CRIAR"; setOnClickListener {
+            dialog.dismiss(); status.text = "Criando conexão…"
+            job {
+                val result = ApiLocal.requisicao(activity.applicationContext, "POST", "/devices", body = "{}").optJSONObject("results")
+                check(!result?.optString("id").isNullOrBlank()) { "A API não retornou o identificador." }
+                ui { status.text = "Conexão criada. Toque em atualizar para selecionar código ou QR." }
+            }
+        } })
+        card.addView(Button(activity).apply { text = "CANCELAR"; setOnClickListener { dialog.dismiss() } })
+        dialog.show()
     }
     private fun modal(title: String): Pair<Dialog, CartaoAnimado> {
         val dialog = Dialog(activity)

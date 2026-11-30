@@ -21,7 +21,7 @@ import java.time.LocalDate
 import java.util.concurrent.ExecutorService
 import javax.net.ssl.HttpsURLConnection
 
-/** Estado baseado na resposta do serviço da Central, não na existência de WhatsApp conectado. */
+/** Apresenta o estado local da licença independentemente das conexões. */
 class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatar: (String, String, ImageView) -> Unit) {
     private val prefs = activity.getSharedPreferences("premium_wca", Context.MODE_PRIVATE)
     private val custom = File(activity.filesDir, "foto-personalizada-wca")
@@ -37,68 +37,55 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     private val edit = Button(activity).apply { text = "ALTERAR FOTO"; setOnClickListener { editar() } }
     init {
         box.addView(photo); box.addView(label); box.addView(edit)
-        box.addView(Button(activity).apply { text = "VERIFICAR PREMIUM"; setOnClickListener { escolherNumero() } })
+        box.addView(Button(activity).apply { text = "IMPORTAR ESTADO DA CENTRAL"; setOnClickListener { importarLicenca() } })
         render()
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed && !activity.isFinishing) block() }
-    private fun ativo(): Boolean = prefs.getString("status", "") == "premium" && runCatching { !LocalDate.parse(prefs.getString("expiracao", "")).isBefore(LocalDate.now()) }.getOrDefault(false)
+    private fun state(): LicencaLocal.State? = runCatching { LicencaLocal.atual(activity) }.getOrNull()
     fun render() {
-        val active = ativo()
+        val license = state()
+        val active = license != null && license.tipo == "premium" && !license.expired
         photo.visibility = if (active) View.VISIBLE else View.GONE
         edit.visibility = if (active) View.VISIBLE else View.GONE
-        label.text = if (active) "👑 ${prefs.getString("nome", "Premium")} · PREMIUM ATIVO\nVálido até ${prefs.getString("expiracao", "")}" else "Premium não verificado ou inativo"
+        label.text = when {
+            license == null -> "LICENÇA INDISPONÍVEL · importe o arquivo da Central"
+            license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\n${license.expiracao} · ${license.origem}"
+            active -> "👑 ${license.nome} · PREMIUM ATIVO\nVálido até ${license.expiracao} · ${license.origem}"
+            else -> "MODO TESTE · ${license.nome}\nVálido até ${license.expiracao} · ${license.origem}"
+        }
         if (active) {
             val picture = if (custom.isFile) BitmapFactory.decodeFile(custom.absolutePath) else null
             if (picture != null) { photo.tag = "custom"; photo.setImageBitmap(picture) }
             else {
-                photo.tag = "avatar-" + prefs.getString("device_id", "")
-                photo.setImageDrawable(null)
-                val id = prefs.getString("device_id", "").orEmpty(); val jid = prefs.getString("jid", "").orEmpty()
-                if (id.isNotEmpty() && jid.isNotEmpty()) avatar(id, jid, photo)
+                photo.tag = "avatar-padrao"; photo.setImageDrawable(null)
+                worker.execute {
+                    try {
+                        val arr = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices").optJSONArray("results") ?: org.json.JSONArray()
+                        val dev = (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("state").equals("logged_in", true) && it.optString("jid").isNotBlank() }
+                        if (dev != null) ui { if (!custom.exists() && ativoAgora()) avatar(dev.optString("id"), dev.optString("jid"), photo) }
+                    } catch (_: Exception) { }
+                }
             }
         }
     }
-    private fun escolherNumero() {
-        label.text = "Consultando conexões…"
+    private fun ativoAgora(): Boolean { val l = state(); return l != null && l.tipo == "premium" && !l.expired }
+    private fun importarLicenca() {
+        AlertDialog.Builder(activity).setTitle("Importar arquivo da Central")
+            .setMessage("Escolha o arquivo .mode-system.log da Central. O Android pode exigir que você habilite a exibição de arquivos ocultos. A importação lê o estado local; ela não é uma verificação no servidor.")
+            .setNegativeButton("CANCELAR", null).setPositiveButton("ESCOLHER") { _, _ ->
+                activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_LICENSE)
+            }.show()
+    }
+    fun receberLicenca(uri: Uri) {
         worker.execute {
             try {
-                val arr = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices").optJSONArray("results") ?: org.json.JSONArray()
-                val options = (0 until arr.length()).map { arr.getJSONObject(it) }.filter {
-                    it.optString("state").equals("logged_in", true) && it.optString("jid").endsWith("@s.whatsapp.net") && it.optString("jid").substringBefore('@').matches(Regex("[0-9]{10,15}"))
-                }
-                ui {
-                    render()
-                    if (options.isEmpty()) { AlertDialog.Builder(activity).setMessage("Nenhum número conectado disponível para verificar. Atualize as conexões e tente novamente.").setPositiveButton("OK", null).show(); return@ui }
-                    val names = options.map { (it.optString("display_name").ifBlank { "WhatsApp" }) + " • " + it.optString("jid").substringBefore('@') }.toTypedArray()
-                    AlertDialog.Builder(activity).setTitle("Número principal para Premium").setItems(names) { _, i -> confirmar(options[i]) }.setNegativeButton("CANCELAR", null).show()
-                }
-            } catch (e: Exception) { ui { render(); AlertDialog.Builder(activity).setMessage("Não foi possível consultar as conexões. Confira se a API está online.").setPositiveButton("OK", null).show() } }
-        }
-    }
-    private fun confirmar(device: JSONObject) {
-        val phone = device.optString("jid").substringBefore('@')
-        AlertDialog.Builder(activity).setTitle("Verificar Premium?").setMessage("O número $phone será enviado ao servidor Premium usado pela Central. Continuar?")
-            .setNegativeButton("CANCELAR", null).setPositiveButton("VERIFICAR") { _, _ -> verificar(device) }.show()
-    }
-    private fun verificar(device: JSONObject) {
-        label.text = "Verificando Premium…"
-        worker.execute {
-            try {
-                val jid = device.optString("jid"); val phone = jid.substringBefore('@')
-                val c = URL("https://wca-api-three-alpha.vercel.app/?phone=${Uri.encode(phone)}").openConnection() as HttpsURLConnection
-                c.instanceFollowRedirects = false; c.connectTimeout = 15000; c.readTimeout = 20000
-                val data = try {
-                    check(c.responseCode == 200)
-                    val text = c.inputStream.bufferedReader().use { it.readText() }; check(text.length <= 65536); JSONObject(text)
-                } finally { c.disconnect() }
-                val state = data.optString("status").lowercase(); val expiration = data.optString("expiracao")
-                val date = runCatching { LocalDate.parse(expiration) }.getOrNull()
-                val isActive = state == "premium" && date != null && !date.isBefore(LocalDate.now())
-                prefs.edit().putString("status", if (isActive) "premium" else "inativo")
-                    .putString("nome", data.optString("nome").take(120)).putString("expiracao", expiration)
-                    .putString("device_id", device.optString("id")).putString("jid", jid).apply()
-                ui { render(); AlertDialog.Builder(activity).setMessage(if (isActive) "Premium confirmado para $phone." else "Premium ativo não encontrado para $phone.").setPositiveButton("OK", null).show() }
-            } catch (_: Exception) { ui { render(); AlertDialog.Builder(activity).setMessage("Não foi possível verificar no servidor. O último estado salvo foi mantido; tente novamente.").setPositiveButton("OK", null).show() } }
+                val data = activity.contentResolver.openInputStream(uri)?.use { input ->
+                    val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(1024)
+                    while (true) { val n = input.read(buffer); if (n < 0) break; check(out.size() + n <= 8192); out.write(buffer, 0, n) }; out.toString("UTF-8")
+                } ?: error("Arquivo indisponível")
+                LicencaLocal.importar(activity, data)
+                ui { render() }
+            } catch (_: Exception) { ui { AlertDialog.Builder(activity).setMessage("Não foi possível importar o arquivo da Central. Verifique o formato e tente novamente.").setPositiveButton("OK", null).show() } }
         }
     }
     private fun editar() {
@@ -124,5 +111,5 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
             } catch (_: Exception) { ui { AlertDialog.Builder(activity).setMessage("Não foi possível abrir a imagem. Escolha uma imagem válida de até 8 MB.").setPositiveButton("OK", null).show() } }
         }
     }
-    companion object { const val REQUEST_PHOTO = 2091 }
+    companion object { const val REQUEST_PHOTO = 2091; const val REQUEST_LICENSE = 2092 }
 }

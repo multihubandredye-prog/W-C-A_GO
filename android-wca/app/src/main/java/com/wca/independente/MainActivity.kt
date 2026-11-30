@@ -53,7 +53,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             val d = resources.displayMetrics.density
             setPadding((20*d).toInt(), (24*d).toInt(), (20*d).toInt(), (32*d).toInt())
-            setBackgroundColor(0xff071018.toInt())
+            setBackgroundColor(0xff030508.toInt())
         }
         // Reservar espaço para a barra de status e a navegação em telas edge-to-edge.
         root.setOnApplyWindowInsetsListener { view, insets ->
@@ -62,11 +62,10 @@ class MainActivity : Activity() {
                 (20*d).toInt(), (32*d).toInt() + insets.systemWindowInsetBottom)
             insets
         }
-        val heading = TextView(this).apply { text = "WCA INDEPENDENTE"; textSize = 23f; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,(14*resources.displayMetrics.density).toInt()) }
-        root.addView(heading)
         val premiumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; root.addView(premiumPanel)
         premium = Premium(this, premiumPanel, worker) { id, jid, photo -> if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo) }
         val card = CartaoAnimado(this); root.addView(card)
+        card.addView(TextView(this).apply { text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0, 10, 0, 18) })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
         val connectTab = Button(this).apply { text = "CONEXÕES"; isAllCaps = false }
@@ -90,7 +89,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        line("Versão 1.0-dev15", 15f, 0xffd3eeee.toInt())
+        line("Versão 1.0-dev16", 15f, 0xffd3eeee.toInt())
         line("PREPARAÇÃO DA API", 17f, 0xffb5fb2a.toInt())
         line("Esta etapa baixa os arquivos da última release estável CORE/FULL da API e verifica o SHA-256. Os arquivos ficam na pasta selecionada.", 15f, 0xffd3eeee.toInt())
         line("Pasta selecionada: ${Preparacao.raiz(applicationContext).absolutePath}/wca-core/", 12f, 0xff8aabb3.toInt())
@@ -200,7 +199,7 @@ class MainActivity : Activity() {
         if (online && !apiOnlineReported) Notificacoes.apiRespondeu(this)
         val justOnline = online && !apiOnlineReported
         apiOnlineReported = online
-        if (justOnline && ::conexoes.isInitialized) conexoes.atualizar(true)
+        if (justOnline && ::conexoes.isInitialized) { conexoes.atualizar(true); if (::premium.isInitialized) premium.render() }
     }
     private fun shortcut(label: String, description: String, action: () -> Unit) {
         val density = resources.displayMetrics.density
@@ -267,7 +266,10 @@ class MainActivity : Activity() {
     @Deprecated("Android activity result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == Premium.REQUEST_PHOTO && resultCode == Activity.RESULT_OK) data?.data?.let { premium.receberFoto(it) }
+        if (resultCode == Activity.RESULT_OK) data?.data?.let {
+            if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
+            if (requestCode == Premium.REQUEST_LICENSE) premium.receberLicenca(it)
+        }
     }
     override fun onDestroy() { timer.removeCallbacks(poll); worker.shutdown(); super.onDestroy() }
 }
