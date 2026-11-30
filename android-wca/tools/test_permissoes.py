@@ -44,7 +44,8 @@ class PermissoesTest(unittest.TestCase):
         self.assertIn('ACTION_SET_TEXT', s)
         self.assertIn('absoluteDeadline', s)
         ui = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
-        self.assertIn('Quando você escolher abrir o WhatsApp', ui)
+        self.assertNotIn('Quando você escolher abrir o WhatsApp', ui)
+        self.assertIn('openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))', ui)
     def test_launcher_has_png_fallbacks(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
         self.assertEqual(root.find('application').get(A+'icon'), '@mipmap/ic_launcher')

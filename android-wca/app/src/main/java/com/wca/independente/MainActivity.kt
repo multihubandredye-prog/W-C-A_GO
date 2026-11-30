@@ -34,6 +34,8 @@ class MainActivity : Activity() {
     private lateinit var conexoes: Conexoes
     private lateinit var premium: Premium
     private lateinit var infoAparelho: InfoAparelho
+    private lateinit var avisos: Avisos
+    private var avisoPublicoVisivel = false
     private var progressoReinicio: ProgressoReinicio? = null
     private var apiOnlineReported = false
     private var telaVisivel = false
@@ -137,7 +139,7 @@ class MainActivity : Activity() {
         root.setOnApplyWindowInsetsListener { view, insets ->
             val d = resources.displayMetrics.density
             view.setPadding((20*d).toInt(), (24*d).toInt() + insets.systemWindowInsetTop,
-                (20*d).toInt(), (32*d).toInt() + insets.systemWindowInsetBottom)
+                (20*d).toInt(), ((32 + if (avisoPublicoVisivel) 120 else 0)*d).toInt() + insets.systemWindowInsetBottom)
             insets
         }
         infoAparelho = InfoAparelho(this)
@@ -267,6 +269,13 @@ class MainActivity : Activity() {
         }
         val footerParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM)
         footerParams.bottomMargin = (15 * resources.displayMetrics.density).toInt(); overlay.addView(footer, footerParams)
+        avisos = Avisos(this, overlay) { visivel ->
+            if (visivel != avisoPublicoVisivel) {
+                val delta = (120 * resources.displayMetrics.density).toInt() * if (visivel) 1 else -1
+                avisoPublicoVisivel = visivel
+                root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, (root.paddingBottom + delta).coerceAtLeast(0))
+            }
+        }
         setContentView(overlay)
         worker.execute {
             val pronto = runCatching { Preparacao.pastaPreparada(applicationContext) != null }.getOrDefault(false)
@@ -646,12 +655,7 @@ class MainActivity : Activity() {
                 }.show()
         }
         if (accessibilityMissing) shortcut(if (AssistenteAcessibilidade.autorizado(this)) "VERIFICAR ACESSIBILIDADE" else "ATIVAR ACESSIBILIDADE", if (AssistenteAcessibilidade.autorizado(this)) "O Android ainda não conectou o assistente. Aguarde alguns segundos ou confira a opção de acessibilidade." else "Habilita o Assistente WCA nas configurações do Android.") {
-            DialogoWca.Builder(this)
-                .setTitle("Acessibilidade do WCA")
-                .setMessage("Quando você escolher abrir o WhatsApp para conectar por código, o assistente lê os elementos da tela e tenta selecionar os botões de vinculação e inserir o código. Ele age somente no WhatsApp selecionado e não confirma operações de segurança. A conexão assistida depende do layout do WhatsApp. Ative apenas se concordar.")
-                .setNegativeButton("AGORA NÃO", null)
-                .setPositiveButton("ABRIR CONFIGURAÇÕES") { _, _ -> openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                .show()
+            openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
     }
     private var ultimoEstadoAssistente: Pair<Boolean, Boolean>? = null
@@ -666,6 +670,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         telaVisivel = true
+        if (::avisos.isInitialized) avisos.iniciar()
         timer.removeCallbacks(checarAssistente); timer.post(checarAssistente)
         timer.removeCallbacks(poll); timer.post(poll)
         if (apiOnlineReported) iniciarAviso()
@@ -674,7 +679,7 @@ class MainActivity : Activity() {
         if (tabConexoes && apiOnlineReported && ::conexoes.isInitialized) conexoes.atualizar(true)
         if (::premium.isInitialized) premium.atualizarAutomatico()
     }
-    override fun onPause() { telaVisivel = false; timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
+    override fun onPause() { telaVisivel = false; if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
     @Deprecated("Android permission callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -690,5 +695,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
 }
