@@ -80,9 +80,9 @@ jobs:
 
           A interface e as automações não reproduzem integralmente a Central ou o Tasker. Ainda não há receiver nativo completo. O webhook aponta para a porta 3129 do receiver Tasker, que pode não estar ativo.
 
-          A API é limitada ao próprio aparelho e usa credenciais de exemplo conhecidas por outros aplicativos locais. O usuário pode optar por preparar uma nova instalação em Android/data, com configuração e sessões nesse armazenamento menos protegido; versões do Android podem bloquear a execução do binário ali. A instalação anterior não é excluída automaticamente. Arquivos podem ser perdidos ao desinstalar ou limpar dados.
+          A API é limitada ao próprio aparelho e usa credenciais de exemplo conhecidas por outros aplicativos locais. A instalação usa por padrão a área interna do aplicativo. Quem já selecionou a pasta externa em uma prévia anterior pode voltar à área interna sem apagar os arquivos externos. Arquivos podem ser perdidos ao desinstalar ou limpar dados.
 
-          A verificação Premium consulta o serviço da Central para o número conectado escolhido, mediante confirmação. Foto personalizada e cache de fotos são locais. Esses recursos e a instalação em Android/data ainda precisam de teste real no aparelho.
+          A verificação Premium consulta o serviço da Central para o número conectado escolhido, mediante confirmação. Foto personalizada e cache de fotos são locais. Esses recursos precisam de teste real no aparelho.
 
           APK assinado com a chave persistente do WCA; versões assinadas com a mesma chave podem ser atualizadas por cima. Teste a execução, o pareamento e a persistência no aparelho.
           NOTAS
