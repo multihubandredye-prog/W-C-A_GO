@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var permissionSection: LinearLayout
     private lateinit var conexoes: Conexoes
     private lateinit var premium: Premium
+    private lateinit var infoAparelho: InfoAparelho
     private var apiOnlineReported = false
     private var telaVisivel = false
     private var avisoAtivo: View? = null
@@ -92,7 +93,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
+            gravity = android.view.Gravity.TOP
             val d = resources.displayMetrics.density
             setPadding((20*d).toInt(), (24*d).toInt(), (20*d).toInt(), (32*d).toInt())
             setBackgroundColor(0xff030508.toInt())
@@ -104,11 +105,15 @@ class MainActivity : Activity() {
                 (20*d).toInt(), (32*d).toInt() + insets.systemWindowInsetBottom)
             insets
         }
-        val premiumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; root.addView(premiumPanel)
+        infoAparelho = InfoAparelho(this)
+        root.addView(infoAparelho, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val conteudo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        root.addView(conteudo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (20 * resources.displayMetrics.density).toInt() })
+        val premiumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; conteudo.addView(premiumPanel)
         premium = Premium(this, premiumPanel, worker) { id, jid, photo, force, done ->
             if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo, force, done) else done(false)
         }
-        val card = CartaoAnimado(this); root.addView(card)
+        val card = CartaoAnimado(this); conteudo.addView(card)
         val header = FrameLayout(this)
         header.addView(TextView(this).apply { text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0, 10, 0, 18) }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         header.addView(TextView(this).apply { text = "☰"; textSize = 24f; setTextColor(0xffb5fb2a.toInt()); contentDescription = "Menu"; setPadding(10, 0, 10, 0); setOnClickListener { abrirMenu() } }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END))
@@ -123,7 +128,7 @@ class MainActivity : Activity() {
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         card.addView(panel); card.addView(connectionPanel)
         val logo = LogoWhatsAnimado(this)
-        root.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (90 * resources.displayMetrics.density).toInt()).apply {
+        conteudo.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (90 * resources.displayMetrics.density).toInt()).apply {
             topMargin = (20 * resources.displayMetrics.density).toInt(); bottomMargin = (12 * resources.displayMetrics.density).toInt()
         })
         fun showTab(connections: Boolean) {
@@ -363,6 +368,7 @@ class MainActivity : Activity() {
             card.addView(Button(this).apply { text = title; setOnClickListener { dialog.dismiss(); action() } })
         }
         item("SUPORTE TÉCNICO") { openSettings(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5581997573129"))) }
+        item("AVALIAR O PROJETO · Deixe seu feedback") { Avaliacoes(this, worker).abrir() }
         item("VERIFICAR PREMIUM") { confirmarVerificacaoPremium() }
         item("RENOVAR PREMIUM") { solicitarPremium() }
         item("REINSTALAR API") { confirmarReinstalacaoApi() }
@@ -573,6 +579,7 @@ class MainActivity : Activity() {
         telaVisivel = true
         if (apiOnlineReported) iniciarAviso()
         if (::permissionSection.isInitialized) atualizarPermissoes()
+        if (::infoAparelho.isInitialized) infoAparelho.atualizar()
         if (::premium.isInitialized) premium.atualizarAutomatico()
     }
     override fun onPause() { telaVisivel = false; if (::overlay.isInitialized) pararAviso(); super.onPause() }

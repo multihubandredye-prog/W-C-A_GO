@@ -166,6 +166,20 @@ class ConexoesTest(unittest.TestCase):
         for v in ('SweepGradient', '3_000_000_000L', 'removeFrameCallback', 'R.drawable.whatsapp_marca'):
             self.assertIn(v,logo)
         self.assertTrue((BASE/'res/drawable/whatsapp_marca.xml').exists())
+    def test_device_information_and_review_flow_are_separate_and_safe(self):
+        main=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
+        info=(BASE/'java/com/wca/independente/InfoAparelho.kt').read_text()
+        review=(BASE/'java/com/wca/independente/Avaliacoes.kt').read_text()
+        html=(BASE/'assets/avaliacoes.html').read_text()
+        for v in ('root.addView(infoAparelho', 'AVALIAR O PROJETO', 'Avaliacoes(this, worker).abrir()'):
+            self.assertIn(v,main)
+        for v in ('INFORMAÇÕES', 'ARMAZENAMENTO', 'Build.SUPPORTED_ABIS', 'StatFs', 'availableProcessors()'):
+            self.assertIn(v,info)
+        for v in ('vercel-api-wca-reviews.vercel.app/api/reviews', 'blockNetworkLoads = true', 'telefonePrincipal', 'json.optBoolean("success", false)', 'instanceFollowRedirects = false', 'SocketTimeoutException'):
+            self.assertIn(v,review)
+        for v in ('SEU NÚMERO PRINCIPAL', 'será enviado ao serviço de avaliações', 'PUBLICAR AVALIAÇÃO', 'EXCLUIR', 'EDITAR'):
+            self.assertIn(v,html)
+        self.assertNotIn('innerHTML',html)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)
