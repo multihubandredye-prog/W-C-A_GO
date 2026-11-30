@@ -47,11 +47,17 @@ class PermissoesTest(unittest.TestCase):
         self.assertIn('Quando você escolher abrir o WhatsApp', ui)
     def test_launcher_has_png_fallbacks(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
-        self.assertEqual(root.find('application').get(A+'icon'), '@drawable/icone_apk')
-        self.assertEqual(root.find('application').get(A+'roundIcon'), '@drawable/icone_apk')
-        self.assertTrue((BASE / 'res/drawable/icone_apk.png').is_file())
+        self.assertEqual(root.find('application').get(A+'icon'), '@mipmap/ic_launcher')
+        self.assertEqual(root.find('application').get(A+'roundIcon'), '@mipmap/ic_launcher_round')
+        activity = root.find('application/activity')
+        self.assertIsNone(activity.get(A+'icon'))
         for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
-            self.assertTrue((BASE / f'res/mipmap-{d}/ic_launcher_legacy.png').is_file())
+            for name in ('ic_launcher', 'ic_launcher_round', 'ic_launcher_foreground'):
+                self.assertTrue((BASE / f'res/mipmap-{d}/{name}.png').is_file())
+        for name in ('ic_launcher', 'ic_launcher_round'):
+            adaptive = (BASE / f'res/mipmap-anydpi-v26/{name}.xml').read_text()
+            self.assertIn('@mipmap/ic_launcher_foreground', adaptive)
+            self.assertIn('@color/ic_launcher_background', adaptive)
     def test_notification_does_not_promise_running_service(self):
         src = (BASE / 'java/com/wca/independente/Notificacoes.kt').read_text()
         self.assertIn('wca_api_foreground', src)
