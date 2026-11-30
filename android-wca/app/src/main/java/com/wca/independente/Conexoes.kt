@@ -9,6 +9,12 @@ import android.content.ClipboardManager
 import android.os.Build
 import android.os.PersistableBundle
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Outline
+import android.view.View
+import android.view.ViewOutlineProvider
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 import android.net.Uri
 import android.text.InputType
 import android.view.ViewGroup
@@ -71,7 +77,18 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         state.equals("disconnected", true) -> "DESCONECTADO"
                         else -> "NÃO VERIFICADO"
                     }
-                    list.addView(text("$shownName • $label\nID: $id", 14f))
+                    val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+                    val avatar = ImageView(activity).apply {
+                        val px = (48 * resources.displayMetrics.density).toInt()
+                        layoutParams = LinearLayout.LayoutParams(px, px).apply { marginEnd = (12 * resources.displayMetrics.density).toInt() }
+                        setImageResource(android.R.drawable.sym_def_app_icon)
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, outline: Outline) { outline.setOval(0, 0, view.width, view.height) } }
+                        clipToOutline = true
+                        contentDescription = "Foto de perfil de $shownName"
+                    }
+                    row.addView(avatar); row.addView(text("$shownName • $label\nID: $id", 14f)); list.addView(row)
+                    if (jid.isNotBlank() && state.equals("logged_in", true)) carregarAvatar(id, jid, avatar)
                     // Não iniciamos novo pareamento de um dispositivo com sessão existente.
                     if (jid.isBlank() && state.lowercase() == "disconnected") {
                         list.addView(Button(activity).apply { text = "CONECTAR POR CÓDIGO"; setOnClickListener { pedirTelefone(id) } })
@@ -80,6 +97,32 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     list.addView(Button(activity).apply { text = "REMOVER DISPOSITIVO"; setOnClickListener { confirmarRemocao(id) } })
                 }
             }
+        }
+    }
+    private fun carregarAvatar(id: String, jid: String, view: ImageView) {
+        worker.execute {
+            try {
+                val path = "/user/avatar?phone=${Uri.encode(jid)}&is_preview=false&is_community=false"
+                val url = ApiLocal.requisicao(activity.applicationContext, "GET", path, id).optJSONObject("results")?.optString("url").orEmpty()
+                val uri = Uri.parse(url)
+                val host = uri.host?.lowercase().orEmpty()
+                check(uri.scheme == "https" && (host.endsWith(".whatsapp.net") || host.endsWith(".fbcdn.net")))
+                val connection = URL(url).openConnection() as HttpsURLConnection
+                connection.instanceFollowRedirects = false; connection.connectTimeout = 5000; connection.readTimeout = 5000
+                val bytes = try {
+                    check(connection.responseCode == 200 && connection.contentLengthLong <= 2_000_000)
+                    connection.inputStream.use { input ->
+                        val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)
+                        while (true) { val n = input.read(buffer); if (n < 0) break; check(out.size() + n <= 2_000_000); out.write(buffer, 0, n) }
+                        out.toByteArray()
+                    }
+                } finally { connection.disconnect() }
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                check(options.outWidth in 1..4096 && options.outHeight in 1..4096)
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@execute
+                ui { if (view.isAttachedToWindow) view.setImageBitmap(bitmap) }
+            } catch (_: Exception) { /* Foto ausente ou indisponível: mantém o marcador. */ }
         }
     }
     private fun confirmarCriacao() {
