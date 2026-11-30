@@ -82,7 +82,7 @@ jobs:
 
           A API é limitada ao próprio aparelho e usa credenciais de exemplo conhecidas por outros aplicativos locais. A instalação usa por padrão a área interna do aplicativo. Quem já selecionou a pasta externa em uma prévia anterior pode voltar à área interna sem apagar os arquivos externos. Arquivos podem ser perdidos ao desinstalar ou limpar dados.
 
-          A verificação Premium consulta o serviço da Central para o número conectado escolhido, mediante confirmação. Foto personalizada e cache de fotos são locais. Esses recursos precisam de teste real no aparelho.
+          O estado de licença é lido do arquivo local da Central quando acessível, ou pode ser importado pelo usuário. Caso não haja estado salvo, é criado um teste local de sete dias. A leitura local não verifica a autenticidade no servidor. Foto personalizada e cache de fotos são locais. Esses recursos precisam de teste real no aparelho.
 
           APK assinado com a chave persistente do WCA; versões assinadas com a mesma chave podem ser atualizadas por cima. Teste a execução, o pareamento e a persistência no aparelho.
           NOTAS
