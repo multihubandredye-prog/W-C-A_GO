@@ -39,9 +39,15 @@ class MainActivity : Activity() {
     private var telaVisivel = false
     private var avisoAtivo: View? = null
     private val avisoTimer = Handler(Looper.getMainLooper())
+    private var verificacaoConexaoEmAndamento = false
+    private var geracaoAviso = 0
+    private var ultimoAviso = 0L
     private val cicloAviso = object : Runnable {
         override fun run() {
-            if (!apiOnlineReported || !telaVisivel || isDestroyed) return
+            if (!apiOnlineReported || !telaVisivel || isDestroyed || verificacaoConexaoEmAndamento) return
+            verificacaoConexaoEmAndamento = true
+            val geracao = geracaoAviso
+            if (::resumoInstalacao.isInitialized && situacaoResumo != "CONECTADO") resumoInstalacao.verificando(true)
             worker.execute {
                 val result = runCatching {
                     val data = ApiLocal.requisicao(applicationContext, "GET", "/devices")
@@ -49,13 +55,23 @@ class MainActivity : Activity() {
                     arr to RegistroDispositivos.situacaoPrincipal(applicationContext, arr)
                 }
                 ui {
-                    if (apiOnlineReported && telaVisivel) {
-                        result.onSuccess { (devices, situacao) -> atualizarResumoDispositivos(devices); mostrarAvisoOnline(situacao) }
-                            .onFailure { listaVerificada = false; situacaoResumo = "NÃO VERIFICADO"; atualizarResumo(); mostrarAvisoOnline("NÃO VERIFICADO") }
+                    verificacaoConexaoEmAndamento = false
+                    if (geracao != geracaoAviso || !apiOnlineReported || !telaVisivel) {
+                        if (apiOnlineReported && telaVisivel) iniciarAviso()
+                        return@ui
                     }
+                    if (::resumoInstalacao.isInitialized) resumoInstalacao.verificando(false)
+                    val estadoAnterior = situacaoResumo
+                    result.onSuccess { (devices, _) -> atualizarResumoDispositivos(devices) }
+                        .onFailure { listaVerificada = false; situacaoResumo = "NÃO VERIFICADO"; atualizarResumo() }
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - ultimoAviso >= 8000 || estadoAnterior != situacaoResumo) {
+                        mostrarAvisoOnline(situacaoResumo); ultimoAviso = now
+                    }
+                    if (tabConexoes && ::conexoes.isInitialized && !conexoes.ocupado() && situacaoResumo != "CONECTADO") conexoes.atualizar(true)
+                    avisoTimer.postDelayed(this, if (situacaoResumo == "CONECTADO") 8000L else 1000L)
                 }
             }
-            avisoTimer.postDelayed(this, 8000)
         }
     }
     private var tabConexoes = false
@@ -76,26 +92,31 @@ class MainActivity : Activity() {
     private var primeiraListaFalhou = false
     private val notificationPermissionRequest = 100
     private val timer = Handler(Looper.getMainLooper())
+    private var pollEmAndamento = false
     private val poll = object : Runnable {
         override fun run() {
             if (!isFinishing && !isDestroyed) {
-                if (install.isEnabled && startApi.isEnabled && (!::conexoes.isInitialized || !conexoes.ocupado())) worker.execute {
-                    val message = ApiLocal.status(applicationContext)
+                if (telaVisivel && !pollEmAndamento && install.isEnabled && startApi.isEnabled && (!::conexoes.isInitialized || !conexoes.ocupado())) {
+                  pollEmAndamento = true
+                  worker.execute {
+                    val message = runCatching { ApiLocal.status(applicationContext) }.getOrElse { "API OFFLINE — não foi possível verificar o estado." }
                     val lista = if (message.startsWith("API ONLINE") && !RegistroDispositivos.temRegistros(applicationContext)) runCatching {
                         val json = ApiLocal.requisicao(applicationContext, "GET", "/devices")
                         ApiLocal.listaDispositivos(json).length() == 0
                     } else null
                     ui {
-                        if (progressoReinicio == null) {
+                        pollEmAndamento = false
+                        if (progressoReinicio == null && telaVisivel) {
                             primeiraListaVazia = lista?.getOrDefault(false) ?: false
                             primeiraListaFalhou = lista?.isFailure == true
                             setApiStatus(message); atualizarPrimeiraTela()
                             if (tabConexoes && apiOnlineReported && ::conexoes.isInitialized && !conexoes.ocupado()) conexoes.atualizar(true)
                         }
                     }
+                  }
                 }
-                if (::premium.isInitialized) premium.atualizarAutomatico()
-                timer.postDelayed(this, 5000)
+                if (telaVisivel && ::premium.isInitialized) premium.atualizarAutomatico()
+                timer.postDelayed(this, if (!telaVisivel || apiOnlineReported) 5000L else 1000L)
             }
         }
     }
@@ -297,10 +318,12 @@ class MainActivity : Activity() {
     }
     private fun iniciarAviso() {
         avisoTimer.removeCallbacks(cicloAviso)
-        if (apiOnlineReported && telaVisivel) avisoTimer.post(cicloAviso)
+        if (apiOnlineReported && telaVisivel && !verificacaoConexaoEmAndamento) avisoTimer.post(cicloAviso)
     }
     private fun pararAviso() {
+        geracaoAviso++
         avisoTimer.removeCallbacks(cicloAviso)
+        if (::resumoInstalacao.isInitialized) resumoInstalacao.verificando(false)
         avisoAtivo?.let { it.animate().cancel(); overlay.removeView(it) }; avisoAtivo = null
     }
     private fun mostrarAvisoOnline(whatsapp: String) {
@@ -430,9 +453,7 @@ class MainActivity : Activity() {
                         progress.fechar()
                         premium.render()
                         if (bloqueio != null) setApiStatus("API OFFLINE — $bloqueio")
-                        DialogoWca.Builder(this).setTitle("Verificação Premium")
-                            .setMessage(resultado.getOrElse { "Não foi possível verificar. Sua licença foi preservada. ${it.message.orEmpty()}" })
-                            .setPositiveButton("FECHAR", null).show()
+                        ResultadoPremium.mostrar(this, resultado.getOrNull(), resultado.exceptionOrNull()?.let { "Não foi possível verificar. Sua licença foi preservada. ${it.message.orEmpty()}" })
                     }
                 }
             }.show()
@@ -624,7 +645,7 @@ class MainActivity : Activity() {
                     else requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 101)
                 }.show()
         }
-        if (accessibilityMissing) shortcut("ATIVAR ACESSIBILIDADE", "Habilita o Assistente WCA nas configurações do Android.") {
+        if (accessibilityMissing) shortcut(if (AssistenteAcessibilidade.autorizado(this)) "VERIFICAR ACESSIBILIDADE" else "ATIVAR ACESSIBILIDADE", if (AssistenteAcessibilidade.autorizado(this)) "O Android ainda não conectou o assistente. Aguarde alguns segundos ou confira a opção de acessibilidade." else "Habilita o Assistente WCA nas configurações do Android.") {
             DialogoWca.Builder(this)
                 .setTitle("Acessibilidade do WCA")
                 .setMessage("Quando você escolher abrir o WhatsApp para conectar por código, o assistente lê os elementos da tela e tenta selecionar os botões de vinculação e inserir o código. Ele age somente no WhatsApp selecionado e não confirma operações de segurança. A conexão assistida depende do layout do WhatsApp. Ative apenas se concordar.")
@@ -633,16 +654,27 @@ class MainActivity : Activity() {
                 .show()
         }
     }
+    private var ultimoEstadoAssistente: Pair<Boolean, Boolean>? = null
+    private val checarAssistente = object : Runnable {
+        override fun run() {
+            if (!telaVisivel || isDestroyed) return
+            val estado = AssistenteAcessibilidade.autorizado(this@MainActivity) to AssistenteAcessibilidade.habilitado(this@MainActivity)
+            if (estado != ultimoEstadoAssistente) { ultimoEstadoAssistente = estado; if (::permissionSection.isInitialized) atualizarPermissoes() }
+            timer.postDelayed(this, 1000L)
+        }
+    }
     override fun onResume() {
         super.onResume()
         telaVisivel = true
+        timer.removeCallbacks(checarAssistente); timer.post(checarAssistente)
+        timer.removeCallbacks(poll); timer.post(poll)
         if (apiOnlineReported) iniciarAviso()
         if (::permissionSection.isInitialized) atualizarPermissoes()
         if (::infoAparelho.isInitialized) infoAparelho.atualizar()
         if (tabConexoes && apiOnlineReported && ::conexoes.isInitialized) conexoes.atualizar(true)
         if (::premium.isInitialized) premium.atualizarAutomatico()
     }
-    override fun onPause() { telaVisivel = false; if (::overlay.isInitialized) pararAviso(); super.onPause() }
+    override fun onPause() { telaVisivel = false; timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
     @Deprecated("Android permission callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

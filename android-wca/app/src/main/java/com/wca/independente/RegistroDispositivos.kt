@@ -54,13 +54,8 @@ object RegistroDispositivos {
         catch (e: Exception) { atomic.failWrite(stream); throw e }
     }
     fun situacaoPrincipal(context: Context, devices: JSONArray): String = synchronized(lock) {
-        val file = File(context.filesDir, "connections/devices.json")
-        val principal = runCatching {
-            val list = JSONArray(file.readText())
-            (0 until list.length()).map { list.getJSONObject(it) }.firstOrNull { it.optBoolean("is_principal", false) }?.optString("jid").orEmpty()
-        }.getOrDefault("")
         fun phone(jid: String) = jid.substringBefore('@').substringBefore(':').filter { it.isDigit() }
-        val wanted = phone(principal)
+        val wanted = telefonePrincipal(context)
         if (wanted.isBlank()) return@synchronized "NÃO VERIFICADO"
         val found = (0 until devices.length()).map { devices.getJSONObject(it) }.firstOrNull { phone(it.optString("jid")) == wanted }
             ?: return@synchronized "NÃO VERIFICADO"

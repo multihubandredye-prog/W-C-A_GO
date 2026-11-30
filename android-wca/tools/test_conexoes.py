@@ -47,7 +47,7 @@ class ConexoesTest(unittest.TestCase):
         self.assertNotIn('wca-api-three-alpha.vercel.app', s)
     def test_tabs_swipe_and_online_banner(self):
         s=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
-        for v in ('dispatchTouchEvent', '115*density', 'elementoInterativo', 'mostrarAvisoOnline(situacao)', 'API ONLINE', 'fundoAba'):
+        for v in ('dispatchTouchEvent', '115*density', 'elementoInterativo', 'mostrarAvisoOnline(situacaoResumo)', 'API ONLINE', 'fundoAba'):
             self.assertIn(v, s)
         self.assertNotIn('Esta etapa baixa os arquivos da última release', s)
         self.assertNotIn('Pasta selecionada:', s)
@@ -77,7 +77,7 @@ class ConexoesTest(unittest.TestCase):
     def test_toast_uses_confirmed_status_and_no_duplicate_notice(self):
         m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
         r=(BASE/'java/com/wca/independente/RegistroDispositivos.kt').read_text()
-        for v in ('situacaoPrincipal(applicationContext, arr)', 'postDelayed(this, 8000)', '}, 3000)', 'Andredye Oliveira Melo', 'manager(this).cancel(1001)'):
+        for v in ('situacaoPrincipal(applicationContext, arr)', 'if (situacaoResumo == "CONECTADO") 8000L else 1000L', '}, 3000)', 'Andredye Oliveira Melo', 'manager(this).cancel(1001)'):
             self.assertIn(v, m)
         for v in ('is_principal', '"CONECTADO"', '"CONECTANDO"', '"DESCONECTADO"', '"NÃO VERIFICADO"'):
             self.assertIn(v, r)

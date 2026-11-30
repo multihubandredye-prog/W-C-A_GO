@@ -18,6 +18,23 @@ class ControleLicencaTest(unittest.TestCase):
         self.assertIn('ApiLocal.pararParaTroca()', monitor)
         self.assertNotIn('deleteRecursively', monitor)
         self.assertIn('ControleLicenca.motivo(context)', api)
+    def test_resultado_premium_exibe_prazo_sem_inventar_estado(self):
+        r = (KT / 'ResultadoPremium.kt').read_text()
+        p = (KT / 'PremiumOnline.kt').read_text()
+        self.assertIn('ChronoUnit.DAYS.between', r)
+        self.assertIn('state, confirmado = true', p)
+        for v in ('NÃO FOI POSSÍVEL CONFIRMAR', 'ASSINATURA EXPIRADA', 'PREMIUM ATIVO', 'Base64.encodeToString', 'textContent', '@keyframes'):
+            self.assertIn(v, r)
+        self.assertIn('estado: LicencaLocal.State?', p)
+
+    def test_verificacao_assistente_e_conexao_sao_limitadas_a_tela(self):
+        m = (KT / 'MainActivity.kt').read_text()
+        a = (KT / 'AssistenteAcessibilidade.kt').read_text()
+        for v in ('verificacaoConexaoEmAndamento', 'geracaoAviso', '8000L else 1000L', 'if (telaVisivel && !pollEmAndamento', 'timer.removeCallbacks(checarAssistente)'):
+            self.assertIn(v, m)
+        self.assertIn('ENABLED_ACCESSIBILITY_SERVICES', a)
+        self.assertNotIn('Settings.Secure.putString', a)
+
     def test_modal_tocar_fora_nao_confirma_acao(self):
         dialog = (KT / 'DialogoWca.kt').read_text()
         self.assertIn('WcaDialog.fechar()', dialog)

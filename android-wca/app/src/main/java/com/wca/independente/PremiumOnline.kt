@@ -8,6 +8,7 @@ import java.time.LocalDate
 
 /** Consulta automática ou manual; respostas inconclusivas não rebaixam licença. */
 object PremiumOnline {
+    data class Resultado(val mensagem: String, val estado: LicencaLocal.State? = null, val confirmado: Boolean = false, val cancelado: Boolean = false)
     private const val BASE = "https://wca-api-three-alpha.vercel.app"
     private fun call(path: String, body: JSONObject? = null): JSONObject {
         val connection = URL(BASE + path).openConnection() as HttpURLConnection
@@ -28,7 +29,7 @@ object PremiumOnline {
             return data
         } finally { connection.disconnect() }
     }
-    @Synchronized fun verificar(context: Context, progresso: (String) -> Unit = {}): String {
+    @Synchronized fun verificar(context: Context, progresso: (String) -> Unit = {}): Resultado {
         val phone = RegistroDispositivos.telefonePrincipal(context)
         require(phone.length in 10..15) { "Conecte primeiro um número principal." }
         progresso("Preparando consulta ao servidor…")
@@ -47,13 +48,13 @@ object PremiumOnline {
             val state = LicencaLocal.salvarVerificada(context, data.optString("nome"), expiration)
             if (status == "premium") ControleLicenca.limparCancelamento(context, phone)
             val date = state.expiracao.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"))
-            return "${if (state.expired) "ASSINATURA EXPIRADA" else "PREMIUM ATIVO"}\n${state.nome}\nVálido até $date"
+            return Resultado("${if (state.expired) "ASSINATURA EXPIRADA" else "PREMIUM ATIVO"}\n${state.nome}\nVálido até $date", state, confirmado = true)
         }
         if (status == "cancelled") {
             ControleLicenca.cancelarConfirmado(context, phone)
-            return "ASSINATURA CANCELADA\nRenove para voltar a utilizar o WCA."
+            return Resultado("Assinatura cancelada. Renove para voltar a utilizar o WCA.", confirmado = true, cancelado = true)
         }
-        return "O servidor retornou: ${status.ifBlank { "indisponível" }}. A licença anterior foi preservada; confira novamente ou fale com o suporte."
+        return Resultado("O servidor retornou: ${status.ifBlank { "indisponível" }}. A licença anterior foi preservada; confira novamente ou fale com o suporte.")
     }
     fun solicitar(context: Context, name: String, plan: String, amount: String): String {
         val phone = RegistroDispositivos.telefonePrincipal(context)

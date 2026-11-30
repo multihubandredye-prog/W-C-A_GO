@@ -75,7 +75,7 @@ class AssistenteAcessibilidade : AccessibilityService() {
     override fun onServiceConnected() { super.onServiceConnected(); instance = WeakReference(this) }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = cancelar()
-    override fun onDestroy() { cancelar(); instance.clear(); super.onDestroy() }
+    override fun onDestroy() { cancelar(); if (instance.get() === this) instance.clear(); super.onDestroy() }
     companion object {
         private var instance = WeakReference<AssistenteAcessibilidade>(null)
         fun iniciarAssistencia(context: Context, pkg: String, code: String): Boolean {
@@ -85,10 +85,16 @@ class AssistenteAcessibilidade : AccessibilityService() {
             return true
         }
         fun cancelarAssistencia() { instance.get()?.let { service -> service.handler.post { service.cancelar() } } }
+        // O Android pode manter a autorização registrada mas ainda não reconectar o serviço.
+        fun autorizado(context: Context): Boolean {
+            val expected = ComponentName(context, AssistenteAcessibilidade::class.java)
+            val raw = runCatching { android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) }.getOrNull().orEmpty()
+            return raw.split(':').any { ComponentName.unflattenFromString(it) == expected }
+        }
         fun habilitado(context: Context): Boolean {
             val manager = context.getSystemService(AccessibilityManager::class.java) ?: return false
             val expected = ComponentName(context, AssistenteAcessibilidade::class.java)
-            return manager.isEnabled && manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any {
+            return instance.get() != null && manager.isEnabled && manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any {
                 val info = it.resolveInfo?.serviceInfo ?: return@any false
                 ComponentName(info.packageName, info.name) == expected
             }

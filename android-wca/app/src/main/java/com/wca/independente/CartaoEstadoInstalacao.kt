@@ -21,6 +21,7 @@ class CartaoEstadoInstalacao(context: Context) : LinearLayout(context) {
     private val conexaoValor: TextView
     private val telefone: TextView
     private val indicador: View
+    private val detalhe: TextView
     private var pulsar: ValueAnimator? = null
     private var ativo = false
     init {
@@ -53,6 +54,8 @@ class CartaoEstadoInstalacao(context: Context) : LinearLayout(context) {
         conexaoValor = connection
         telefone = TextView(context).apply { textSize = 12f; setTextColor(0xff99b8ba.toInt()); setPadding(0, dp(4), 0, 0) }
         connectionCol.addView(telefone)
+        detalhe = TextView(context).apply { text = "Verificando…"; textSize = 11f; setTextColor(0xff75bfc5.toInt()); setPadding(0, dp(4), 0, 0); visibility = GONE }
+        connectionCol.addView(detalhe)
     }
     fun atualizar(api: String, state: String, phone: String, online: Boolean) {
         apiValor.text = api
@@ -64,6 +67,7 @@ class CartaoEstadoInstalacao(context: Context) : LinearLayout(context) {
         indicador.background = shape(if (online) 0xffb5fb2a.toInt() else 0xffffb66e.toInt(), Color.TRANSPARENT, 20)
         if (ativo != online) { ativo = online; animar() }
     }
+    fun verificando(emAndamento: Boolean) { detalhe.visibility = if (emAndamento) VISIBLE else GONE }
     fun ocultar() { pulsar?.cancel(); pulsar = null; indicador.alpha = 1f; ativo = false }
     private fun animar() {
         pulsar?.cancel(); pulsar = null; indicador.alpha = 1f
