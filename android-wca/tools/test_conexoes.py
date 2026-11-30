@@ -115,6 +115,15 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v, o)
         for v in ('if (dest.exists() && !reinstalar)', 'dest.renameTo(backup)', 'backup.renameTo(dest)', 'check(isValid(tmp))'):
             self.assertIn(v, p)
+    def test_first_connection_checks_permissions_and_existing_devices(self):
+        m=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
+        c=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
+        r=(BASE/'java/com/wca/independente/RegistroDispositivos.kt').read_text()
+        for v in ('todasPermissoes()', 'primeiraListaVazia', 'INSTALAR AGORA', 'phone.length in 12..13'):
+            self.assertIn(v, m)
+        for v in ('check(arr.length() == 0)', 'RegistroDispositivos.temRegistros', 'mostrarCodigo(id, code, true)', 'if (automatico) escolherWhatsapp(code)', 'wca-select://choice/0'):
+            self.assertIn(v, c)
+        self.assertIn('getOrDefault(true)', r)
     def test_qr_is_local_and_has_strict_path(self):
         s=(BASE/'java/com/wca/independente/ApiLocal.kt').read_text()
         self.assertIn('parsed.host in listOf("127.0.0.1", "localhost")',s)

@@ -57,6 +57,10 @@ class MainActivity : Activity() {
     private var swipeY = 0f
     private var swipeAtivo = false
     private lateinit var overlay: FrameLayout
+    private lateinit var primeiroNumero: android.widget.EditText
+    private lateinit var primeiroBotao: Button
+    private lateinit var primeiroStatus: TextView
+    @Volatile private var primeiraListaVazia = false
     private val notificationPermissionRequest = 100
     private val timer = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
@@ -64,7 +68,12 @@ class MainActivity : Activity() {
             if (!isFinishing && !isDestroyed) {
                 if (install.isEnabled && startApi.isEnabled && (!::conexoes.isInitialized || !conexoes.ocupado())) worker.execute {
                     val message = ApiLocal.status(applicationContext)
-                    ui { setApiStatus(message) }
+                    val empty = if (message.startsWith("API ONLINE") && !RegistroDispositivos.temRegistros(applicationContext)) runCatching {
+                        val json = ApiLocal.requisicao(applicationContext, "GET", "/devices")
+                        val array = json.optJSONArray("results") ?: error("Lista indisponível")
+                        array.length() == 0
+                    }.getOrDefault(false) else false
+                    ui { primeiraListaVazia = empty; setApiStatus(message); atualizarPrimeiraTela() }
                 }
                 if (::premium.isInitialized) premium.atualizarAutomatico()
                 timer.postDelayed(this, 5000)
@@ -151,8 +160,25 @@ class MainActivity : Activity() {
             setOnClickListener { iniciarApi() }
             panel.addView(this)
         }
-        line("WHATSAPP NO APARELHO", 17f, 0xffb5fb2a.toInt())
-        line("WhatsApp: ${if (installed("com.whatsapp")) "encontrado" else "não encontrado"}\nWhatsApp Business: ${if (installed("com.whatsapp.w4b")) "encontrado" else "não encontrado"}", 14f, 0xffd3eeee.toInt())
+        primeiroStatus = line("Verificando se é possível iniciar a primeira conexão…", 14f, 0xff8aabb3.toInt())
+        primeiroNumero = android.widget.EditText(this).apply {
+            hint = "Número com código do país e DDD"; inputType = android.text.InputType.TYPE_CLASS_PHONE; setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(18)); panel.addView(this)
+        }
+        primeiroBotao = Button(this).apply {
+            text = "INSTALAR AGORA"; visibility = View.GONE; setOnClickListener {
+                val phone = primeiroNumero.text.toString().filter { it.isDigit() }
+                if (podeInstalarPrimeira() && phone.length in 12..13) {
+                    primeiroBotao.isEnabled = false
+                    conexoes.iniciarPrimeiraConexao(phone, { podeInstalarPrimeira() }) { texto -> primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = texto }
+                }
+            }; panel.addView(this)
+        }
+        primeiroNumero.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { atualizarPrimeiraTela() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
         conexoes = Conexoes(this, connectionPanel, worker) { trocarAba?.invoke(true) }
         premium.render()
         permissionSection = LayoutEspacado(this).apply {
@@ -165,7 +191,7 @@ class MainActivity : Activity() {
         overlay = FrameLayout(this)
         overlay.addView(ScrollView(this).apply { isFillViewport = true; addView(root) })
         val footer = TextView(this).apply {
-            text = "Andredye Oliveira Melo"; gravity = android.view.Gravity.CENTER; textSize = 24f
+            text = "Andredye Oliveira Melo"; gravity = android.view.Gravity.CENTER; textSize = 19f
             setTextColor(0xffb5fb2a.toInt()); letterSpacing = .09f; setTypeface(null, android.graphics.Typeface.BOLD)
         }
         val footerParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM)
@@ -267,6 +293,24 @@ class MainActivity : Activity() {
                     }
                 }
             }.show()
+    }
+    private fun todasPermissoes(): Boolean {
+        val storage = if (Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager() else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        return checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED && Notificacoes.ativadas(this) &&
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) && AssistenteAcessibilidade.habilitado(this) && storage
+    }
+    private fun podeInstalarPrimeira(): Boolean = apiOnlineReported && primeiraListaVazia && todasPermissoes() &&
+        !RegistroDispositivos.temRegistros(applicationContext) &&
+        (installed("com.whatsapp") || installed("com.whatsapp.w4b")) &&
+        runCatching { !LicencaLocal.atual(applicationContext).expired }.getOrDefault(false)
+    private fun atualizarPrimeiraTela() {
+        if (!::primeiroNumero.isInitialized || !::primeiroBotao.isInitialized) return
+        val available = podeInstalarPrimeira()
+        val phoneValid = primeiroNumero.text.toString().count { it.isDigit() } in 12..13
+        primeiroNumero.visibility = if (primeiraListaVazia) View.VISIBLE else View.GONE
+        primeiroNumero.isEnabled = available
+        primeiroBotao.visibility = if (available && phoneValid) View.VISIBLE else View.GONE
+        primeiroBotao.isEnabled = available && phoneValid && (!::conexoes.isInitialized || !conexoes.ocupado())
     }
     private fun atualizarInstalacao(pronto: Boolean) {
         status.visibility = View.GONE
@@ -466,9 +510,10 @@ class MainActivity : Activity() {
         val batteryRestricted = !power.isIgnoringBatteryOptimizations(packageName)
         val accessibilityMissing = !AssistenteAcessibilidade.habilitado(this)
         val storageMissing = if (Build.VERSION.SDK_INT >= 30) !android.os.Environment.isExternalStorageManager() else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        atualizarPrimeiraTela()
         if (!missingInternet && !notificationsMissing && !batteryRestricted && !accessibilityMissing && !storageMissing) return
         permissionSection.addView(TextView(this).apply {
-            text = "AJUSTES NECESSÁRIOS"; textSize = 17f; setTextColor(0xffb5fb2a.toInt())
+            text = "⚠  PERMISSÕES NECESSÁRIAS"; textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()); setPadding(0, (18*resources.displayMetrics.density).toInt(), 0, (8*resources.displayMetrics.density).toInt())
         })
         if (missingInternet) shortcut("CONFIGURAR INTERNET", "Acesso à internet não está disponível para o aplicativo.") {
             openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))

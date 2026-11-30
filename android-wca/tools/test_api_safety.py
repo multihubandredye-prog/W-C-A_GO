@@ -29,6 +29,6 @@ class ApiSafetyTest(unittest.TestCase):
         s = (ROOT / 'android-wca/app/build.gradle.kts').read_text()
         self.assertIn('applicationId = "com.wca.independente"', s)
         self.assertIn('signingConfig = signingConfigs.getByName("wcaRelease")', s)
-        self.assertIn('versionCode = 26', s)
+        self.assertIn('versionCode = 27', s)
 
 if __name__ == '__main__': unittest.main()

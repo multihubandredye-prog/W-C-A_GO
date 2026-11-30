@@ -11,6 +11,12 @@ import java.time.format.DateTimeFormatter
 /** Cache próprio do APK; nunca mexe no arquivo do Tasker nem apaga registros por lista vazia. */
 object RegistroDispositivos {
     private val lock = Any()
+    fun temRegistros(context: Context): Boolean = synchronized(lock) {
+        val file = File(context.filesDir, "connections/devices.json")
+        if (!file.exists()) return@synchronized false
+        // Conteúdo ilegível não deve liberar a criação de outra sessão.
+        runCatching { JSONArray(file.readText()).length() > 0 }.getOrDefault(true)
+    }
     fun telefonePrincipal(context: Context): String = synchronized(lock) {
         runCatching {
             val list = JSONArray(File(context.filesDir, "connections/devices.json").readText())

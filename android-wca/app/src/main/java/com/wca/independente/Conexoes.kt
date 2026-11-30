@@ -179,6 +179,31 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             finally { if (done != null) ui { done(success) } }
         }
     }
+    fun iniciarPrimeiraConexao(phone: String, podeIniciar: () -> Boolean, progresso: (String) -> Unit) {
+        if (busy || phone.length !in 12..13 || !podeIniciar()) return
+        progresso("Verificando conexões existentes…")
+        job(refreshAfter = true) {
+            try {
+                check(podeIniciar()) { "As permissões ou o estado da API mudaram." }
+                check(!RegistroDispositivos.temRegistros(activity.applicationContext)) { "Já existe uma conexão salva. Use a aba Conexões." }
+                val prior = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")
+                val arr = prior.optJSONArray("results") ?: error("Não foi possível confirmar a lista de dispositivos.")
+                check(arr.length() == 0) { "Já existe um dispositivo. Use a aba Conexões." }
+                check(podeIniciar()) { "As permissões ou o estado da API mudaram." }
+                ui { progresso("Criando dispositivo…") }
+                val result = ApiLocal.requisicao(activity.applicationContext, "POST", "/devices", body = "{}").optJSONObject("results")
+                val id = result?.optString("id").orEmpty()
+                check(id.isNotBlank()) { "Não foi possível confirmar a criação. Confira a aba Conexões antes de tentar novamente." }
+                ui { progresso("Solicitando código de conexão…") }
+                val login = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login-with-code?phone=${Uri.encode(phone)}", id).optJSONObject("results")
+                val code = login?.optString("pair_code").orEmpty()
+                check(code.matches(Regex("[A-Za-z0-9-]{6,20}"))) { "O código não foi recebido. Use a aba Conexões para continuar com o dispositivo criado." }
+                ui { progresso("Código recebido. Confirme no WhatsApp."); mostrarCodigo(id, code, true) }
+            } catch (e: Exception) {
+                ui { progresso("Não foi possível concluir: ${e.message.orEmpty()} Confira Conexões antes de tentar novamente.") }
+            }
+        }
+    }
     private fun confirmarCriacao() {
         val (dialog, card) = modal("CRIAR DISPOSITIVO")
         card.addView(text("Será criado um novo dispositivo nesta API. Nenhuma sessão existente será removida. Continuar?", 14f))
@@ -230,7 +255,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         card.addView(Button(activity).apply { text = "CANCELAR"; setOnClickListener { dialog.dismiss() } })
         dialog.show()
     }
-    private fun mostrarCodigo(id: String, code: String) {
+    private fun mostrarCodigo(id: String, code: String, automatico: Boolean = false) {
         status.text = "Código recebido. A conclusão depende da confirmação no WhatsApp."
         val (dialog, card) = modal("CÓDIGO DE CONEXÃO")
         val message = text(code, 28f, 0xffb5fb2a.toInt()).apply { gravity = android.view.Gravity.CENTER; setTextIsSelectable(true) }
@@ -250,6 +275,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         }
         dialog.setOnDismissListener { pairingGeneration++; expiration.removeCallbacks(expired); AssistenteAcessibilidade.cancelarAssistencia() }
         dialog.show(); expiration.postDelayed(expired, 30_000); acompanharConexao(id, dialog)
+        if (automatico) escolherWhatsapp(code)
     }
     private fun acompanharConexao(id: String, dialog: Dialog) {
         val generation = ++pairingGeneration
@@ -311,7 +337,37 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             }
         }
         if (options.size == 1) abrir(0)
-        else AlertDialog.Builder(activity).setTitle("Escolha o WhatsApp").setItems(options.map { it.first }.toTypedArray()) { _, i -> abrir(i) }.show()
+        else {
+            val selector = Dialog(activity)
+            val web = android.webkit.WebView(activity).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                settings.javaScriptEnabled = false; settings.allowFileAccess = false; settings.allowContentAccess = false
+                settings.blockNetworkLoads = true
+                webViewClient = object : android.webkit.WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?): Boolean {
+                        val uri = request?.url ?: return true
+                        if (uri.scheme == "wca-select" && uri.host == "choice") {
+                            val index = uri.pathSegments.firstOrNull()?.toIntOrNull()
+                            if (index != null && index in options.indices) { selector.dismiss(); abrir(index) }
+                        } else if (uri.scheme == "wca-select" && uri.host == "cancel") selector.dismiss()
+                        return true
+                    }
+                }
+            }
+            val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+                *{box-sizing:border-box}body{margin:0;padding:3px;background:transparent;font-family:system-ui,sans-serif;color:#d6e6e8}
+                .card{padding:22px;border-radius:22px;border:2px solid #b5fb2a;background:#0a1822;box-shadow:0 0 22px #44bc5570}
+                h2{text-align:center;color:#b5fb2a;font-size:19px;margin:0 0 10px}p{text-align:center;color:#a7bac1;margin:0 0 18px;font-size:14px}
+                a{display:block;text-decoration:none;text-align:center;color:#b5fb2a;border:1px solid #315b56;border-radius:12px;background:#123a42;padding:15px;margin:10px 0;font-weight:600}
+                .cancel{color:#98aeb5;background:#0b2028}
+            </style></head><body><div class="card"><h2>ESCOLHA O WHATSAPP</h2><p>Selecione o aplicativo que será conectado.</p>
+            <a href="wca-select://choice/0">WHATSAPP</a><a href="wca-select://choice/1">WHATSAPP BUSINESS</a><a class="cancel" href="wca-select://cancel">CANCELAR</a></div></body></html>"""
+            selector.setContentView(web)
+            selector.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            selector.setOnShowListener { selector.window?.setLayout((activity.resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(440)), dp(330)) }
+            selector.setOnDismissListener { web.destroy() }
+            web.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null); selector.show()
+        }
     }
     private fun confirmarRemocao(id: String?) {
         val all = id == null
