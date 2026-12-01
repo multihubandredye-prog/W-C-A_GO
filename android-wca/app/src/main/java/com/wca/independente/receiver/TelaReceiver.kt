@@ -17,9 +17,11 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
     private val web = WebView(activity)
     private var active = false
     private var pending = false
+    private var loaded = false
+    private var destroyed = false
     private var last = ""
     private val refresh = object : Runnable { override fun run() {
-        if (!active || activity.isDestroyed || activity.isFinishing) return
+        if (!active || destroyed || activity.isDestroyed || activity.isFinishing) return
         if (!pending) {
             pending = true
             worker.execute {
@@ -34,7 +36,7 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
                 }
                 handler.post {
                     pending = false
-                    if (active && !activity.isDestroyed) result.onSuccess { json ->
+                    if (active && loaded && !destroyed && !activity.isDestroyed) result.onSuccess { json ->
                         if (json != last) { last = json; web.evaluateJavascript("mostrar(${JSONObject.quote(json)})",null) }
                     }.onFailure { web.evaluateJavascript("erro(${JSONObject.quote("Não foi possível ler o histórico. Os dados foram preservados.")})",null) }
                 }
@@ -54,12 +56,14 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
         }
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled=true
         web.settings.allowFileAccess=false; web.settings.allowContentAccess=false; web.settings.blockNetworkLoads=true
-        web.webViewClient=object:WebViewClient(){override fun shouldOverrideUrlLoading(view:WebView?,request:WebResourceRequest?)=true}
-        val h=(500*activity.resources.displayMetrics.density).toInt()
-        parent.addView(web,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,h))
+        web.webViewClient=object:WebViewClient(){
+            override fun shouldOverrideUrlLoading(view:WebView?,request:WebResourceRequest?)=true
+            override fun onPageFinished(view: WebView?, url: String?) { loaded=true; last=""; if(active) { handler.removeCallbacks(refresh); handler.post(refresh) } }
+        }
+        parent.addView(web,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
         val html=activity.assets.open("receiver-eventos.html").bufferedReader().use{it.readText()}
         web.loadDataWithBaseURL("https://receiver.wca.invalid/",html,"text/html","UTF-8",null)
     }
     fun ativar(show:Boolean){active=show;handler.removeCallbacks(refresh);if(show){last="";handler.post(refresh)}}
-    fun encerrar(){active=false;handler.removeCallbacksAndMessages(null);web.destroy()}
+    fun encerrar(){active=false;destroyed=true;handler.removeCallbacksAndMessages(null);(web.parent as? ViewGroup)?.removeView(web);web.destroy()}
 }
