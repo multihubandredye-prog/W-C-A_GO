@@ -315,4 +315,19 @@ class ArmazenamentoEBancoTest {
         val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("tipoGatilho","BOAS_VINDAS").put("gatilho","").put("horasInatividade",0)
         try { ArmazenamentoFluxos.salvar(c,j.toString());fail("intervalo inválido aceito") } catch (_:IllegalArgumentException) {}
     }
+    @Test fun perfilEditadoDescartaSomenteSessaoAguardandoEAplicaGatilhoNovo() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0)
+        f.put("tipoGatilho","BOAS_VINDAS").put("gatilho","").put("horasInatividade",24).put("ativo",true).put("incluirProprias",true)
+        val etapa=f.getJSONArray("etapas").getJSONObject(0);etapa.getJSONArray("opcoes").put(JSONObject().put("resposta","A").put("destino","inicio"))
+        ArmazenamentoFluxos.salvar(c,j.toString());val chamadas=mutableListOf<String>()
+        val fake=object:GerenciadorFluxos.Transporte { override fun verificar(c:Context,config:LeitorFluxos.Config) {} ;override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { chamadas.add(acao.conteudo);return "saida-${chamadas.size}" } }
+        fun propria(id:String,chat:String="123@s.whatsapp.net")=MotorFluxo.Evento("5511999999999",chat,"5511999999999@s.whatsapp.net",id,MotorFluxo.Origem.INDIVIDUAL,MotorFluxo.TipoEvento.TEXTO,true,"Okk",emptyList(),"")
+        GerenciadorFluxos.processar(c,propria("1"),fake,0);assertEquals(1,chamadas.size)
+        f.put("tipoGatilho","TEXTO").put("gatilho","Okk");ArmazenamentoFluxos.salvar(c,j.toString())
+        GerenciadorFluxos.processar(c,propria("2"),fake,0);assertEquals(2,chamadas.size)
+        val db=BancoTarefas(c);assertEquals("AGUARDANDO",db.sessao(db.readableDatabase,propria("2"))?.estado);db.bloquear(propria("2"));db.close()
+        f.put("gatilho","okk");ArmazenamentoFluxos.salvar(c,j.toString())
+        GerenciadorFluxos.processar(c,propria("3"),fake,0);assertEquals(2,chamadas.size)
+        val banco=BancoTarefas(c);assertEquals("BLOQUEADO",banco.sessao(banco.readableDatabase,propria("3"))?.estado);banco.close()
+    }
 }

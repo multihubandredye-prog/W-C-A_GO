@@ -79,3 +79,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev58 — apresentação e boas-vindas
 - Tarefas são recolhíveis individualmente; a recém-criada abre para edição. Os cartões de perfis foram compactados, o marcador textual de conta principal foi retirado e as ajudas fecham ao tocar fora.
 - Gatilhos incluem texto específico, qualquer mensagem reconhecida, boas-vindas e horário. Boas-vindas usa, por padrão, 24 horas sem mensagens observadas naquela conta e conversa, configuráveis entre 1 e 720 horas. A atividade inclui mensagens próprias e os tipos de mensagem reconhecidos. O histórico começa com a instalação/atualização e só registra eventos recebidos enquanto a API está ativa; não é uma consulta ao histórico do WhatsApp. Atividade perdida por desconexão ou eventos não reconhecidos pode não ser considerada. LID e JID alternativos podem ser contados separadamente.
+
+### Prévia dev59 — edição de perfil e lixeiras
+- Uma sessão que estava apenas aguardando resposta é descartada quando seu perfil foi alterado ou desativado; a próxima mensagem é avaliada contra os perfis atuais. A restrição de boas-vindas não se aplica ao novo gatilho de texto. Sessões de resultado incerto ou bloqueadas continuam bloqueadas, sem reenvio automático.
+- O botão de remover etapa fica alinhado ao título e, assim como remover opção, usa lixeira com nome acessível e dimensões compactas. Excluir etapa ainda pede confirmação.

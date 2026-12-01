@@ -54,11 +54,18 @@ object GerenciadorFluxos {
             if (session!=null && session.estado=="AGUARDANDO" && now-session.atualizado>24*60*60_000L) { dbh.remover(db,e);session=null }
             if (session!=null) {
                 if (session.estado!="AGUARDANDO") { db.setTransactionSuccessful();return }
-                cfg=configs.firstOrNull { it.fluxo.id==session.fluxo && it.fluxo.ativo && it.textoSomente() && it.revisao==session.revisao }
-                if (cfg==null) { dbh.guardar(db,e,session.fluxo,session.revisao,session.etapa,session.enquete,"BLOQUEADO");db.setTransactionSuccessful();return }
-                if(!cfg.horarioPermite(e.instante) || !cfg.origemPermite(e)) { db.setTransactionSuccessful();return }
-                decisao=if(cfg.fluxo.repetirGatilho && permiteBoas(cfg)) MotorFluxo.avaliar(cfg.fluxo,e,null,null).orElse(null) else null
-                if(decisao==null) decisao=MotorFluxo.avaliar(cfg.fluxo,e,session.etapa,session.enquete).orElse(null)
+                val sessaoAtual=session
+                cfg=configs.firstOrNull { it.fluxo.id==sessaoAtual.fluxo && it.fluxo.ativo && it.textoSomente() && it.revisao==sessaoAtual.revisao }
+                // Uma sessão aguardando não tem envio incerto. Se o perfil foi editado,
+                // removê-la permite avaliar o evento contra a configuração atual.
+                // EXECUTANDO/BLOQUEADO jamais são liberados por esta regra.
+                if (cfg==null) { dbh.remover(db,e);session=null }
+            }
+            if (session!=null) {
+                val vigente=cfg!!
+                if(!vigente.horarioPermite(e.instante) || !vigente.origemPermite(e)) { db.setTransactionSuccessful();return }
+                decisao=if(vigente.fluxo.repetirGatilho && permiteBoas(vigente)) MotorFluxo.avaliar(vigente.fluxo,e,null,null).orElse(null) else null
+                if(decisao==null) decisao=MotorFluxo.avaliar(vigente.fluxo,e,session.etapa,session.enquete).orElse(null)
             } else {
                 val matches=configs.filter { it.textoSomente() && it.horarioPermite(e.instante) && it.origemPermite(e) && permiteBoas(it) }.mapNotNull { f -> MotorFluxo.avaliar(f.fluxo,e,null,null).orElse(null)?.let { f to it } }
                 if (matches.size==1) { cfg=matches[0].first;decisao=matches[0].second }
