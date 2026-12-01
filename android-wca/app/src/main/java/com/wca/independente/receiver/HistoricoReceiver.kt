@@ -24,11 +24,15 @@ object HistoricoReceiver {
         val next = JSONArray()
         val from = (current.length() - 49).coerceAtLeast(0)
         for (i in from until current.length()) next.put(current.getJSONObject(i))
+        val miniatura = MiniaturasReceiver.criar(context, event)
+        if (miniatura != null) event.put("miniatura", miniatura)
         next.put(event)
         val bytes = next.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_BYTES) { "Histórico excede o limite; registro não salvo." }
         val f = file(context); check(f.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
         val a = AtomicFile(f); val out = a.startWrite()
         try { out.write(bytes); a.finishWrite(out) } catch (e: Exception) { a.failWrite(out); throw e }
+        val permitidos = (0 until next.length()).mapNotNull { next.optJSONObject(it)?.optString("miniatura") }.filter { it.isNotBlank() }.toSet()
+        MiniaturasReceiver.limpar(context, permitidos)
     }
 }

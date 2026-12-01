@@ -80,6 +80,9 @@ class MainActivity : Activity() {
         }
     }
     private var tabConexoes = false
+    private var abaAtual = 0
+    private var selecionarAba: ((Int) -> Unit)? = null
+    private lateinit var painelReceiver: com.wca.independente.receiver.TelaReceiver
     private var trocarAba: ((Boolean) -> Unit)? = null
     private var swipeX = 0f
     private var swipeY = 0f
@@ -172,35 +175,38 @@ class MainActivity : Activity() {
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
         val connectTab = Button(this).apply { text = "CONEXÕES"; isAllCaps = false }
+        val receiverTab = Button(this).apply { text = "RECEBIMENTOS"; isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
         tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        tabs.addView(receiverTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         card.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*headerDensity).toInt() })
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        card.addView(panel); card.addView(connectionPanel)
+        val receiverPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        card.addView(panel); card.addView(connectionPanel); card.addView(receiverPanel)
+        painelReceiver = com.wca.independente.receiver.TelaReceiver(this, receiverPanel, worker)
         val logo = LogoWhatsAnimado(this)
         conteudo.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (90 * resources.displayMetrics.density).toInt()).apply {
             topMargin = (20 * resources.displayMetrics.density).toInt(); bottomMargin = (12 * resources.displayMetrics.density).toInt()
         })
-        fun showTab(connections: Boolean) {
-            if (connections == tabConexoes && panel.visibility == View.VISIBLE && !connections) return
-            if (connections == tabConexoes && connectionPanel.visibility == View.VISIBLE && connections) return
-            tabConexoes = connections
-            panel.visibility = if (connections) View.GONE else View.VISIBLE
-            connectionPanel.visibility = if (connections) View.VISIBLE else View.GONE
-            val activePanel = if (connections) connectionPanel else panel
-            activePanel.alpha = 0f; activePanel.translationY = 8f * resources.displayMetrics.density
+        fun showTab(index: Int) {
+            require(index in 0..2)
+            if (index == abaAtual && listOf(panel,connectionPanel,receiverPanel)[index].visibility == View.VISIBLE) return
+            abaAtual = index; tabConexoes = index == 1
+            panel.visibility = if (index == 0) View.VISIBLE else View.GONE
+            connectionPanel.visibility = if (index == 1) View.VISIBLE else View.GONE
+            receiverPanel.visibility = if (index == 2) View.VISIBLE else View.GONE
+            painelReceiver.ativar(index == 2 && telaVisivel)
+            val activePanel = listOf(panel,connectionPanel,receiverPanel)[index]
+            activePanel.alpha=0f;activePanel.translationY=8f*resources.displayMetrics.density
             activePanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
-            installTab.background = fundoAba(!connections)
-            connectTab.background = fundoAba(connections)
-            installTab.setTextColor(if (connections) 0xff6b7f8f.toInt() else 0xffb5fb2a.toInt())
-            connectTab.setTextColor(if (connections) 0xffb5fb2a.toInt() else 0xff6b7f8f.toInt())
-            if (connections && ::conexoes.isInitialized) conexoes.atualizar(false)
+            listOf(installTab,connectTab,receiverTab).forEachIndexed { i,button -> button.background=fundoAba(i==index);button.setTextColor(if(i==index) 0xffb5fb2a.toInt() else 0xff6b7f8f.toInt()) }
+            if (index == 1 && ::conexoes.isInitialized) conexoes.atualizar(false)
         }
-        trocarAba = { showTab(it) }
-        installTab.background = fundoAba(true); connectTab.background = fundoAba(false)
-        installTab.setTextColor(0xffb5fb2a.toInt()); connectTab.setTextColor(0xff6b7f8f.toInt())
-        installTab.setOnClickListener { showTab(false) }; connectTab.setOnClickListener { showTab(true) }
+        selecionarAba = { showTab(it) }; trocarAba = { showTab(if(it) 1 else 0) }
+        installTab.background=fundoAba(true);connectTab.background=fundoAba(false);receiverTab.background=fundoAba(false)
+        installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xff6b7f8f.toInt());receiverTab.setTextColor(0xff6b7f8f.toInt())
+        installTab.setOnClickListener { showTab(0) };connectTab.setOnClickListener { showTab(1) };receiverTab.setOnClickListener { showTab(2) }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
             this.text = text; textSize = size; setTextColor(color)
             val d = resources.displayMetrics.density
@@ -359,8 +365,8 @@ class MainActivity : Activity() {
                 if (kotlin.math.abs(dy) > 60*density && kotlin.math.abs(dy) > kotlin.math.abs(dx)) swipeAtivo = false
                 else if (kotlin.math.abs(dx) >= 115*density && kotlin.math.abs(dx) > kotlin.math.abs(dy)*1.3f) {
                     swipeAtivo = false
-                    if (dx < 0 && !tabConexoes) trocarAba?.invoke(true)
-                    else if (dx > 0 && tabConexoes) trocarAba?.invoke(false)
+                    if (dx < 0 && abaAtual < 2) selecionarAba?.invoke(abaAtual+1)
+                    else if (dx > 0 && abaAtual > 0) selecionarAba?.invoke(abaAtual-1)
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> swipeAtivo = false
@@ -478,7 +484,6 @@ class MainActivity : Activity() {
         val paused = getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)
         MenuWca.abrir(this, paused, mapOf(
             "support" to { abrirSuporte() },
-            "receiver" to { com.wca.independente.receiver.TelaReceiver(this, worker).abrir() },
             "settings" to { editarConfiguracao() },
             "verify" to { confirmarVerificacaoPremium() },
             "review" to { Avaliacoes(this, worker).abrir() },
@@ -702,6 +707,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         telaVisivel = true
+        if (::painelReceiver.isInitialized && abaAtual == 2) painelReceiver.ativar(true)
         if (::avisos.isInitialized) avisos.iniciar()
         timer.removeCallbacks(checarAssistente); timer.post(checarAssistente)
         timer.removeCallbacks(poll); timer.post(poll)
@@ -712,7 +718,7 @@ class MainActivity : Activity() {
         if (::premium.isInitialized) premium.atualizarAutomatico()
         if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.atualizar()
     }
-    override fun onPause() { telaVisivel = false; if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
+    override fun onPause() { telaVisivel = false; if (::painelReceiver.isInitialized) painelReceiver.ativar(false); if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
     @Deprecated("Android permission callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -734,5 +740,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { if (::painelReceiver.isInitialized) painelReceiver.encerrar(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
 }
