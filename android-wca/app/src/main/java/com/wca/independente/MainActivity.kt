@@ -83,6 +83,8 @@ class MainActivity : Activity() {
     private var abaAtual = 0
     private var selecionarAba: ((Int) -> Unit)? = null
     private var dialogoReceiver: android.app.Dialog? = null
+    private var telaRecebimentos: com.wca.independente.receiver.TelaReceiver? = null
+    private var restaurarRecebimentos = false
     private var trocarAba: ((Boolean) -> Unit)? = null
     private var swipeX = 0f
     private var swipeY = 0f
@@ -137,6 +139,7 @@ class MainActivity : Activity() {
     } catch (_: PackageManager.NameNotFoundException) { false }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restaurarRecebimentos = savedInstanceState?.getBoolean("recebimentos_abertos") == true
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.TOP
@@ -704,6 +707,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         telaVisivel = true
+        if (restaurarRecebimentos) { restaurarRecebimentos = false; abrirRecebimentos() }
+        else telaRecebimentos?.ativar(true)
         if (::avisos.isInitialized) avisos.iniciar()
         timer.removeCallbacks(checarAssistente); timer.post(checarAssistente)
         timer.removeCallbacks(poll); timer.post(poll)
@@ -722,20 +727,28 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xff091922.toInt()) }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((16*density).toInt(), 0, (8*density).toInt(), 0); setBackgroundColor(0xff0d212b.toInt()) }
         bar.addView(TextView(this).apply { text = "RECEBIMENTOS WCA"; textSize = 18f; setTextColor(0xffb5fb2a.toInt()); setTypeface(null, android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(Button(this).apply { text = "FECHAR"; isAllCaps = false; setTextColor(0xff65cee0.toInt()); setOnClickListener { dialog.dismiss() } })
+        bar.addView(TextView(this).apply {
+            text = "×"; textSize = 30f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xff65cee0.toInt()); contentDescription = "Fechar recebimentos"
+            isClickable = true; isFocusable = true; setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams((48*density).toInt(), (48*density).toInt()))
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val body = FrameLayout(this)
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val tela = com.wca.independente.receiver.TelaReceiver(this, body, worker)
         dialog.setContentView(root)
-        dialog.setOnDismissListener { tela.encerrar(); if (dialogoReceiver === dialog) dialogoReceiver = null }
-        dialogoReceiver = dialog
+        dialog.setOnDismissListener { tela.encerrar(); if (dialogoReceiver === dialog) { dialogoReceiver = null; telaRecebimentos = null } }
+        dialogoReceiver = dialog; telaRecebimentos = tela
         dialog.show()
         dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
         tela.ativar(true)
     }
 
-    override fun onPause() { telaVisivel = false; dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
+    override fun onPause() { telaVisivel = false; telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("recebimentos_abertos", dialogoReceiver?.isShowing == true || restaurarRecebimentos)
+        super.onSaveInstanceState(outState)
+    }
     @Deprecated("Android permission callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
