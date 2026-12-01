@@ -89,9 +89,7 @@ class ConfiguracoesApi(private val activity: Activity, private val worker: Execu
         web.addJavascriptInterface(object {
             @JavascriptInterface fun fechar() { if (!salvando.get()) ui { if (!salvando.get()) dialog.dismiss() } }
             @JavascriptInterface fun caixaPostal() { ui {
-                if (dialog.isShowing && !salvando.get()) DialogoWca.Builder(activity).setTitle("Caixa postal")
-                    .setMessage("A configuração ainda está sendo integrada à API independente. Nenhuma configuração foi alterada.")
-                    .setPositiveButton("ENTENDI", null).show()
+                if (dialog.isShowing && !salvando.get()) CaixaPostal(activity, worker).abrir()
             } }
             @JavascriptInterface fun salvar(json: String, restartNow: Boolean) {
                 if (json.length > 32768 || !salvando.compareAndSet(false, true)) return
