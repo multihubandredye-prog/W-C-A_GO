@@ -34,7 +34,7 @@ object IdiomaWca {
         val js = """<script>(function(){const dic=$dados;
 window.wcaIdioma=${JSONObject.quote(idioma(c))};window.wcaTexto=function(s){return dic[s]!==undefined?dic[s]:s};
 function translate(s){const k=s.trim();if(dic[k]===undefined)return s;let a=s.match(/^\s*/)[0],b=s.match(/\s*$/)[0];return a+dic[k]+b}
-const excluir='script,style,textarea,input,.summary,.value,.name,.text,.review-text,.reply,.target,#texto,#reviews,#list,#devices,#contacts,#selectedList,.contact,.device';
+const excluir='script,style,textarea,input,.summary,.value,.name,.text,.review-text,.reply,.target,#texto,#reviews,#list,#app,#devices,#contacts,#selectedList,.contact,.device';
 function aplicar(n){if(n.nodeType===3){let p=n.parentElement;if(!p||p.closest(excluir))return;let v=translate(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v;return}if(n.nodeType!==1)return;if(n.matches(excluir)||n.closest(excluir))return;let w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),r=[];while(w.nextNode())r.push(w.currentNode);r.forEach(aplicar);n.querySelectorAll('[placeholder],[aria-label]').forEach(e=>{if(e.closest(excluir))return;['placeholder','aria-label'].forEach(a=>{let v=e.getAttribute(a);if(v&&dic[v]!==undefined)e.setAttribute(a,dic[v])})})}
 document.addEventListener('DOMContentLoaded',()=>aplicar(document.body));})();</script>"""
         return html.replace("</head>",js+"</head>",ignoreCase=true)

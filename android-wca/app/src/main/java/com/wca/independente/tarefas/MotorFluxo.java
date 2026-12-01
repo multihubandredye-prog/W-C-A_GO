@@ -6,7 +6,7 @@ import java.util.*;
 public final class MotorFluxo {
     private MotorFluxo() {}
     public enum Comparacao { IGUAL, CONTEM, INICIA }
-    public enum Origem { INDIVIDUAL, GRUPO }
+    public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
     public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE, RESPOSTA_ENQUETE }
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE }
 
@@ -98,7 +98,7 @@ public final class MotorFluxo {
     public static Optional<Decisao> avaliar(Fluxo fluxo, Evento evento, String etapaAtual, String enqueteAguardada) {
         if (!fluxo.ativo || evento.enviadoPorMim || evento.id.trim().isEmpty() || evento.conta.trim().isEmpty()
             || evento.conversa.trim().isEmpty() || evento.remetente.trim().isEmpty()
-            || !fluxo.conta.equals(evento.conta) || fluxo.origem != evento.origem) return Optional.empty();
+            || !fluxo.conta.equals(evento.conta) || (fluxo.origem != Origem.AMBOS && fluxo.origem != evento.origem)) return Optional.empty();
         if (etapaAtual == null) {
             if (evento.tipo != fluxo.tipoGatilho) return Optional.empty();
             if (!fluxo.gatilho.isEmpty()) {

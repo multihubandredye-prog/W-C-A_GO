@@ -25,6 +25,9 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     var audioPostalCallback: ((Uri?) -> Unit)? = null
     private val AUDIO_POSTAL_REQUEST = 27051
+    private val MIDIA_TAREFA_REQUEST = 27052
+    private var midiaTarefaCallback: ((Uri?) -> Unit)? = null
+    private var dialogoTarefas: android.app.Dialog? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val avatarWorker = Executors.newSingleThreadExecutor()
     private val imageWorker = Executors.newSingleThreadExecutor()
@@ -185,9 +188,11 @@ class MainActivity : Activity() {
         val installTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "INSTALAÇÃO"); isAllCaps = false }
         val connectTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "CONEXÕES"); isAllCaps = false }
         val receiverTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+        val tasksTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "TAREFAS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
         tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         tabs.addView(receiverTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        tabs.addView(tasksTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         card.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*headerDensity).toInt() })
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
@@ -197,7 +202,8 @@ class MainActivity : Activity() {
             topMargin = (20 * resources.displayMetrics.density).toInt(); bottomMargin = (12 * resources.displayMetrics.density).toInt()
         })
         fun showTab(index: Int) {
-            require(index in 0..2)
+            require(index in 0..3)
+            if (index == 3) { abrirTarefas(); return }
             if (index == 2) { abrirRecebimentos(); return }
             if (index == abaAtual && listOf(panel,connectionPanel)[index].visibility == View.VISIBLE) return
             abaAtual = index; tabConexoes = index == 1
@@ -206,13 +212,13 @@ class MainActivity : Activity() {
             val activePanel = listOf(panel,connectionPanel)[index]
             activePanel.alpha=0f;activePanel.translationY=8f*resources.displayMetrics.density
             activePanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
-            listOf(installTab,connectTab,receiverTab).forEachIndexed { i,button -> button.background=fundoAba(i==index);button.setTextColor(if(i==index) 0xffb5fb2a.toInt() else 0xff6b7f8f.toInt()) }
+            listOf(installTab,connectTab,receiverTab,tasksTab).forEachIndexed { i,button -> button.background=fundoAba(i==index);button.setTextColor(if(i==index) 0xffb5fb2a.toInt() else 0xff6b7f8f.toInt()) }
             if (index == 1 && ::conexoes.isInitialized) conexoes.atualizar(false)
         }
         selecionarAba = { showTab(it) }; trocarAba = { showTab(if(it) 1 else 0) }
-        installTab.background=fundoAba(true);connectTab.background=fundoAba(false);receiverTab.background=fundoAba(false)
-        installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xff6b7f8f.toInt());receiverTab.setTextColor(0xff6b7f8f.toInt())
-        installTab.setOnClickListener { showTab(0) };connectTab.setOnClickListener { showTab(1) };receiverTab.setOnClickListener { showTab(2) }
+        installTab.background=fundoAba(true);connectTab.background=fundoAba(false);receiverTab.background=fundoAba(false);tasksTab.background=fundoAba(false)
+        installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xff6b7f8f.toInt());receiverTab.setTextColor(0xff6b7f8f.toInt());tasksTab.setTextColor(0xff6b7f8f.toInt())
+        installTab.setOnClickListener { showTab(0) };connectTab.setOnClickListener { showTab(1) };receiverTab.setOnClickListener { showTab(2) };tasksTab.setOnClickListener { showTab(3) }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
             this.text = IdiomaWca.t(this@MainActivity, text); textSize = size; setTextColor(color)
             val d = resources.displayMetrics.density
@@ -773,6 +779,30 @@ class MainActivity : Activity() {
         tela.ativar(true)
     }
 
+    private fun abrirTarefas() {
+        if (dialogoTarefas?.isShowing == true || isFinishing || isDestroyed) return
+        val dialog = DialogoAnimado(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val density=resources.displayMetrics.density
+        val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(0xff091922.toInt()) }
+        val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=android.view.Gravity.CENTER_VERTICAL; setPadding((16*density).toInt(),0,(8*density).toInt(),0); setBackgroundColor(0xff0d212b.toInt()) }
+        bar.addView(TextView(this).apply { text=IdiomaWca.t(this@MainActivity,"TAREFAS"); textSize=18f; setTextColor(0xffb5fb2a.toInt()); setTypeface(null,android.graphics.Typeface.BOLD) },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+        bar.addView(TextView(this).apply { text="×"; textSize=30f; gravity=android.view.Gravity.CENTER; setTextColor(0xff65cee0.toInt()); contentDescription=IdiomaWca.t(this@MainActivity,"Fechar tarefas"); isClickable=true; isFocusable=true; setOnClickListener { dialog.dismiss() } },LinearLayout.LayoutParams((48*density).toInt(),(48*density).toInt()))
+        root.addView(bar); val body=FrameLayout(this); root.addView(body,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f))
+        val tela=com.wca.independente.tarefas.TelaTarefas(this,body,worker) { tipo,callback -> escolherMidiaTarefa(tipo,callback) }
+        val moldura=BordaDialogo(this); moldura.addView(root,FrameLayout.LayoutParams(-1,-1)); dialog.setContentView(moldura)
+        dialog.setOnDismissListener { tela.encerrar(); if(dialogoTarefas===dialog) dialogoTarefas=null }
+        dialogoTarefas=dialog; dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT) }
+    }
+    private fun escolherMidiaTarefa(tipo: String, callback: (Uri?) -> Unit) {
+        if (midiaTarefaCallback != null) { callback(null); return }
+        if (tipo !in setOf("image","audio","video")) { callback(null); return }
+        midiaTarefaCallback=callback
+        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("$tipo/*"),MIDIA_TAREFA_REQUEST) }
+        catch (_: Exception) { midiaTarefaCallback=null; callback(null) }
+    }
+
     override fun onPause() { telaVisivel = false; telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("recebimentos_abertos", dialogoReceiver?.isShowing == true || restaurarRecebimentos)
@@ -794,10 +824,11 @@ class MainActivity : Activity() {
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == MIDIA_TAREFA_REQUEST) { val cb=midiaTarefaCallback; midiaTarefaCallback=null; cb?.invoke(if(resultCode==Activity.RESULT_OK) data?.data else null); return }
         if (requestCode == AUDIO_POSTAL_REQUEST) { val cb = audioPostalCallback; audioPostalCallback = null; cb?.invoke(if (resultCode == Activity.RESULT_OK) data?.data else null); return }
         if (resultCode == Activity.RESULT_OK) data?.data?.let {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { dialogoTarefas?.dismiss(); midiaTarefaCallback=null; dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
 }

@@ -79,6 +79,9 @@ object ArmazenamentoFluxos {
                 for (k in 0 until opcoesJson.length()) {
                     val o=opcoesJson.getJSONObject(k); opcoes.add(MotorFluxo.Opcao(texto(o,"resposta",200), texto(o,"destino",80)))
                 }
+                require(acoes.count { it.tipo == MotorFluxo.TipoAcao.ENQUETE } <= 1) { "Cada etapa aceita no máximo uma enquete." }
+                val enquete=acoes.firstOrNull { it.tipo == MotorFluxo.TipoAcao.ENQUETE }
+                if (enquete != null && opcoes.isNotEmpty()) require(opcoes.all { o -> enquete.opcoes.any { it.trim().equals(o.resposta.trim(),true) } }) { "As respostas da etapa devem corresponder às opções da enquete." }
                 etapas.add(MotorFluxo.Etapa(texto(e,"id",80),acoes,opcoes))
             }
             MotorFluxo.Fluxo(id,conta,f.getBoolean("ativo"),origem,tipo,comp,gatilho,inicio,etapas)

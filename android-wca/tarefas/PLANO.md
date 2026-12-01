@@ -5,12 +5,12 @@ Nova aba própria do APK. O gerador Tasker atual baixa `task-project/id_number.p
 
 ## Estado atual
 
-- `MotorFluxo.java`: decisões de grafo e validação de destinos; em atendimento iniciado, voto só avança quando o identificador da enquete corresponde ao que a sessão aguarda. O motor não grava estado nem envia mensagens.
-- `InterpretadorEvento.java`: interpretação conservadora de webhook, exigindo identidade, origem e campos booleanos explícitos; em votação usa `PollVotes` (não a lista completa `PollOptions`) e `OriginalMessageID`. Teste de contrato com amostras sintéticas passou; falta validar com eventos reais de aparelho.
-- `ArmazenamentoFluxos.kt`: implementação privada preliminar de rascunhos com escrita atômica, validação de grafo e cópia privada de mídias selecionadas com limite. Ainda não foi testada no Android nem ligada à interface.
-- `tarefas-editor.html`: protótipo de editor de rascunhos com ações, etapas e opções. Testado isoladamente em DOM; **não foi conectado ao aplicativo nem ao armazenamento**. Conta/conexão estão em campos provisórios, falta seleção de dispositivos, exclusão de fluxo, ordenação de ações e tradução dos novos textos.
+- Aba Tarefas ligada ao editor local, com seleção de conta conectada, etapas, opções e ações; seleção de arquivos Android copia mídias privadas. O armazenamento valida o grafo e grava atomicamente. A interface ainda está em português e algumas ações do editor precisam de refinamento.
+- `MotorFluxo.java` decide navegação e isola configuração por conta e origem. `InterpretadorEvento.java` exige campos de origem explícitos e usa `OriginalMessageID` e `PollVotes` (não `PollOptions`). Testes sintéticos passaram, mas não substituem webhook real.
+- `BancoTarefas.kt`, `LeitorFluxos.kt`, `DespachanteFluxos.kt` e `GerenciadorFluxos.kt` preparam deduplicação persistente, sessões privadas, controle de falhas e envios às rotas da API. A chamada do receiver autenticado está instalada, porém **`EXECUCAO_LIBERADA = false` bloqueia todos os envios automáticos**; a interface salva somente rascunhos inativos.
+- APK debug compilou com sucesso no SDK Android 35. Os testes Python/Java e DOM passaram, mas não houve instalação nem teste em aparelho, nem testes funcionais do banco, mídias e envios reais. APK debug não deve substituir a instalação assinada existente.
 
-**O recurso ainda não é utilizável:** falta a aba integrada, ponte Android do editor e seletor de arquivos, persistência de sessões/duplicatas, despachante, integração receiver, tratamento de falhas e validação real. Não publicar como funcional.
+**Ainda não pronto para publicação:** revisar execução transacional, erros e concorrência, fornecer opção segura de ativação/desativação e painel de atendimentos bloqueados/reset com confirmação, traduzir interface, testar persistência e mídias em Android e verificar envios reais em conta de teste. A execução permanece desabilitada até validação.
 
 ## Dados e fontes examinados
 - Gerador: `task-scenes/gerar-tarefa-envio-wca/README.md`; tarefas efetivas no `task-project/id_number.prj.xml`.
