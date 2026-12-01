@@ -29,7 +29,7 @@ import java.util.concurrent.ExecutorService
 import javax.net.ssl.HttpsURLConnection
 
 /** Apresenta o estado local da licença independentemente das conexões. */
-class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val imageWorker: ExecutorService, private val avatar: (String, String, ImageView, Boolean, (Boolean) -> Unit) -> Unit) {
+class Premium(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val imageWorker: ExecutorService, private val renovar: () -> Unit, private val avatar: (String, String, ImageView, Boolean, (Boolean) -> Unit) -> Unit) {
     private var ultimaLicenca: LicencaLocal.State? = null
     private var ultimaDataExibida: LocalDate? = null
     private var ultimoBloqueio: String? = null
@@ -56,10 +56,23 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         elevation = dp(4).toFloat()
     }
     private val welcome = BoasVindasPremium(activity).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(74)); visibility = View.GONE }
-    private val label = TextView(activity).apply { gravity = Gravity.CENTER; textSize = 17f; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,dp(18)) }
+    private val label = TextView(activity).apply { gravity = Gravity.CENTER; textSize = 17f; setTextColor(0xffb5fb2a.toInt()) }
+    private val linhaValidade = LinearLayout(activity).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL; setPadding(0,0,0,dp(8)) }
+    private val dataValidade = TextView(activity).apply { textSize = 14f; setTextColor(0xffb5fb2a.toInt()) }
+    private val diasValidade = TextView(activity).apply { textSize = 14f; setTextColor(0xffb5fb2a.toInt()) }
+    private var pulso: android.animation.ObjectAnimator? = null
+    private val botaoRenovar = TextView(activity).apply {
+        text = IdiomaWca.t(activity, "RENOVAR PREMIUM"); textSize = 13f; gravity = Gravity.CENTER
+        setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffffe8e9.toInt())
+        setPadding(dp(22),dp(10),dp(22),dp(10))
+        background = GradientDrawable().apply { cornerRadius=dp(10).toFloat(); setColor(0xff51212b.toInt()); setStroke(dp(2).coerceAtLeast(1),0xffff6579.toInt()) }
+        isClickable=true; isFocusable=true; setOnClickListener { renovar() }; visibility=View.GONE
+    }
     init {
         photoWrap.addView(photo); photoWrap.addView(edit)
         box.addView(photoWrap); box.addView(welcome); box.addView(label)
+        linhaValidade.addView(dataValidade); linhaValidade.addView(diasValidade); box.addView(linhaValidade)
+        box.addView(botaoRenovar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity=Gravity.CENTER; bottomMargin=dp(18) })
         render()
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed && !activity.isFinishing) block() }
@@ -96,16 +109,32 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     private fun atualizarValidade(license: LicencaLocal.State?) {
         val hoje = LocalDate.now(); ultimaDataExibida = hoje
         val dias = license?.let { java.time.temporal.ChronoUnit.DAYS.between(hoje, it.expiracao) } ?: 0
-        val sufixo = when { dias < 0 -> "ASSINATURA EXPIRADA"; dias == 0L -> "VENCE HOJE"; dias == 1L -> "1 dia restante"; else -> "$dias dias restantes" }
         val data = license?.expiracao?.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")).orEmpty()
+        val valido = license != null && !license.expired && ultimoBloqueio?.contains("cancelada", true) != true
+        val alerta = valido && license?.tipo == "premium" && dias in 0L..5L
+        val sufixo = when { dias == 0L -> IdiomaWca.t(activity, "VENCE HOJE"); dias == 1L -> IdiomaWca.t(activity, "1 dia restante"); else -> "$dias " + IdiomaWca.t(activity, "dias restantes") }
         label.text = when {
             license == null -> "LICENÇA INDISPONÍVEL · verifique o acesso aos arquivos"
             ultimoBloqueio?.contains("cancelada", true) == true -> "ASSINATURA CANCELADA · ${license.nome}\nRenove para continuar"
             license.expired -> "ASSINATURA EXPIRADA · ${license.nome}\nVenceu em $data"
-            license.tipo == "premium" -> "PREMIUM ATIVO\nVálido até $data · $sufixo"
-            else -> "MODO TESTE · ${license.nome}\nVálido até $data · $sufixo"
+            license.tipo == "premium" -> IdiomaWca.t(activity, "PREMIUM ATIVO")
+            else -> "MODO TESTE · ${license.nome}"
         }
+        linhaValidade.visibility = if (valido) View.VISIBLE else View.GONE
+        dataValidade.text = IdiomaWca.t(activity, "Válido até") + " $data · "
+        diasValidade.text = sufixo
+        diasValidade.setTextColor(if (alerta) 0xffff6878.toInt() else 0xffb5fb2a.toInt())
+        diasValidade.paintFlags = if (alerta) diasValidade.paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG else diasValidade.paintFlags and android.graphics.Paint.UNDERLINE_TEXT_FLAG.inv()
+        botaoRenovar.visibility = if (license != null && license.tipo == "premium" && dias <= 5L) View.VISIBLE else View.GONE
+        if (alerta && IdiomaWca.animacoes(activity)) {
+            if (pulso == null) pulso = android.animation.ObjectAnimator.ofPropertyValuesHolder(diasValidade,
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.09f, 1f),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.09f, 1f)).apply {
+                duration=2200; repeatCount=android.animation.ValueAnimator.INFINITE; start()
+            }
+        } else { pulso?.cancel(); pulso=null; diasValidade.scaleX=1f; diasValidade.scaleY=1f }
     }
+    fun encerrar() { pulso?.cancel(); pulso=null }
     fun atualizarPrincipalSeNecessario() {
         if (!custom.isFile && ativoAgora()) {
             val phone = RegistroDispositivos.telefonePrincipal(activity.applicationContext)

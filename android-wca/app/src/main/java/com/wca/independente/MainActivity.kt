@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         val conteudo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         root.addView(conteudo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (20 * resources.displayMetrics.density).toInt() })
         val premiumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; conteudo.addView(premiumPanel)
-        premium = Premium(this, premiumPanel, avatarWorker, imageWorker) { id, jid, photo, force, done ->
+        premium = Premium(this, premiumPanel, avatarWorker, imageWorker, { solicitarPremium() }) { id, jid, photo, force, done ->
             if (::conexoes.isInitialized) conexoes.carregarAvatar(id, jid, photo, force, done) else done(false)
         }
         val card = CartaoAnimado(this); conteudo.addView(card)
@@ -872,5 +872,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { dialogoEditorPerfil?.dismiss(); dialogoListaPerfis?.dismiss(); telaTarefas?.encerrar(); telaTarefas=null; midiaTarefaCallback=null; dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { if (::premium.isInitialized) premium.encerrar(); dialogoEditorPerfil?.dismiss(); dialogoListaPerfis?.dismiss(); telaTarefas?.encerrar(); telaTarefas=null; midiaTarefaCallback=null; dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
 }

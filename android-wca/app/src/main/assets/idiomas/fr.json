@@ -258,7 +258,7 @@
   "R$ 400,00": "400,00 R$",
   "REINICIAR": "RÉINITIALISER",
   "REMOVER": "RETIRER",
-  "RENOVAR PREMIUM": "RENOUVELER LA PREMIUM",
+  "RENOVAR PREMIUM": "RENOUVELER PREMIUM",
   "RESETAR": "RÉINITIALISER",
   "Recusada automaticamente": "Refusé automatiquement",
   "Reinstalando API…": "Réinstallation de l'API…",
@@ -681,5 +681,10 @@
   "Alterações no perfil": "Modifications du profil",
   "Deseja salvar antes de sair?": "Enregistrer avant de quitter ?",
   "SALVAR E SAIR": "ENREGISTRER ET QUITTER",
-  "DESCARTAR": "IGNORER"
+  "DESCARTAR": "IGNORER",
+  "Válido até": "Valable jusqu’au",
+  "1 dia restante": "1 jour restant",
+  "dias restantes": "jours restants",
+  "VENCE HOJE": "EXPIRE AUJOURD’HUI",
+  "PREMIUM ATIVO": "PREMIUM ACTIF"
 }

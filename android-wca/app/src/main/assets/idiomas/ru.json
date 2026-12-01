@@ -306,7 +306,7 @@
   "R$ 400,00": "400,00 реалов",
   "REINICIAR": "СБРОС",
   "REMOVER": "УДАЛИТЬ",
-  "RENOVAR PREMIUM": "ПРОДЛЕНИЕ ПРЕМИУМА",
+  "RENOVAR PREMIUM": "ПРОДЛИТЬ PREMIUM",
   "RESETAR": "СБРОС",
   "Recusada automaticamente": "Автоматически отклонено",
   "Reinstalando API…": "Переустановка API…",
@@ -681,5 +681,10 @@
   "Alterações no perfil": "Изменения профиля",
   "Deseja salvar antes de sair?": "Сохранить перед выходом?",
   "SALVAR E SAIR": "СОХРАНИТЬ И ВЫЙТИ",
-  "DESCARTAR": "ОТМЕНИТЬ ИЗМЕНЕНИЯ"
+  "DESCARTAR": "ОТМЕНИТЬ ИЗМЕНЕНИЯ",
+  "Válido até": "Действует до",
+  "1 dia restante": "Остался 1 день",
+  "dias restantes": "дней осталось",
+  "VENCE HOJE": "ИСТЕКАЕТ СЕГОДНЯ",
+  "PREMIUM ATIVO": "PREMIUM АКТИВЕН"
 }

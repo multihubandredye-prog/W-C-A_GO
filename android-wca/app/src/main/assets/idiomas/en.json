@@ -681,5 +681,10 @@
   "Alterações no perfil": "Profile changes",
   "Deseja salvar antes de sair?": "Save before leaving?",
   "SALVAR E SAIR": "SAVE AND EXIT",
-  "DESCARTAR": "DISCARD"
+  "DESCARTAR": "DISCARD",
+  "Válido até": "Valid until",
+  "1 dia restante": "1 day remaining",
+  "dias restantes": "days remaining",
+  "VENCE HOJE": "EXPIRES TODAY",
+  "PREMIUM ATIVO": "PREMIUM ACTIVE"
 }
