@@ -638,5 +638,13 @@
   "Atualizar contas": "Refresh accounts",
   "Indisponível para o tipo de conversa ou tarefa escolhido.": "Unavailable for the selected conversation or task type.",
   "Lista de contatos e grupos": "Contact and group list",
-  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Available tabs depend on the conversation or task type."
+  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Available tabs depend on the conversation or task type.",
+  "Remover opção": "Remove option",
+  "Qualquer mensagem": "Any message",
+  "Texto específico": "Specific text",
+  "Boas-vindas": "Welcome",
+  "Quando eu receber": "When I receive",
+  "Inatividade em horas": "Inactivity in hours",
+  "Informe inatividade de 1 a 720 horas.": "Enter an inactivity period from 1 to 720 hours.",
+  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Replies to the first observed message and then only after the conversation has been inactive for the specified period. The API must be active to observe activity."
 }

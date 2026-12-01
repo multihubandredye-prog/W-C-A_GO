@@ -100,6 +100,7 @@ object ArmazenamentoFluxos {
             require(!f.has("repetirGatilho") || f.opt("repetirGatilho") is Boolean)
             val origem = MotorFluxo.Origem.valueOf(texto(f, "origem", 20))
             val tipo = MotorFluxo.TipoEvento.valueOf(texto(f, "tipoGatilho", 30))
+            if(tipo==MotorFluxo.TipoEvento.BOAS_VINDAS) { val h=f.opt("horasInatividade"); require(h is Int && h in 1..720) { "Informe inatividade de 1 a 720 horas." } }
             if(tipo==MotorFluxo.TipoEvento.HORARIO) {
                 val modo=f.optString("modoAgendamento","SEMANAL");require(modo in setOf("SEMANAL","UNICA"))
                 if(modo=="UNICA") { val data=java.time.LocalDate.parse(texto(f,"dataAgendada",10));val hora=java.time.LocalTime.parse(texto(f,"horaAgendada",5));val offsets=java.time.ZoneId.systemDefault().rules.getValidOffsets(data.atTime(hora));require(offsets.isNotEmpty()) { "Horário inexistente neste fuso." } }

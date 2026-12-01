@@ -38,7 +38,7 @@ object GerenciadorFluxos {
         override fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao) = DespachanteFluxos.enviar(c,config,chat,acao)
     }
     @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L) {
-        if (e.tipo != MotorFluxo.TipoEvento.TEXTO) return // nesta versão apenas gatilhos de texto
+        if (e.tipo !in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.ENQUETE)) return
         val configs=LeitorFluxos.ler(c); val dbh=banco(c); val db=dbh.writableDatabase
         var cfg: LeitorFluxos.Config?=null; var decisao: MotorFluxo.Decisao?=null
         db.beginTransaction()
@@ -47,6 +47,8 @@ object GerenciadorFluxos {
             db.delete("eventos","recebido < ?",arrayOf((now-24*60*60_000L).toString()))
             db.delete("enviadas","criado < ?",arrayOf((now-24*60*60_000L).toString()))
             if (!dbh.registrarEvento(db,e,now)) { db.setTransactionSuccessful(); return }
+            val ultimaAtividade=dbh.registrarAtividade(db,e)
+            fun permiteBoas(f: LeitorFluxos.Config): Boolean = f.fluxo.tipoGatilho!=MotorFluxo.TipoEvento.BOAS_VINDAS || ultimaAtividade==null || (e.instante>ultimaAtividade && e.instante-ultimaAtividade>=f.horasInatividade*3_600_000L)
             if (e.enviadoPorMim && dbh.ehEnviada(db,e)) { db.setTransactionSuccessful(); return }
             var session=dbh.sessao(db,e)
             if (session!=null && session.estado=="AGUARDANDO" && now-session.atualizado>24*60*60_000L) { dbh.remover(db,e);session=null }
@@ -55,10 +57,10 @@ object GerenciadorFluxos {
                 cfg=configs.firstOrNull { it.fluxo.id==session.fluxo && it.fluxo.ativo && it.textoSomente() && it.revisao==session.revisao }
                 if (cfg==null) { dbh.guardar(db,e,session.fluxo,session.revisao,session.etapa,session.enquete,"BLOQUEADO");db.setTransactionSuccessful();return }
                 if(!cfg.horarioPermite(e.instante) || !cfg.origemPermite(e)) { db.setTransactionSuccessful();return }
-                decisao=if(cfg.fluxo.repetirGatilho) MotorFluxo.avaliar(cfg.fluxo,e,null,null).orElse(null) else null
+                decisao=if(cfg.fluxo.repetirGatilho && permiteBoas(cfg)) MotorFluxo.avaliar(cfg.fluxo,e,null,null).orElse(null) else null
                 if(decisao==null) decisao=MotorFluxo.avaliar(cfg.fluxo,e,session.etapa,session.enquete).orElse(null)
             } else {
-                val matches=configs.filter { it.textoSomente() && it.horarioPermite(e.instante) && it.origemPermite(e) }.mapNotNull { f -> MotorFluxo.avaliar(f.fluxo,e,null,null).orElse(null)?.let { f to it } }
+                val matches=configs.filter { it.textoSomente() && it.horarioPermite(e.instante) && it.origemPermite(e) && permiteBoas(it) }.mapNotNull { f -> MotorFluxo.avaliar(f.fluxo,e,null,null).orElse(null)?.let { f to it } }
                 if (matches.size==1) { cfg=matches[0].first;decisao=matches[0].second }
             }
             val config=cfg;val next=decisao

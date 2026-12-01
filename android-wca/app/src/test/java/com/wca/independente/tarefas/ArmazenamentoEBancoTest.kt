@@ -167,7 +167,7 @@ class ArmazenamentoEBancoTest {
         c.deleteDatabase("atendimentos-wca.db")
         c.getDatabasePath("antigo.db").renameTo(c.getDatabasePath("atendimentos-wca.db"))
         val b=BancoTarefas(c);val db=b.writableDatabase
-        assertEquals(4,db.version)
+        assertEquals(5,db.version)
         assertEquals(1,android.database.DatabaseUtils.longForQuery(db,"SELECT count(*) FROM eventos",null))
         assertEquals(1,android.database.DatabaseUtils.longForQuery(db,"SELECT count(*) FROM sessoes",null))
         b.reservarEnvio(db,"a","b");b.confirmarEnvio(db,"a","b","m2");b.close()
@@ -227,7 +227,7 @@ class ArmazenamentoEBancoTest {
         b.recuperarInterrompidos();assertEquals("BLOQUEADO",b.estadoOcorrencia("p1","rev1",1000));assertEquals("CONCLUIDO",b.estadoOcorrencia("p1","rev1",2000))
         b.close();val reaberto=BancoTarefas(c);assertFalse(reaberto.reservarOcorrencia("p1","rev1",1000));assertTrue(reaberto.reservarOcorrencia("p1","rev2",1000));reaberto.close()
     }
-    @Test fun migraBancoV3ParaV4SemApagarDados() {
+    @Test fun migraBancoV3ParaV5SemApagarDados() {
         val db=c.openOrCreateDatabase("atendimentos-wca.db",0,null)
         db.execSQL("CREATE TABLE eventos (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, evento TEXT NOT NULL, recebido INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor,evento))")
         db.execSQL("INSERT INTO eventos VALUES ('a','b','c','m',1)")
@@ -235,7 +235,7 @@ class ArmazenamentoEBancoTest {
         db.execSQL("CREATE TABLE enviadas (conta TEXT NOT NULL, conversa TEXT NOT NULL, mensagem TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,mensagem))")
         db.execSQL("CREATE TABLE reservas_envio (conta TEXT NOT NULL, conversa TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(conta,conversa))")
         db.version=3;db.close()
-        val b=BancoTarefas(c);assertEquals(4,b.readableDatabase.version);assertEquals(1,android.database.DatabaseUtils.longForQuery(b.readableDatabase,"SELECT count(*) FROM eventos",null));assertTrue(b.reservarOcorrencia("perfil","rev",1));b.close()
+        val b=BancoTarefas(c);assertEquals(5,b.readableDatabase.version);assertEquals(1,android.database.DatabaseUtils.longForQuery(b.readableDatabase,"SELECT count(*) FROM eventos",null));assertTrue(b.reservarOcorrencia("perfil","rev",1));b.close()
     }
 
     @Test fun agendaExecutaUmaVezEBloqueiaOcorrenciaRepetida() {
@@ -294,4 +294,25 @@ class ArmazenamentoEBancoTest {
         dir.resolve("fluxos.json").writeText(j.toString());outro.put("nome","Suporte");ArmazenamentoFluxos.salvar(c,j.toString());assertEquals("Suporte",JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos").getJSONObject(1).getString("nome"))
     }
 
+    @Test fun boasVindasRespeitaInatividadePorConversaEQualquerMensagem() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0)
+        f.put("tipoGatilho","BOAS_VINDAS").put("gatilho","").put("horasInatividade",24).put("ativo",true)
+        ArmazenamentoFluxos.salvar(c,j.toString());val envios=mutableListOf<String>()
+        val fake=object: GerenciadorFluxos.Transporte { override fun verificar(c:Context,config:LeitorFluxos.Config) {} ;override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { envios.add(chat);return "saida-"+envios.size } }
+        fun msg(id:String,h:Long,chat:String="123@s.whatsapp.net",tipo:MotorFluxo.TipoEvento=MotorFluxo.TipoEvento.TEXTO,own:Boolean=false)=MotorFluxo.Evento("5511999999999",chat,"123@s.whatsapp.net",id,MotorFluxo.Origem.INDIVIDUAL,tipo,own,"oi",emptyList(),"",h*3600000)
+        GerenciadorFluxos.processar(c,msg("1",1),fake,0);assertEquals(1,envios.size)
+        GerenciadorFluxos.processar(c,msg("2",2,tipo=MotorFluxo.TipoEvento.IMAGEM),fake,0)
+        GerenciadorFluxos.processar(c,msg("3",25),fake,0);assertEquals(1,envios.size)
+        GerenciadorFluxos.processar(c,msg("4",49),fake,0);assertEquals(2,envios.size)
+        GerenciadorFluxos.processar(c,msg("4",49),fake,0);assertEquals(2,envios.size)
+        GerenciadorFluxos.processar(c,msg("5",50,own=true),fake,0)
+        GerenciadorFluxos.processar(c,msg("6",74),fake,0);assertEquals(3,envios.size)
+        GerenciadorFluxos.processar(c,msg("7",75,chat="456@s.whatsapp.net"),fake,0);assertEquals(4,envios.size)
+        f.put("tipoGatilho","QUALQUER");ArmazenamentoFluxos.salvar(c,j.toString())
+        GerenciadorFluxos.processar(c,msg("8",76,tipo=MotorFluxo.TipoEvento.AUDIO),fake,0);assertEquals(5,envios.size)
+    }
+    @Test fun boasVindasRecusaIntervaloInvalido() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("tipoGatilho","BOAS_VINDAS").put("gatilho","").put("horasInatividade",0)
+        try { ArmazenamentoFluxos.salvar(c,j.toString());fail("intervalo inválido aceito") } catch (_:IllegalArgumentException) {}
+    }
 }

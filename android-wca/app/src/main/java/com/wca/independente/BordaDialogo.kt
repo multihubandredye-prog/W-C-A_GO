@@ -21,7 +21,7 @@ class BordaDialogo(context: Context) : FrameLayout(context) {
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(t: Long) {
             if (!running) return
-            if (t - last >= 30_000_000L) { last=t; angle=(t%6_000_000_000L)*360f/6_000_000_000f; invalidate() }
+            if (t - last >= 30_000_000L) { last=t; angle=(t%4_000_000_000L)*360f/6_000_000_000f; invalidate() }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }

@@ -638,5 +638,13 @@
   "Atualizar contas": "Обновить аккаунты",
   "Indisponível para o tipo de conversa ou tarefa escolhido.": "Недоступно для выбранного типа чата или задачи.",
   "Lista de contatos e grupos": "Список контактов и групп",
-  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Доступные вкладки зависят от типа чата или задачи."
+  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Доступные вкладки зависят от типа чата или задачи.",
+  "Remover opção": "Удалить вариант",
+  "Qualquer mensagem": "Любое сообщение",
+  "Texto específico": "Определённый текст",
+  "Boas-vindas": "Приветствие",
+  "Quando eu receber": "При получении",
+  "Inatividade em horas": "Бездействие в часах",
+  "Informe inatividade de 1 a 720 horas.": "Укажите период бездействия от 1 до 720 часов.",
+  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Отвечает на первое отслеженное сообщение, а затем только после периода отсутствия сообщений в чате. Для отслеживания активности API должен быть включён."
 }

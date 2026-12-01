@@ -6,12 +6,13 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Diário privado: uma ação marcada como iniciada nunca é repetida após resultado incerto. */
-class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimentos-wca.db",null,4) {
+class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimentos-wca.db",null,5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE eventos (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, evento TEXT NOT NULL, recebido INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor,evento))")
         criarEnviadas(db)
         criarReservas(db)
         criarOcorrencias(db)
+        criarAtividade(db)
         db.execSQL("CREATE TABLE sessoes (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, fluxo TEXT NOT NULL, revisao TEXT NOT NULL, etapa TEXT NOT NULL, enquete TEXT NOT NULL, estado TEXT NOT NULL, atualizado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor))")
     }
     private fun criarEnviadas(db: SQLiteDatabase) {
@@ -23,11 +24,18 @@ class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimen
     private fun criarOcorrencias(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE agenda_ocorrencias (perfil TEXT NOT NULL, revisao TEXT NOT NULL, instante INTEGER NOT NULL, estado TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(perfil,revisao,instante))")
     }
+    private fun criarAtividade(db: SQLiteDatabase) { db.execSQL("CREATE TABLE atividade_conversas (conta TEXT NOT NULL, conversa TEXT NOT NULL, instante INTEGER NOT NULL, PRIMARY KEY(conta,conversa))") }
+    fun registrarAtividade(db: SQLiteDatabase,e: MotorFluxo.Evento): Long? {
+        val anterior=db.rawQuery("SELECT instante FROM atividade_conversas WHERE conta=? AND conversa=?",arrayOf(e.conta,e.conversa)).use { if(it.moveToFirst()) it.getLong(0) else null }
+        if(anterior==null || e.instante>anterior) { val v=ContentValues().apply { put("conta",e.conta);put("conversa",e.conversa);put("instante",e.instante) }; check(db.insertWithOnConflict("atividade_conversas",null,v,SQLiteDatabase.CONFLICT_REPLACE)!=-1L) }
+        return anterior
+    }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        require(oldVersion in 1..3 && newVersion == 4) { "Migração não suportada; dados preservados." }
+        require(oldVersion in 1..4 && newVersion == 5) { "Migração não suportada; dados preservados." }
         if (oldVersion == 1) criarEnviadas(db)
         if (oldVersion <= 2) criarReservas(db)
         if (oldVersion <= 3) criarOcorrencias(db)
+        if (oldVersion <= 4) criarAtividade(db)
     }
     /** Reserva durável anterior a qualquer envio; duplicatas ou retomadas incertas não são executadas. */
     fun reservarOcorrencia(perfil: String, revisao: String, instante: Long): Boolean {

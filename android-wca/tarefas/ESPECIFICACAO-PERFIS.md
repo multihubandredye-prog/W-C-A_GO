@@ -75,3 +75,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev57 — seleção de contatos e grupos
 - O seletor de origens ou destinatários usa abas de contatos e grupos, com listas roláveis limitadas visualmente a cerca de dez linhas e carregamento progressivo dos itens filtrados. O botão Concluir permanece fixo; o Voltar do Android descarta alterações ainda não concluídas.
 - As abas incompatíveis com o tipo de conversa ou tarefa são mostradas desabilitadas, sem inventar destinatários nem mudar o tipo escolhido. As seleções são preservadas entre abas, pesquisas, atualizações de catálogo e falhas.
+
+### Prévia dev58 — apresentação e boas-vindas
+- Tarefas são recolhíveis individualmente; a recém-criada abre para edição. Os cartões de perfis foram compactados, o marcador textual de conta principal foi retirado e as ajudas fecham ao tocar fora.
+- Gatilhos incluem texto específico, qualquer mensagem reconhecida, boas-vindas e horário. Boas-vindas usa, por padrão, 24 horas sem mensagens observadas naquela conta e conversa, configuráveis entre 1 e 720 horas. A atividade inclui mensagens próprias e os tipos de mensagem reconhecidos. O histórico começa com a instalação/atualização e só registra eventos recebidos enquanto a API está ativa; não é uma consulta ao histórico do WhatsApp. Atividade perdida por desconexão ou eventos não reconhecidos pode não ser considerada. LID e JID alternativos podem ser contados separadamente.

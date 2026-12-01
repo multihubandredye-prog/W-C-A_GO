@@ -7,7 +7,7 @@ public final class MotorFluxo {
     private MotorFluxo() {}
     public enum Comparacao { IGUAL, CONTEM, INICIA }
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
-    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE, RESPOSTA_ENQUETE, HORARIO }
+    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE, RESPOSTA_ENQUETE, HORARIO, QUALQUER, BOAS_VINDAS }
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE }
 
     public static final class Acao {
@@ -72,6 +72,7 @@ public final class MotorFluxo {
             this.comparacao = Objects.requireNonNull(comparacao); this.gatilho = Objects.requireNonNull(gatilho).trim();
             this.inicio = Objects.requireNonNull(inicio);
             if (id.trim().isEmpty() || conta.trim().isEmpty() || inicio.trim().isEmpty()) throw new IllegalArgumentException("Identificação incompleta");
+            if ((tipoGatilho == TipoEvento.QUALQUER || tipoGatilho == TipoEvento.BOAS_VINDAS) && !this.gatilho.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
             if (tipoGatilho == TipoEvento.TEXTO && this.gatilho.isEmpty()) throw new IllegalArgumentException("Gatilho vazio");
             Map<String, Etapa> mapa = new LinkedHashMap<>();
             for (Etapa etapa : etapas) if (mapa.put(etapa.id, etapa) != null) throw new IllegalArgumentException("Etapa repetida");
@@ -121,7 +122,9 @@ public final class MotorFluxo {
             || evento.conversa.trim().isEmpty() || evento.remetente.trim().isEmpty()
             || !fluxo.conta.equals(evento.conta) || (fluxo.origem != Origem.AMBOS && fluxo.origem != evento.origem)) return Optional.empty();
         if (etapaAtual == null) {
-            if (evento.tipo != fluxo.tipoGatilho) return Optional.empty();
+            if (fluxo.tipoGatilho == TipoEvento.QUALQUER || fluxo.tipoGatilho == TipoEvento.BOAS_VINDAS) {
+                if (!EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.ENQUETE).contains(evento.tipo)) return Optional.empty();
+            } else if (evento.tipo != fluxo.tipoGatilho) return Optional.empty();
             if (!fluxo.gatilho.isEmpty()) {
                 boolean corresponde = evento.tipo == TipoEvento.RESPOSTA_ENQUETE
                     ? evento.escolhasEnquete.stream().anyMatch(x -> compara(x, fluxo.gatilho, fluxo.comparacao))

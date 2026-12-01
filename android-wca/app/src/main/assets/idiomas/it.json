@@ -638,5 +638,13 @@
   "Atualizar contas": "Aggiorna account",
   "Indisponível para o tipo de conversa ou tarefa escolhido.": "Non disponibile per il tipo di conversazione o attività scelto.",
   "Lista de contatos e grupos": "Elenco contatti e gruppi",
-  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Le schede disponibili dipendono dal tipo di conversazione o attività."
+  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Le schede disponibili dipendono dal tipo di conversazione o attività.",
+  "Remover opção": "Rimuovi opzione",
+  "Qualquer mensagem": "Qualsiasi messaggio",
+  "Texto específico": "Testo specifico",
+  "Boas-vindas": "Benvenuto",
+  "Quando eu receber": "Quando ricevo",
+  "Inatividade em horas": "Inattività in ore",
+  "Informe inatividade de 1 a 720 horas.": "Inserisci un periodo di inattività da 1 a 720 ore.",
+  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Risponde al primo messaggio osservato e poi solo dopo il periodo di inattività della conversazione. L’API deve essere attiva per rilevare l’attività."
 }
