@@ -14,6 +14,7 @@ object PremiumOnline {
         val connection = URL(BASE + path).openConnection() as HttpURLConnection
         connection.connectTimeout = 10000; connection.readTimeout = 20000; connection.instanceFollowRedirects = false
         connection.setRequestProperty("Accept", "application/json")
+        if (body == null) { connection.useCaches = false; connection.setRequestProperty("Cache-Control", "no-cache") }
         if (body != null) {
             connection.requestMethod = "POST"; connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -59,7 +60,7 @@ object PremiumOnline {
     /** Consulta somente leitura. Versões do servidor podem não informar registered. */
     fun consultarRenovacao(context: Context, telefone: String): JSONObject {
         require(telefone.length in 10..15 && telefone == RegistroDispositivos.telefonePrincipal(context)) { "O número principal mudou." }
-        val resposta = call("/api?phone=$telefone")
+        val resposta = call("/api?phone=$telefone&_=${System.currentTimeMillis()}")
         check(telefone == RegistroDispositivos.telefonePrincipal(context)) { "O número principal mudou." }
         val status = resposta.optString("status").lowercase()
         check(status in listOf("premium", "expired", "cancelled", "pending_activation", "teste")) { "Resposta do servidor não reconhecida." }

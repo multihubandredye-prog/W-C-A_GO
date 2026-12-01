@@ -29,10 +29,10 @@ class RenovacaoPremium(private val activity: Activity, private val phone: String
         val lista = data.optJSONArray("pendingRequests")
         if (lista != null) for (i in lista.length()-1 downTo 0) {
             val p = lista.optJSONObject(i) ?: continue
-            if (p.optString("status", "pending_activation") == "pending_activation") return p
+            return p
         }
         val item = data.optJSONObject("pendingRequest")
-        if (item != null && item.optString("status", "pending_activation") == "pending_activation") return item
+        if (item != null && item.optString("status") == "pending_activation") return item
         return if (data.optString("status") == "pending_activation") data else null
     }
     fun abrir() {
@@ -59,13 +59,17 @@ class RenovacaoPremium(private val activity: Activity, private val phone: String
                     val pending = pendente(data)
                     val serverName = data.optString("nome").ifBlank { data.optString("name") }.trim().take(100)
                         .takeUnless { it.equals("Teste", true) || it.equals("Premium", true) || it == "null" }.orEmpty()
+                    // A Central não exige registered. Seu servidor só inclui pendingRequests
+                    // quando há pendências; o status teste isolado também pode ser fallback de erro.
+                    val uncertain = pending == null && data.optString("status").equals("teste", true) && !data.has("registered")
                     val message = if (pending != null) {
-                        val plan = pending.optString("requestedPlan").take(50)
-                        val amount = pending.optString("requestedAmount").take(40)
-                        "Já existe um pedido pendente" + if (plan.isNotBlank()) ": $plan${if (amount.isNotBlank()) " · $amount" else ""}. Aguarde o retorno do desenvolvedor." else ". Aguarde o retorno do desenvolvedor."
-                    } else if (!data.has("registered")) "Consulta concluída, mas o servidor não confirmou se há pedidos pendentes. Confira seus pedidos anteriores antes de enviar."
-                    else "Nenhum pedido pendente encontrado."
-                    JSONObject().put("name", serverName).put("pending", pending != null).put("uncertain", pending == null && !data.has("registered")).put("error", false).put("message", message)
+                        val plan = pending.optString("requestedPlan").ifBlank { pending.optString("plan") }.take(50)
+                        val amount = pending.optString("requestedAmount").ifBlank { pending.optString("amount") }.take(40)
+                        val whenSent = pending.optString("lastRequestAtBR").take(50)
+                        "Já existe um pedido para este número." + (if (plan.isNotBlank()) "\nPlano: $plan" else "") + (if (amount.isNotBlank()) " · $amount" else "") + (if (whenSent.isNotBlank()) "\nEnviado em: $whenSent" else "") + "\nAguarde o retorno do desenvolvedor."
+                    } else if (uncertain) "Não foi possível confirmar os pedidos pendentes. Confira seus pedidos anteriores antes de enviar."
+                    else ""
+                    JSONObject().put("name", serverName).put("pending", pending != null).put("uncertain", uncertain).put("error", false).put("message", message)
                 }.getOrElse { JSONObject().put("name", "").put("pending", false).put("error", true).put("message", "Não foi possível consultar os pedidos. Tente novamente antes de enviar.") }
                 consultando.set(false)
                 podeEnviar = !result.optBoolean("error") && !result.optBoolean("pending")

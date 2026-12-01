@@ -8,8 +8,9 @@ const plans=[0,1,2,3].map(i=>{let b=el('plan'+i);b.dataset.index=String(i);retur
 const doc={getElementById:el,querySelectorAll:()=>plans,body:el('body')};
 let consultaCount=0, sent=0;
 const context={document:doc,TextDecoder,Uint8Array,atob:s=>Buffer.from(s,'base64').toString('binary'), PremiumForm:{consultar(){consultaCount++},enviar(){sent++},fechar(){}}};vm.createContext(context);vm.runInContext(script,context);
-vm.runInContext('consulta({name:"Nome servidor", message:"Resposta", uncertain:true, error:false, pending:false})',context);
-assert.equal(el('name').value,'Nome servidor');assert(el('status').className.includes('warning'));
+vm.runInContext('consulta({name:"Nome servidor", message:"", uncertain:false, error:false, pending:false})',context);
+assert.equal(el('name').value,'Nome servidor');assert.equal(el('status').style.display,'none');
+vm.runInContext('consulta({message:"Resposta inconclusiva", uncertain:true, error:false, pending:false})',context);assert(el('status').className.includes('warning'));assert.equal(el('status').style.display,'block');
 plans[0].onclick();assert.equal(el('continue').disabled,false);
 el('name').value='Nome digitado';el('name').oninput();vm.runInContext('consulta({name:"Outro", message:"Resposta", error:false, pending:false})',context);assert.equal(el('name').value,'Nome digitado');
 vm.runInContext('consulta({message:"Pendente", pending:true, error:false})',context);assert.equal(el('continue').disabled,true);

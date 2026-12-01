@@ -6,10 +6,11 @@ class RenovacaoPremiumTest(unittest.TestCase):
         net=(BASE/'java/com/wca/independente/PremiumOnline.kt').read_text()
         screen=(BASE/'java/com/wca/independente/RenovacaoPremium.kt').read_text()
         html=(BASE/'assets/renovacao-premium.html').read_text()
-        self.assertIn('call("/api?phone=$telefone")',net)
+        self.assertIn('call("/api?phone=$telefone&_=${System.currentTimeMillis()}")',net)
         self.assertIn('if (resposta.has("registered"))',net)
         self.assertIn('!data.has("registered")',screen)
-        self.assertIn('não confirmou se há pedidos pendentes',screen)
+        self.assertIn('equals("teste", true) && !data.has("registered")',screen)
+        self.assertNotIn('Consulta concluída, mas o servidor não confirmou',screen)
         for part in ('pendingRequests','pendingRequest','pendente(latest) == null','telefoneEsperado','consultarRenovacao'):
             self.assertIn(part,screen+net)
         self.assertIn('if(d.name&&!dirty)',html)
