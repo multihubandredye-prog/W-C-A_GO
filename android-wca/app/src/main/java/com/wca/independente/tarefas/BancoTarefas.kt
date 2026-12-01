@@ -70,12 +70,13 @@ class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimen
         val v=ContentValues().apply { put("conta",e.conta);put("conversa",e.conversa);put("mensagem",id);put("criado",System.currentTimeMillis()) }
         check(db.insertWithOnConflict("enviadas",null,v,SQLiteDatabase.CONFLICT_IGNORE)!=-1L) { "Identificador de envio repetido." }
     }
-    fun ehEnviada(db: SQLiteDatabase,e: MotorFluxo.Evento): Boolean {
-        db.rawQuery("SELECT 1 FROM enviadas WHERE conta=? AND mensagem=?",arrayOf(e.conta,e.id)).use { if(it.moveToFirst())return true }
-        db.rawQuery("SELECT 1 FROM reservas_envio WHERE conta=?",arrayOf(e.conta)).use { if(it.moveToFirst())return true }
-        // Falha ou interrupção antes de se conhecer o ID: não arriscar eco em loop no mesmo chat.
-        db.rawQuery("SELECT 1 FROM sessoes WHERE conta=? AND conversa=? AND estado IN ('EXECUTANDO','BLOQUEADO') LIMIT 1",arrayOf(e.conta,e.conversa)).use { return it.moveToFirst() }
+    fun motivoEco(db: SQLiteDatabase,e: MotorFluxo.Evento): String? {
+        db.rawQuery("SELECT 1 FROM enviadas WHERE conta=? AND mensagem=?",arrayOf(e.conta,e.id)).use { if(it.moveToFirst())return "ECO_CONHECIDO" }
+        db.rawQuery("SELECT 1 FROM reservas_envio WHERE conta=?",arrayOf(e.conta)).use { if(it.moveToFirst())return "RESERVA_PENDENTE" }
+        db.rawQuery("SELECT 1 FROM sessoes WHERE conta=? AND conversa=? AND estado IN ('EXECUTANDO','BLOQUEADO') LIMIT 1",arrayOf(e.conta,e.conversa)).use { if(it.moveToFirst())return "CONVERSA_BLOQUEADA" }
+        return null
     }
+    fun ehEnviada(db: SQLiteDatabase,e: MotorFluxo.Evento): Boolean = motivoEco(db,e)!=null
     data class Sessao(val fluxo: String,val revisao: String,val etapa: String,val enquete: String,val estado: String,val atualizado: Long)
     fun sessao(db: SQLiteDatabase,e: MotorFluxo.Evento): Sessao? {
         db.rawQuery("SELECT fluxo,revisao,etapa,enquete,estado,atualizado FROM sessoes WHERE conta=? AND conversa=? AND autor=?", arrayOf(e.conta,e.conversa,e.remetente)).use { c ->

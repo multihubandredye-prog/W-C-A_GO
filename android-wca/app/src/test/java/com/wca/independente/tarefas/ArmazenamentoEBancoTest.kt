@@ -330,4 +330,26 @@ class ArmazenamentoEBancoTest {
         GerenciadorFluxos.processar(c,propria("3"),fake,0);assertEquals(2,chamadas.size)
         val banco=BancoTarefas(c);assertEquals("BLOQUEADO",banco.sessao(banco.readableDatabase,propria("3"))?.estado);banco.close()
     }
+    @Test fun diagnosticoDistingueProtecoesEEnviosSemAlterarBloqueios() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true).put("incluirProprias",true);ArmazenamentoFluxos.salvar(c,j.toString())
+        val msgs=mutableListOf<String>();val fake=object:GerenciadorFluxos.Transporte { override fun verificar(c:Context,config:LeitorFluxos.Config) {} ;override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { msgs.add(chat);return "saida" } }
+        fun propria(id:String,chat:String="123@s.whatsapp.net")=MotorFluxo.Evento("5511999999999",chat,"5511999999999@s.whatsapp.net",id,MotorFluxo.Origem.INDIVIDUAL,MotorFluxo.TipoEvento.TEXTO,true,"oi",emptyList(),"")
+        var diag="";fun run(e:MotorFluxo.Evento) { GerenciadorFluxos.processar(c,e,fake,0) { diag=it } }
+        run(propria("1"));assertEquals("ENVIO_CONFIRMADO",diag);assertEquals(1,msgs.size)
+        run(propria("saida"));assertEquals("ECO_CONHECIDO",diag);assertEquals(1,msgs.size)
+        val b=BancoTarefas(c);b.reservarEnvio(b.writableDatabase,"5511999999999","outro@s.whatsapp.net")
+        run(propria("2"));assertEquals("RESERVA_PENDENTE",diag);assertEquals(1,msgs.size)
+        b.confirmarEnvio(b.writableDatabase,"5511999999999","outro@s.whatsapp.net","id-reserva")
+        b.guardar(b.writableDatabase,propria("3"),"f1","rev","inicio","","BLOQUEADO")
+        run(propria("3"));assertEquals("CONVERSA_BLOQUEADA",diag);assertEquals(1,msgs.size)
+        assertEquals("BLOQUEADO",b.sessao(b.readableDatabase,propria("3"))?.estado);b.close()
+    }
+    @Test fun diagnosticoInformaFalhaEConflitoSemRepetirEnvio() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true);ArmazenamentoFluxos.salvar(c,j.toString())
+        val fail=object:GerenciadorFluxos.Transporte { override fun verificar(c:Context,config:LeitorFluxos.Config) {} ;override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { throw java.io.IOException("resultado incerto") } }
+        var diag="";GerenciadorFluxos.processar(c,evento("falha"),fail,0) { diag=it };assertEquals("ENVIO_NAO_CONFIRMADO",diag)
+        val db=BancoTarefas(c);assertEquals("BLOQUEADO",db.sessao(db.readableDatabase,evento("falha"))?.estado);db.close()
+        val other=JSONObject(f.toString()).put("id","f2").put("nome","Outro");j.getJSONArray("fluxos").put(other);ArmazenamentoFluxos.salvar(c,j.toString())
+        GerenciadorFluxos.processar(c,evento("conflito",chat="456@s.whatsapp.net"),fail,0) { diag=it };assertEquals("PERFIS_CONFLITANTES",diag)
+    }
 }

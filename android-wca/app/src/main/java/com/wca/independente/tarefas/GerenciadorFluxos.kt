@@ -18,16 +18,17 @@ object GerenciadorFluxos {
     private fun banco(c: Context): BancoTarefas = banco ?: synchronized(this) {
         banco ?: BancoTarefas(c.applicationContext).also { it.recuperarInterrompidos(); banco=it }
     }
-    fun receber(context: Context, recebido: JSONObject) {
-        if (!EXECUCAO_LIBERADA) return
-        val body=recebido.optJSONObject("dados")?.optJSONObject("body") ?: return
-        // Rejeitar eventos antigos/reprocessados ou sem hora explícita: previne respostas após reinício.
-        val p=body.optJSONObject("Payload") ?: return
-        val timestamp=runCatching { Instant.parse(p.optString("Timestamp", "")).toEpochMilli() }.getOrNull() ?: return
-        if (kotlin.math.abs(System.currentTimeMillis()-timestamp)>5*60_000L) return
-        val e=InterpretadorEvento.ler(body).orElse(null) ?: return
-        try { fila.execute { runCatching { processar(context.applicationContext,e) } } }
-        catch (_: java.util.concurrent.RejectedExecutionException) { /* fila cheia: não enviar */ }
+    fun receber(context: Context, recebido: JSONObject, diagnostico: (String)->Unit = {}) {
+        fun informar(codigo:String) { runCatching { diagnostico(codigo) } }
+        if (!EXECUCAO_LIBERADA) { informar("INDISPONIVEL");return }
+        val body=recebido.optJSONObject("dados")?.optJSONObject("body") ?: run { informar("EVENTO_INVALIDO");return }
+        val p=body.optJSONObject("Payload") ?: run { informar("EVENTO_INVALIDO");return }
+        if(body.optString("Event")!="message") { informar("EVENTO_NAO_APLICAVEL");return }
+        val timestamp=runCatching { Instant.parse(p.optString("Timestamp", "")).toEpochMilli() }.getOrNull() ?: run { informar("HORARIO_INVALIDO");return }
+        if (kotlin.math.abs(System.currentTimeMillis()-timestamp)>5*60_000L) { informar("HORARIO_FORA_JANELA");return }
+        val e=InterpretadorEvento.ler(body).orElse(null) ?: run { informar("TIPO_OU_DADOS_INVALIDOS");return }
+        try { fila.execute { runCatching { processar(context.applicationContext,e,diagnostico=::informar) }.onFailure { informar("ERRO_PROCESSAMENTO") } } }
+        catch (_: java.util.concurrent.RejectedExecutionException) { informar("FILA_CHEIA") }
     }
     internal interface Transporte {
         fun verificar(c: Context, config: LeitorFluxos.Config)
@@ -37,8 +38,9 @@ object GerenciadorFluxos {
         override fun verificar(c: Context, config: LeitorFluxos.Config) = DespachanteFluxos.verificarConta(c,config)
         override fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao) = DespachanteFluxos.enviar(c,config,chat,acao)
     }
-    @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L) {
-        if (e.tipo !in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.ENQUETE)) return
+    @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L,diagnostico: (String)->Unit = {}) {
+        fun informar(codigo:String) { runCatching { diagnostico(codigo) } }
+        if (e.tipo !in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.ENQUETE)) { informar("EVENTO_NAO_APLICAVEL");return }
         val configs=LeitorFluxos.ler(c); val dbh=banco(c); val db=dbh.writableDatabase
         var cfg: LeitorFluxos.Config?=null; var decisao: MotorFluxo.Decisao?=null
         db.beginTransaction()
@@ -46,14 +48,14 @@ object GerenciadorFluxos {
             val now=System.currentTimeMillis()
             db.delete("eventos","recebido < ?",arrayOf((now-24*60*60_000L).toString()))
             db.delete("enviadas","criado < ?",arrayOf((now-24*60*60_000L).toString()))
-            if (!dbh.registrarEvento(db,e,now)) { db.setTransactionSuccessful(); return }
+            if (!dbh.registrarEvento(db,e,now)) { db.setTransactionSuccessful();informar("DUPLICADO"); return }
             val ultimaAtividade=dbh.registrarAtividade(db,e)
             fun permiteBoas(f: LeitorFluxos.Config): Boolean = f.fluxo.tipoGatilho!=MotorFluxo.TipoEvento.BOAS_VINDAS || ultimaAtividade==null || (e.instante>ultimaAtividade && e.instante-ultimaAtividade>=f.horasInatividade*3_600_000L)
-            if (e.enviadoPorMim && dbh.ehEnviada(db,e)) { db.setTransactionSuccessful(); return }
+            if (e.enviadoPorMim) { val motivo=dbh.motivoEco(db,e);if(motivo!=null) { db.setTransactionSuccessful();informar(motivo); return } }
             var session=dbh.sessao(db,e)
             if (session!=null && session.estado=="AGUARDANDO" && now-session.atualizado>24*60*60_000L) { dbh.remover(db,e);session=null }
             if (session!=null) {
-                if (session.estado!="AGUARDANDO") { db.setTransactionSuccessful();return }
+                if (session.estado!="AGUARDANDO") { db.setTransactionSuccessful();informar("CONVERSA_BLOQUEADA");return }
                 val sessaoAtual=session
                 cfg=configs.firstOrNull { it.fluxo.id==sessaoAtual.fluxo && it.fluxo.ativo && it.textoSomente() && it.revisao==sessaoAtual.revisao }
                 // Uma sessão aguardando não tem envio incerto. Se o perfil foi editado,
@@ -63,18 +65,20 @@ object GerenciadorFluxos {
             }
             if (session!=null) {
                 val vigente=cfg!!
-                if(!vigente.horarioPermite(e.instante) || !vigente.origemPermite(e)) { db.setTransactionSuccessful();return }
+                if(!vigente.horarioPermite(e.instante) || !vigente.origemPermite(e)) { db.setTransactionSuccessful();informar("ORIGEM_OU_HORARIO");return }
                 decisao=if(vigente.fluxo.repetirGatilho && permiteBoas(vigente)) MotorFluxo.avaliar(vigente.fluxo,e,null,null).orElse(null) else null
                 if(decisao==null) decisao=MotorFluxo.avaliar(vigente.fluxo,e,session.etapa,session.enquete).orElse(null)
             } else {
                 val matches=configs.filter { it.textoSomente() && it.horarioPermite(e.instante) && it.origemPermite(e) && permiteBoas(it) }.mapNotNull { f -> MotorFluxo.avaliar(f.fluxo,e,null,null).orElse(null)?.let { f to it } }
-                if (matches.size==1) { cfg=matches[0].first;decisao=matches[0].second }
+                if (matches.size==1) { cfg=matches[0].first;decisao=matches[0].second } else if(matches.size>1) { db.setTransactionSuccessful();informar("PERFIS_CONFLITANTES");return }
             }
             val config=cfg;val next=decisao
             if (config!=null && next!=null) dbh.guardar(db,e,config.fluxo.id,config.revisao,next.etapa,"","EXECUTANDO")
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
-        val config=cfg ?: return; val next=decisao ?: return
+        val config=cfg ?: run { informar("SEM_PERFIL_CORRESPONDENTE");return }; val next=decisao ?: run { informar("AGUARDANDO_OPCAO");return }
+        if(next.acoes.isEmpty() && !(next.mostrarMenu && next.opcoes.isNotEmpty())) { informar("SEM_TAREFA_DE_ENVIO") }
+        var fase="VERIFICACAO"
         try {
             transporte.verificar(c,config)
             var enquete=""
@@ -88,6 +92,7 @@ object GerenciadorFluxos {
                     check(current!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Perfil alterado ou pausado." }
                     val intervalo=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(intervalo>0) Thread.sleep(intervalo)
                     dbh.reservarEnvio(db,e.conta,destino)
+                    fase="ENVIO"
                     val id=transporte.enviar(c,config,destino,acao);ultimaAcao=SystemClock.elapsedRealtime()
                     dbh.confirmarEnvio(db,e.conta,destino,id)
                     if (acao.tipo==MotorFluxo.TipoAcao.ENQUETE) { check(enquete.isEmpty() && id.isNotBlank()) { "Enquete não confirmada." };enquete=id }
@@ -99,11 +104,13 @@ object GerenciadorFluxos {
                 val menu=next.opcoes.joinToString("\n") { o -> if (o.descricao.isBlank()) o.resposta else o.resposta + " — " + o.descricao }
                 val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
                 dbh.reservarEnvio(db,e.conta,e.conversa)
+                fase="ENVIO"
                 val idMenu=transporte.enviar(c,config,e.conversa,MotorFluxo.Acao(MotorFluxo.TipoAcao.TEXTO,menu,emptyList()));ultimaAcao=SystemClock.elapsedRealtime()
                 dbh.confirmarEnvio(db,e.conta,e.conversa,idMenu)
             }
             if (next.encerrado) dbh.remover(db,e) else dbh.guardar(db,e,config.fluxo.id,config.revisao,next.etapa,enquete,"AGUARDANDO")
-        } catch (_: Exception) { dbh.bloquear(e) }
+            informar(if(next.acoes.isEmpty() && !(next.mostrarMenu && next.opcoes.isNotEmpty())) "SEM_TAREFA_DE_ENVIO" else "ENVIO_CONFIRMADO")
+        } catch (_: Exception) { dbh.bloquear(e);informar(if(fase=="ENVIO") "ENVIO_NAO_CONFIRMADO" else "FALHA_PREPARACAO") }
     }
     @Synchronized internal fun processarAgendado(c:Context,id:String,rev:String,quando:Long,transporte:Transporte=real,intervaloMs:Long=2000L) {
         val cfg=AgendaAndroid.valido(c,id,rev,quando,System.currentTimeMillis()) ?: return

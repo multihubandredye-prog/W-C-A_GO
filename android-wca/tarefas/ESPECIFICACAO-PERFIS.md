@@ -87,3 +87,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev60 — JSON original em Recebimentos
 - Novos eventos autenticados mantêm uma cópia privada do corpo original recebido, separada do histórico exibido e limitada aos mesmos últimos 50 registros. O botão em cada evento copia o corpo completo, que pode conter dados sensíveis; o Android pode limitar o tamanho da área de transferência. Eventos antigos não podem recuperar dados omitidos antes desta versão. Limpar o histórico também remove os originais.
 - Conversas de grupo são identificadas como “JID do grupo”, mantendo o remetente separado. A mudança é apenas de exibição, sem alterar identificadores ou regras de execução.
+
+### Prévia dev61 — diagnóstico de eventos
+- Novos registros em Recebimentos mostram, em Ver informações, o resultado da avaliação do perfil (por exemplo, proteção de eco, reserva não confirmada na conta, conversa bloqueada, conflito, ausência de perfil, confirmação pela API ou falha). O diagnóstico é um código local, não contém texto ou detalhes da exceção e não altera o JSON original. Eventos anteriores não têm esse diagnóstico; registros são limitados ao histórico existente.
+- O diagnóstico é informativo, não libera bloqueios nem repete envios. Confirmação pela API não garante entrega ou leitura. Falhas parciais, processos interrompidos, problemas de armazenamento e eventos removidos podem impedir ou deixar o diagnóstico pendente.

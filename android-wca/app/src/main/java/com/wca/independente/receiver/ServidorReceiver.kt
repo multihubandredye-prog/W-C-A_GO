@@ -66,8 +66,12 @@ object ServidorReceiver {
                 require(MessageDigest.isEqual(expected, received))
                 val event = RegistroEvento.preparar(data.toString(Charsets.UTF_8))
                 event.put("variaveis", ParserTasker.parse(event.getJSONObject("dados").toString()))
+                val diagnosticoId=java.util.UUID.randomUUID().toString().replace("-", "")
+                event.put("diagnostico_id",diagnosticoId).put("diagnostico","PENDENTE")
                 HistoricoReceiver.adicionar(context,event,data)
-                com.wca.independente.tarefas.GerenciadorFluxos.receber(context,event)
+                com.wca.independente.tarefas.GerenciadorFluxos.receber(context,event) { codigo ->
+                    runCatching { HistoricoReceiver.diagnostico(context,diagnosticoId,codigo) }
+                }
                 resposta("200 OK")
             } catch (_: Exception) { resposta("400 Bad Request") }
         }

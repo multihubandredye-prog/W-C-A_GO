@@ -43,6 +43,14 @@ object HistoricoReceiver {
         if (!f.isFile || f.length() !in 1..2_000_000L) return@synchronized null
         f.readText(Charsets.UTF_8)
     }
+    /** Atualiza só o diagnóstico do evento ainda presente; não recria registros removidos. */
+    fun diagnostico(context: Context,id: String,codigo: String) = synchronized(lock) {
+        if(!id.matches(Regex("[0-9a-f]{32}")) || !codigo.matches(Regex("[A-Z_]{1,60}"))) return@synchronized
+        val lista=listar(context);val item=(0 until lista.length()).mapNotNull { lista.optJSONObject(it) }.firstOrNull { it.optString("diagnostico_id")==id } ?: return@synchronized
+        item.put("diagnostico",codigo);val bytes=lista.toString().toByteArray(Charsets.UTF_8);require(bytes.size<=MAX_BYTES)
+        val a=AtomicFile(file(context));val out=a.startWrite()
+        try { out.write(bytes);a.finishWrite(out) } catch (e:Exception) { a.failWrite(out);throw e }
+    }
     fun adicionar(context: Context, event: JSONObject, original: ByteArray? = null) = synchronized(lock) {
         val current = listar(context)
         val next = JSONArray()
