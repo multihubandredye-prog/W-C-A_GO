@@ -71,3 +71,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev56 — correção de compatibilidade e editor
 - Removida a flag de regex incompatível com o mecanismo ICU de alguns Androids. A comparação de nomes usa normalização Unicode e processamento de espaços sem essa expressão; preserva e permite excluir ou renomear duplicatas legadas.
 - A lista de contas fica no topo do editor no lugar do aviso; o ícone de atualização tem proporções menores. O botão Salvar perfil fica centralizado no rodapé fixo do editor, com espaço para mensagens de validação. A navegação de retorno continua pelo botão do Android ou fechamento do modal.
+
+### Prévia dev57 — seleção de contatos e grupos
+- O seletor de origens ou destinatários usa abas de contatos e grupos, com listas roláveis limitadas visualmente a cerca de dez linhas e carregamento progressivo dos itens filtrados. O botão Concluir permanece fixo; o Voltar do Android descarta alterações ainda não concluídas.
+- As abas incompatíveis com o tipo de conversa ou tarefa são mostradas desabilitadas, sem inventar destinatários nem mudar o tipo escolhido. As seleções são preservadas entre abas, pesquisas, atualizações de catálogo e falhas.

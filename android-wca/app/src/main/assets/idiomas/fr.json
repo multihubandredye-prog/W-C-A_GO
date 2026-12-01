@@ -635,5 +635,8 @@
   "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "Si le déclencheur arrive pendant la conversation, la réponse initiale est relancée.",
   "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limite le fonctionnement aux jours et horaires choisis.",
   "Já existe um perfil com este nome.": "Un profil porte déjà ce nom.",
-  "Atualizar contas": "Actualiser les comptes"
+  "Atualizar contas": "Actualiser les comptes",
+  "Indisponível para o tipo de conversa ou tarefa escolhido.": "Indisponible pour le type de conversation ou de tâche choisi.",
+  "Lista de contatos e grupos": "Liste des contacts et groupes",
+  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Les onglets disponibles dépendent du type de conversation ou de tâche."
 }

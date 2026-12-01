@@ -635,5 +635,8 @@
   "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.",
   "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Restringe o funcionamento aos dias e à faixa de horário escolhidos.",
   "Já existe um perfil com este nome.": "Já existe um perfil com este nome.",
-  "Atualizar contas": "Atualizar contas"
+  "Atualizar contas": "Atualizar contas",
+  "Indisponível para o tipo de conversa ou tarefa escolhido.": "Indisponível para o tipo de conversa ou tarefa escolhido.",
+  "Lista de contatos e grupos": "Lista de contatos e grupos",
+  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "As abas disponíveis dependem do tipo de conversa ou tarefa."
 }

@@ -635,5 +635,8 @@
   "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "When the trigger arrives during an ongoing conversation, restarts the initial response.",
   "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limits operation to the selected days and time range.",
   "Já existe um perfil com este nome.": "A profile with this name already exists.",
-  "Atualizar contas": "Refresh accounts"
+  "Atualizar contas": "Refresh accounts",
+  "Indisponível para o tipo de conversa ou tarefa escolhido.": "Unavailable for the selected conversation or task type.",
+  "Lista de contatos e grupos": "Contact and group list",
+  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Available tabs depend on the conversation or task type."
 }

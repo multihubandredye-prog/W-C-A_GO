@@ -635,5 +635,8 @@
   "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "При повторном триггере во время диалога начальный ответ запускается снова.",
   "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Ограничивает работу выбранными днями и временем.",
   "Já existe um perfil com este nome.": "Профиль с таким именем уже существует.",
-  "Atualizar contas": "Обновить аккаунты"
+  "Atualizar contas": "Обновить аккаунты",
+  "Indisponível para o tipo de conversa ou tarefa escolhido.": "Недоступно для выбранного типа чата или задачи.",
+  "Lista de contatos e grupos": "Список контактов и групп",
+  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Доступные вкладки зависят от типа чата или задачи."
 }

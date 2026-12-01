@@ -635,5 +635,8 @@
   "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "Quando l’attivatore arriva durante la conversazione, ripete la risposta iniziale.",
   "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limita il funzionamento ai giorni e alla fascia oraria scelti.",
   "Já existe um perfil com este nome.": "Esiste già un profilo con questo nome.",
-  "Atualizar contas": "Aggiorna account"
+  "Atualizar contas": "Aggiorna account",
+  "Indisponível para o tipo de conversa ou tarefa escolhido.": "Non disponibile per il tipo di conversazione o attività scelto.",
+  "Lista de contatos e grupos": "Elenco contatti e gruppi",
+  "As abas disponíveis dependem do tipo de conversa ou tarefa.": "Le schede disponibili dipendono dal tipo di conversazione o attività."
 }
