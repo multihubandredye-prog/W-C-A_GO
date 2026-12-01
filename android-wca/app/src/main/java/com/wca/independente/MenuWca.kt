@@ -16,7 +16,13 @@ import android.webkit.WebViewClient
 object MenuWca {
     fun abrir(activity: Activity, paused: Boolean, acoes: Map<String, () -> Unit>) {
         val web = WebView(activity)
-        val dialog = object : Dialog(activity) { override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("MenuBridge"); web.destroy() } }
+        val dialog = object : Dialog(activity) {
+            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("MenuBridge"); web.destroy() }
+            override fun onWindowFocusChanged(hasFocus: Boolean) {
+                super.onWindowFocusChanged(hasFocus)
+                if (hasFocus) { val atual = activity.getSharedPreferences("api_local", android.content.Context.MODE_PRIVATE).getBoolean("wca_pausado", false); web.evaluateJavascript("atualizarPausa($atual)", null) }
+            }
+        }
         val handler = Handler(Looper.getMainLooper())
         web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled = true
@@ -27,7 +33,7 @@ object MenuWca {
                 if (id != "close" && !acoes.containsKey(id)) return
                 handler.post {
                     if (!dialog.isShowing || activity.isFinishing || activity.isDestroyed) return@post
-                    dialog.dismiss(); acoes[id]?.invoke()
+                    if (id == "close") dialog.dismiss() else acoes[id]?.invoke()
                 }
             }
         }, "MenuBridge")

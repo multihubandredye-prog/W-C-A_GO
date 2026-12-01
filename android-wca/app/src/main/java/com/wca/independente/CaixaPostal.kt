@@ -40,7 +40,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
         web.addJavascriptInterface(object {
             @JavascriptInterface fun fechar() { ui { if (dialog.isShowing && !saving.get()) dialog.dismiss() } }
             @JavascriptInterface fun pararAudio() { ui {
-                if (dialog.isShowing) { liberarPlayer(); web.evaluateJavascript("audioState(false,${JSONObject.quote("Reprodução interrompida.")})", null) }
+                if (dialog.isShowing) { liberarPlayer(); web.evaluateJavascript("audioState(false,${JSONObject.quote("")})", null) }
             } }
             @JavascriptInterface fun testarAudio(caminho: String) { ui {
                 if (!dialog.isShowing) return@ui
@@ -60,7 +60,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                         if (dialog.isShowing && audioPlayer === p) { p.start(); web.evaluateJavascript("audioState(true,${JSONObject.quote("Reproduzindo no aparelho. Isso não é uma chamada.")})", null) }
                     }
                     player.setOnCompletionListener { p ->
-                        if (audioPlayer === p) { liberarPlayer(); if (dialog.isShowing) web.evaluateJavascript("audioState(false,${JSONObject.quote("Reprodução concluída.")})", null) }
+                        if (audioPlayer === p) { liberarPlayer(); if (dialog.isShowing) web.evaluateJavascript("audioState(false,${JSONObject.quote("")})", null) }
                     }
                     player.setOnErrorListener { p, _, _ ->
                         if (audioPlayer === p) { liberarPlayer(); if (dialog.isShowing) web.evaluateJavascript("audioState(false,${JSONObject.quote("Não foi possível reproduzir este áudio no aparelho.")})", null) }; true

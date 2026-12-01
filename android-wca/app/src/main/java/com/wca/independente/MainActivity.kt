@@ -480,7 +480,7 @@ class MainActivity : Activity() {
             "verify" to { confirmarVerificacaoPremium() },
             "review" to { Avaliacoes(this, worker).abrir() },
             "reinstall" to { confirmarReinstalacaoApi() },
-            "toggle" to { if (paused) iniciarApi() else confirmarDesabilitar() },
+            "toggle" to { if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)) iniciarApi() else confirmarDesabilitar() },
             "restart" to { confirmarReinicio() },
             "premium" to { solicitarPremium() }
         ))
