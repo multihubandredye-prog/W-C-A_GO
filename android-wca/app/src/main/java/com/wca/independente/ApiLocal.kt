@@ -218,6 +218,8 @@ object ApiLocal {
         builder.environment()["APP_HOST"] = "127.0.0.1"
         // Compatível com o núcleo independente futuro; binários antigos ignoram esta variável.
         builder.environment()["WCA_AUTO_CALL_DIR"] = File(context.filesDir, "audio-call").absolutePath
+        // O núcleo independente usa o FFmpeg preparado pelo próprio WCA.
+        builder.environment()["WCA_FFMPEG_BIN"] = File(binDir, "ffmpeg-wca-aarch64.bin").absolutePath
         val p = try { builder.start() } catch (e: Exception) {
             return@synchronized "API OFFLINE — não foi possível iniciar o binário neste Android: ${e.message ?: "erro"}."
         }
