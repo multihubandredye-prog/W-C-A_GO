@@ -646,5 +646,12 @@
   "Quando eu receber": "Quando eu receber",
   "Inatividade em horas": "Inatividade em horas",
   "Informe inatividade de 1 a 720 horas.": "Informe inatividade de 1 a 720 horas.",
-  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade."
+  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.",
+  "JID do grupo": "JID do grupo",
+  "COPIAR JSON ORIGINAL": "COPIAR JSON ORIGINAL",
+  "Cópia indisponível.": "Cópia indisponível.",
+  "JSON original indisponível para este evento antigo.": "JSON original indisponível para este evento antigo.",
+  "O JSON pode conter dados pessoais e informações sensíveis. Revise antes de compartilhar.": "O JSON pode conter dados pessoais e informações sensíveis. Revise antes de compartilhar.",
+  "JSON original copiado.": "JSON original copiado.",
+  "Não foi possível copiar o JSON original.": "Não foi possível copiar o JSON original."
 }

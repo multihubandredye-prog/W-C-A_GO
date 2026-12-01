@@ -66,7 +66,7 @@ object ServidorReceiver {
                 require(MessageDigest.isEqual(expected, received))
                 val event = RegistroEvento.preparar(data.toString(Charsets.UTF_8))
                 event.put("variaveis", ParserTasker.parse(event.getJSONObject("dados").toString()))
-                HistoricoReceiver.adicionar(context,event)
+                HistoricoReceiver.adicionar(context,event,data)
                 com.wca.independente.tarefas.GerenciadorFluxos.receber(context,event)
                 resposta("200 OK")
             } catch (_: Exception) { resposta("400 Bad Request") }

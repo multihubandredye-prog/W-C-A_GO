@@ -83,3 +83,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev59 — edição de perfil e lixeiras
 - Uma sessão que estava apenas aguardando resposta é descartada quando seu perfil foi alterado ou desativado; a próxima mensagem é avaliada contra os perfis atuais. A restrição de boas-vindas não se aplica ao novo gatilho de texto. Sessões de resultado incerto ou bloqueadas continuam bloqueadas, sem reenvio automático.
 - O botão de remover etapa fica alinhado ao título e, assim como remover opção, usa lixeira com nome acessível e dimensões compactas. Excluir etapa ainda pede confirmação.
+
+### Prévia dev60 — JSON original em Recebimentos
+- Novos eventos autenticados mantêm uma cópia privada do corpo original recebido, separada do histórico exibido e limitada aos mesmos últimos 50 registros. O botão em cada evento copia o corpo completo, que pode conter dados sensíveis; o Android pode limitar o tamanho da área de transferência. Eventos antigos não podem recuperar dados omitidos antes desta versão. Limpar o histórico também remove os originais.
+- Conversas de grupo são identificadas como “JID do grupo”, mantendo o remetente separado. A mudança é apenas de exibição, sem alterar identificadores ou regras de execução.

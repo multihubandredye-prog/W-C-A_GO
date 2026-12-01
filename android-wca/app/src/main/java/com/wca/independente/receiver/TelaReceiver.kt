@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -54,6 +55,24 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
             }
             false
         }
+        web.addJavascriptInterface(object {
+            @JavascriptInterface fun copiarOriginal(id: String) {
+                if (destroyed || !active || !id.matches(Regex("[0-9a-f]{32}\\.json"))) return
+                worker.execute {
+                    val texto=runCatching { HistoricoReceiver.lerOriginal(activity.applicationContext,id) }.getOrNull()
+                    handler.post {
+                        if(destroyed || !active || activity.isFinishing || activity.isDestroyed) return@post
+                        val ok=runCatching {
+                            check(texto!=null) { "Original indisponível" }
+                            val clip=android.content.ClipData.newPlainText("JSON do evento",texto)
+                            if(android.os.Build.VERSION.SDK_INT>=33) clip.description.extras=android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE,true) }
+                            (activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
+                        }.isSuccess
+                        web.evaluateJavascript("resultadoCopia(${JSONObject.quote(id)},$ok)",null)
+                    }
+                }
+            }
+        }, "ReceiverBridge")
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled=true
         web.settings.allowFileAccess=false; web.settings.allowContentAccess=false; web.settings.blockNetworkLoads=true
         web.webViewClient=object:WebViewClient(){
@@ -66,5 +85,5 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
     }
     fun ativar(show:Boolean){active=show;handler.removeCallbacks(refresh);if(show){last="";handler.post(refresh)}}
     fun atualizarAgora() { last=""; if (active && !destroyed) { handler.removeCallbacks(refresh); handler.post(refresh) } }
-    fun encerrar(){active=false;destroyed=true;handler.removeCallbacksAndMessages(null);(web.parent as? ViewGroup)?.removeView(web); web.destroy()}
+    fun encerrar(){active=false;destroyed=true;handler.removeCallbacksAndMessages(null);(web.parent as? ViewGroup)?.removeView(web); web.removeJavascriptInterface("ReceiverBridge"); web.destroy()}
 }

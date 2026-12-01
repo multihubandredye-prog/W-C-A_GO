@@ -646,5 +646,12 @@
   "Quando eu receber": "Quando ricevo",
   "Inatividade em horas": "Inattività in ore",
   "Informe inatividade de 1 a 720 horas.": "Inserisci un periodo di inattività da 1 a 720 ore.",
-  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Risponde al primo messaggio osservato e poi solo dopo il periodo di inattività della conversazione. L’API deve essere attiva per rilevare l’attività."
+  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Risponde al primo messaggio osservato e poi solo dopo il periodo di inattività della conversazione. L’API deve essere attiva per rilevare l’attività.",
+  "JID do grupo": "JID del gruppo",
+  "COPIAR JSON ORIGINAL": "COPIA JSON ORIGINALE",
+  "Cópia indisponível.": "Copia non disponibile.",
+  "JSON original indisponível para este evento antigo.": "JSON originale non disponibile per questo vecchio evento.",
+  "O JSON pode conter dados pessoais e informações sensíveis. Revise antes de compartilhar.": "Il JSON può contenere dati personali e sensibili. Controllalo prima di condividerlo.",
+  "JSON original copiado.": "JSON originale copiato.",
+  "Não foi possível copiar o JSON original.": "Impossibile copiare il JSON originale."
 }

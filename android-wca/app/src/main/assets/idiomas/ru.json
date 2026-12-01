@@ -646,5 +646,12 @@
   "Quando eu receber": "При получении",
   "Inatividade em horas": "Бездействие в часах",
   "Informe inatividade de 1 a 720 horas.": "Укажите период бездействия от 1 до 720 часов.",
-  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Отвечает на первое отслеженное сообщение, а затем только после периода отсутствия сообщений в чате. Для отслеживания активности API должен быть включён."
+  "Responde na primeira mensagem observada e depois somente após o período sem mensagens na conversa. A API deve estar ativa para observar a atividade.": "Отвечает на первое отслеженное сообщение, а затем только после периода отсутствия сообщений в чате. Для отслеживания активности API должен быть включён.",
+  "JID do grupo": "JID группы",
+  "COPIAR JSON ORIGINAL": "СКОПИРОВАТЬ ИСХОДНЫЙ JSON",
+  "Cópia indisponível.": "Копирование недоступно.",
+  "JSON original indisponível para este evento antigo.": "Исходный JSON недоступен для этого старого события.",
+  "O JSON pode conter dados pessoais e informações sensíveis. Revise antes de compartilhar.": "JSON может содержать личные и конфиденциальные данные. Проверьте его перед отправкой.",
+  "JSON original copiado.": "Исходный JSON скопирован.",
+  "Não foi possível copiar o JSON original.": "Не удалось скопировать исходный JSON."
 }
