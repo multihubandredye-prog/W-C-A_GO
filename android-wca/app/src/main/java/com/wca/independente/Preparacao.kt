@@ -16,6 +16,8 @@ object Preparacao {
     private const val REPO = "https://api.github.com/repos/multihubandredye-prog/W-C-A_GO/releases?per_page=30"
     private const val LIMIT = 200L * 1024 * 1024
     private val filenames = listOf("whatsapp-wca-aarch64.bin", "ffmpeg-wca-aarch64.bin")
+    // O executável independente é um artefato separado; a release 1.3.50 do Tasker permanece intocada.
+    private val coreIndependente = Asset("whatsapp-wca-aarch64.bin", "https://github.com/multihubandredye-prog/W-C-A_GO/releases/download/apk-wca-1.0-dev28-46552419186-1/whatsapp-wca-independente-arm64.bin", 39555256L, "f04ac375c5f411dbddf9462aa683018874ecd83cc36bd59ac6d64930521804cf")
     private val lock = Any()
     private data class Asset(val name: String, val url: String, val size: Long, val sha: String)
     private data class Release(val tag: String, val id: Long, val assets: List<Asset>)
@@ -79,7 +81,9 @@ object Preparacao {
                 if (size in 1..LIMIT && digest.matches(Regex("[0-9a-f]{64}")) && runCatching { approved(URL(url)) }.getOrDefault(false))
                     found[name] = Asset(name, url, size, digest)
             }
-            if (filenames.all { found.containsKey(it) }) {
+            if (found.containsKey("ffmpeg-wca-aarch64.bin")) {
+                // A API de Tasker não é baixada para novas instalações do APK.
+                found["whatsapp-wca-aarch64.bin"] = coreIndependente
                 val id = r.optLong("id"); val tag = r.optString("tag_name")
                 if (id > 0 && tag.isNotBlank()) return Release(tag, id, filenames.map { found.getValue(it) })
             }
@@ -121,6 +125,35 @@ object Preparacao {
             }
         }
     }.getOrDefault(false)
+    private fun binarioIndependenteValido(file: File): Boolean = runCatching {
+        if (!file.isFile || file.length() != coreIndependente.size) false else {
+            val md = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input -> val b = ByteArray(65536); while (true) { val n = input.read(b); if (n < 0) break; md.update(b, 0, n) } }
+            hex(md) == coreIndependente.sha
+        }
+    }.getOrDefault(false)
+    /** Usa o núcleo adaptado preparado ou baixa uma cópia separada, sem substituir o pacote anterior. */
+    fun nucleoIndependente(context: Context, prepared: File, progress: (String) -> Unit): File = synchronized(lock) {
+        val preparedBin = File(prepared, coreIndependente.name)
+        if (binarioIndependenteValido(preparedBin)) return@synchronized preparedBin
+        val parent = File(context.filesDir, "wca-core-independente")
+        check(parent.isDirectory || parent.mkdirs()) { "Não foi possível preparar a pasta do núcleo." }
+        val installed = File(parent, coreIndependente.name)
+        if (binarioIndependenteValido(installed)) return@synchronized installed
+        progress("Baixando núcleo independente da API…")
+        val dir = File(parent, ".download-${System.nanoTime()}")
+        check(dir.mkdir()) { "Não foi possível criar pasta temporária." }
+        try {
+            download(coreIndependente, dir, progress)
+            val source = File(dir, coreIndependente.name)
+            check(binarioIndependenteValido(source)) { "Integridade do núcleo não confirmada." }
+            val atomic = android.util.AtomicFile(installed); val stream = atomic.startWrite()
+            try { source.inputStream().use { it.copyTo(stream) }; atomic.finishWrite(stream) }
+            catch (e: Exception) { atomic.failWrite(stream); throw e }
+            check(binarioIndependenteValido(installed)) { "Integridade do núcleo instalado não confirmada." }
+            installed
+        } finally { dir.deleteRecursively() }
+    }
     fun raiz(context: Context): File {
         val externa = context.getSharedPreferences("api_local", Context.MODE_PRIVATE).getBoolean("armazenamento_externo", false)
         return if (externa) context.getExternalFilesDir(null) ?: error("Armazenamento Android/data indisponível.") else context.filesDir
@@ -147,8 +180,9 @@ object Preparacao {
         val dest = File(parent, "release-${r.id}")
         if (dest.exists() && !reinstalar) {
             check(isValid(dest)) { "Pacote existente não passou na verificação; nenhum arquivo foi substituído." }
+            nucleoIndependente(context, dest, progress)
             check(context.getSharedPreferences("api_local", Context.MODE_PRIVATE).edit().putLong("prepared_release_id", r.id).commit())
-            return@synchronized "Arquivos já preparados e verificados (${r.tag})."
+            return@synchronized "Arquivos preparados e núcleo independente verificado (${r.tag})."
         }
         val tmp = File(parent, ".download-${r.id}-${System.nanoTime()}")
         check(tmp.mkdir()) { "Não foi possível criar a pasta temporária." }
