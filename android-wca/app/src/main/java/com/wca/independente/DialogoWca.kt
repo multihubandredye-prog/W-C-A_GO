@@ -91,16 +91,19 @@ class DialogoWca {
             }, "WcaDialog")
             val buttons = listOfNotNull(negativo?.let { "<button class='action secondary' onclick=\"send('negative')\">${esc(it.first)}</button>" }, positivo?.let { "<button class='action' onclick=\"send('positive')\">${esc(it.first)}</button>" }).joinToString("")
             val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+body{font-size:2.222222rem}
                 *{box-sizing:border-box}html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;font-family:system-ui,sans-serif;color:#d7e9eb}
-                body{display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
-                .frame{width:100%;max-height:100%;padding:2px;background:linear-gradient(120deg,#0f9dcb,#b5fb2a,#0d2030);border-radius:23px;animation:glow 3s ease-in-out infinite alternate}
-                @keyframes glow{from{box-shadow:0 0 8px #0f9dcb55}to{box-shadow:0 0 20px #b5fb2a55}}
-                main{border-radius:21px;background:#0a1822;padding:22px;max-height:calc(100vh - 20px);overflow-y:auto;overscroll-behavior:contain}h2{color:#b5fb2a;text-align:center;font-size:19px;margin:0 0 16px}
-                p{font-size:14px;line-height:1.5;white-space:pre-wrap;margin:0 0 18px}.field{display:block;color:#9eb3b9;font-size:13px}
-                textarea{width:100%;resize:vertical;color:#e3f2ee;background:#07121a;border:1px solid #315762;border-radius:10px;padding:12px;font:14px system-ui;margin:6px 0 12px}
-                .plans{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.plan,.action{font:600 13px system-ui;border-radius:11px;padding:13px 10px;color:#b5fb2a;background:#123941;border:1px solid #315b56}
-                .plan.selected{background:#243b17;border-color:#b5fb2a}.actions{display:flex;gap:10px;margin-top:12px}.action{flex:1}.secondary{color:#bac9cb;background:#0b2028}.qr{display:block;max-width:100%;width:280px;margin:12px auto}
-            </style></head><body><div class="frame"><main><h2>${esc(titulo)}</h2><p>${esc(mensagem)}</p>$fields<div class="actions">$buttons</div></main></div>
+                body{display:flex;align-items:center;justify-content:center;padding:1.111111rem;overflow:hidden}
+                .frame{width:100%;max-height:100%;padding:0.277778rem;background:linear-gradient(120deg,#0f9dcb,#b5fb2a,#0d2030);border-radius:3.194444rem;animation:glow 3s ease-in-out infinite alternate}
+                @keyframes glow{from{box-shadow:0 0 1.111111rem #0f9dcb55}to{box-shadow:0 0 2.777778rem #b5fb2a55}}
+                main{border-radius:2.916667rem;background:#0a1822;padding:3.055556rem;max-height:calc(100vh - 2.777778rem);overflow-y:auto;overscroll-behavior:contain}h2{color:#b5fb2a;text-align:center;font-size:2.638889rem;margin:0 0 2.222222rem}
+                p{font-size:1.944444rem;line-height:1.5;white-space:pre-wrap;margin:0 0 2.5rem}.field{display:block;color:#9eb3b9;font-size:1.805556rem}
+                textarea{width:100%;resize:vertical;color:#e3f2ee;background:#07121a;border:0.138889rem solid #315762;border-radius:1.388889rem;padding:1.666667rem;font:1.944444rem system-ui;margin:0.833333rem 0 1.666667rem}
+                .plans{display:grid;grid-template-columns:1fr 1fr;gap:1.111111rem;margin:1.666667rem 0}.plan,.action{font:600 1.805556rem system-ui;border-radius:1.527778rem;padding:1.805556rem 1.388889rem;color:#b5fb2a;background:#123941;border:0.138889rem solid #315b56}
+                .plan.selected{background:#243b17;border-color:#b5fb2a}.actions{display:flex;gap:1.388889rem;margin-top:1.666667rem}.action{flex:1}.secondary{color:#bac9cb;background:#0b2028}.qr{display:block;max-width:100%;width:38.888889rem;margin:1.666667rem auto}
+
+html{font-size:2vw!important}
+</style></head><body><div class="frame"><main><h2>${esc(titulo)}</h2><p>${esc(mensagem)}</p>$fields<div class="actions">$buttons</div></main></div>
             <script>document.body.addEventListener('click',function(e){if(!e.target.closest('.frame'))WcaDialog.fechar()});function choose(b){let g=b.parentElement;g.querySelectorAll('.plan').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');g.dataset.value=b.dataset.value}
             function send(w){let v={};document.querySelectorAll('textarea[id]').forEach(x=>v[x.id]=x.value);document.querySelectorAll('.plans[id]').forEach(x=>v[x.id]=Number(x.dataset.value));WcaDialog.action(w,JSON.stringify(v))}</script></body></html>"""
             dialog.setContentView(web); dialog.window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))

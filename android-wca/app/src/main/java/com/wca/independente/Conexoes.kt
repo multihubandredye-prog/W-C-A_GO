@@ -399,12 +399,15 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 }
             }
             val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-                *{box-sizing:border-box}body{margin:0;padding:3px;background:transparent;font-family:system-ui,sans-serif;color:#d6e6e8}
-                .card{padding:22px;border-radius:22px;border:2px solid #b5fb2a;background:#0a1822;box-shadow:0 0 22px #44bc5570}
-                h2{text-align:center;color:#b5fb2a;font-size:19px;margin:0 0 10px}p{text-align:center;color:#a7bac1;margin:0 0 18px;font-size:14px}
-                a{display:block;text-decoration:none;text-align:center;color:#b5fb2a;border:1px solid #315b56;border-radius:12px;background:#123a42;padding:15px;margin:10px 0;font-weight:600}
+body{font-size:2.222222rem}
+                *{box-sizing:border-box}body{margin:0;padding:0.416667rem;background:transparent;font-family:system-ui,sans-serif;color:#d6e6e8}
+                .card{padding:3.055556rem;border-radius:3.055556rem;border:0.277778rem solid #b5fb2a;background:#0a1822;box-shadow:0 0 3.055556rem #44bc5570}
+                h2{text-align:center;color:#b5fb2a;font-size:2.638889rem;margin:0 0 1.388889rem}p{text-align:center;color:#a7bac1;margin:0 0 2.5rem;font-size:1.944444rem}
+                a{display:block;text-decoration:none;text-align:center;color:#b5fb2a;border:0.138889rem solid #315b56;border-radius:1.666667rem;background:#123a42;padding:2.083333rem;margin:1.388889rem 0;font-weight:600}
                 .cancel{color:#98aeb5;background:#0b2028}
-            </style></head><body><div class="card"><h2>ESCOLHA O WHATSAPP</h2><p>Selecione o aplicativo que será conectado.</p>
+
+html{font-size:2vw!important}
+</style></head><body><div class="card"><h2>ESCOLHA O WHATSAPP</h2><p>Selecione o aplicativo que será conectado.</p>
             <a href="wca-select://choice/0">WHATSAPP</a><a href="wca-select://choice/1">WHATSAPP BUSINESS</a><a class="cancel" href="wca-select://cancel">CANCELAR</a></div></body></html>"""
             selector.setContentView(web)
             selector.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
