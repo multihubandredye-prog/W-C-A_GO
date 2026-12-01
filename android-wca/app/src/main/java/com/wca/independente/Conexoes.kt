@@ -41,6 +41,8 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     private fun surface(color: Int, stroke: Int, radius: Int = 12) = android.graphics.drawable.GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1).coerceAtLeast(1), stroke)
     }
+    private fun iconeLixeira(tamanho: Int): android.graphics.drawable.Drawable =
+        activity.getDrawable(R.drawable.ic_lixeira_wca)!!.mutate().apply { setBounds(0, 0, dp(tamanho), dp(tamanho)) }
     private var busy = false
     private var atualizacaoPendente = false
     private var currentDevices: List<JSONObject> = emptyList()
@@ -57,7 +59,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         val header = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(TextView(activity).apply {
-            text = "▤  Remover todos"; textSize = 12f; setTextColor(0xffe85876.toInt()); setPadding(dp(10), dp(8), dp(10), dp(8))
+            text = "Remover todos"; textSize = 12f; setCompoundDrawables(iconeLixeira(15), null, null, null); compoundDrawablePadding = dp(5); contentDescription = "Remover todos os dispositivos"; setTextColor(0xffe85876.toInt()); setPadding(dp(10), dp(8), dp(10), dp(8))
             background = surface(0xff20121d.toInt(), 0xff592639.toInt()); setOnClickListener { confirmarRemocao(null) }
         })
         panel.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14); bottomMargin = dp(12) })
@@ -149,7 +151,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     }
                     row.addView(content, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     row.addView(TextView(activity).apply {
-                        text = "▤"; textSize = 20f; gravity = android.view.Gravity.CENTER; contentDescription = "Remover dispositivo"
+                        text = ""; gravity = android.view.Gravity.CENTER; contentDescription = "Remover dispositivo"; setCompoundDrawables(null, null, null, null); background = surface(0xff20121d.toInt(),0xff592639.toInt()); setCompoundDrawables(iconeLixeira(22), null, null, null)
                         setTextColor(0xffed4a71.toInt()); setPadding(dp(10),dp(7),dp(10),dp(7)); background = surface(0xff20121d.toInt(),0xff592639.toInt())
                         setOnClickListener { confirmarRemocao(id) }
                     })

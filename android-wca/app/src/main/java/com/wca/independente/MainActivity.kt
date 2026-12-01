@@ -433,7 +433,9 @@ class MainActivity : Activity() {
         val available = podeInstalarPrimeira()
         val phoneValid = primeiroNumero.text.toString().count { it.isDigit() } in 12..13
         primeiroCampo.visibility = if (primeiraListaVazia) View.VISIBLE else View.GONE
-        primeiroStatus.visibility = if (conexoesEmAndamento() || primeiraListaFalhou || (primeiraListaVazia && !available)) View.VISIBLE else View.GONE
+        // O aviso de primeira instalação não deve reaparecer para sessões já registradas.
+        val temSessaoSalva = RegistroDispositivos.temRegistros(applicationContext)
+        primeiroStatus.visibility = if (!temSessaoSalva && (conexoesEmAndamento() || primeiraListaFalhou || (primeiraListaVazia && !available))) View.VISIBLE else View.GONE
         if (!conexoesEmAndamento()) primeiroStatus.text = when {
             !apiOnlineReported -> "Aguardando a API ficar online."
             primeiraListaFalhou -> "Não foi possível verificar as conexões. Tentaremos novamente."

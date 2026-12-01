@@ -10,8 +10,8 @@ android {
         applicationId = "com.wca.automations"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32
-        versionName = "1.0-dev32"
+        versionCode = 33
+        versionName = "1.0-dev33"
     }
     signingConfigs {
         create("wcaRelease") {
