@@ -158,14 +158,13 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         }
     }
     private fun modal(title: String, message: String): Pair<Dialog, CartaoAnimado> {
-        val dialog = Dialog(activity); val card = CartaoAnimado(activity)
+        val dialog = DialogoAnimado(activity); val card = CartaoAnimado(activity)
         card.addView(TextView(activity).apply { text = title; textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,dp(12)) })
         card.addView(TextView(activity).apply { text = message; textSize = 14f; gravity = Gravity.CENTER; setTextColor(0xffd0e8e0.toInt()); setPadding(0,0,0,dp(12)) })
         dialog.setContentView(card); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.window?.setDimAmount(.85f); dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         dialog.setOnShowListener {
             dialog.window?.setLayout((activity.resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(420)), ViewGroup.LayoutParams.WRAP_CONTENT)
-            card.alpha = 0f; card.scaleX = .94f; card.scaleY = .94f; card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).start()
         }
         return dialog to card
     }

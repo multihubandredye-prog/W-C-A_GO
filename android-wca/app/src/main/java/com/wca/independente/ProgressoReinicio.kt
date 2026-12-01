@@ -13,7 +13,7 @@ import org.json.JSONObject
 /** Progresso visual sem tempo artificial: fecha apenas quando o processo termina. */
 class ProgressoReinicio(private val activity: Activity, private val titulo: String = "REINICIANDO API", private val inicial: String = "Preparando reinício…") {
     private val web = WebView(activity)
-    private val dialog = Dialog(activity)
+    private val dialog = object : DialogoAnimado(activity) { override fun aoFechar() { web.removeJavascriptInterface("ProgressoBridge"); web.destroy() } }
     private var passo = inicial
     private var carregado = false
     init {
@@ -40,5 +40,5 @@ html{font-size:2vw!important}
     private fun atualizar() { if (carregado && dialog.isShowing) web.evaluateJavascript("titulo(${JSONObject.quote(titulo)});etapa(${JSONObject.quote(passo)})", null) }
     fun mostrar() { dialog.show(); atualizar() }
     fun etapa(text: String) { passo = text; atualizar() }
-    fun fechar() { if (dialog.isShowing) dialog.dismiss(); web.removeJavascriptInterface("ProgressoBridge"); web.destroy() }
+    fun fechar() { dialog.dismiss() }
 }

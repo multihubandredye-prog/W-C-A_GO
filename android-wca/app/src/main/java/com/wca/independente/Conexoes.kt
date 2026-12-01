@@ -265,7 +265,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         dialog.show()
     }
     private fun modal(title: String): Pair<Dialog, CartaoAnimado> {
-        val dialog = Dialog(activity)
+        val dialog = DialogoAnimado(activity)
         val card = CartaoAnimado(activity)
         val heading = text(title, 19f, 0xffb5fb2a.toInt()).apply { gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, 18) }
         card.addView(heading)
@@ -276,8 +276,6 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         dialog.setOnShowListener {
             val width = (activity.resources.displayMetrics.widthPixels - 32 * activity.resources.displayMetrics.density).toInt()
             dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
-            card.alpha = 0f; card.scaleX = .94f; card.scaleY = .94f
-            card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).start()
         }
         return dialog to card
     }
@@ -384,7 +382,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         }
         if (options.size == 1) abrir(0)
         else {
-            val selector = Dialog(activity)
+            val selector = DialogoAnimado(activity)
             val web = android.webkit.WebView(activity).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 settings.javaScriptEnabled = false; settings.allowFileAccess = false; settings.allowContentAccess = false
@@ -414,7 +412,7 @@ html{font-size:2vw!important}
             selector.setContentView(web)
             selector.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             selector.setOnShowListener { selector.window?.setLayout((activity.resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(440)), dp(330)) }
-            selector.setOnDismissListener { android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300) }
+            selector.setOnDismissListener { web.destroy() }
             web.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null); selector.show()
         }
     }

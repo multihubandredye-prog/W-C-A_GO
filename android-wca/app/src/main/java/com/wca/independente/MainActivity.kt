@@ -721,7 +721,7 @@ class MainActivity : Activity() {
     }
     private fun abrirRecebimentos() {
         if (dialogoReceiver?.isShowing == true || isFinishing || isDestroyed) return
-        val dialog = android.app.Dialog(this)
+        val dialog = DialogoAnimado(this)
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val density = resources.displayMetrics.density
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xff091922.toInt()) }

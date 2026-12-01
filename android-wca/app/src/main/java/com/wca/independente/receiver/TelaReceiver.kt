@@ -66,5 +66,5 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
     }
     fun ativar(show:Boolean){active=show;handler.removeCallbacks(refresh);if(show){last="";handler.post(refresh)}}
     fun atualizarAgora() { last=""; if (active && !destroyed) { handler.removeCallbacks(refresh); handler.post(refresh) } }
-    fun encerrar(){active=false;destroyed=true;handler.removeCallbacksAndMessages(null);android.os.Handler(Looper.getMainLooper()).postDelayed({ (web.parent as? ViewGroup)?.removeView(web); web.destroy() }, 300)}
+    fun encerrar(){active=false;destroyed=true;handler.removeCallbacksAndMessages(null);(web.parent as? ViewGroup)?.removeView(web); web.destroy()}
 }

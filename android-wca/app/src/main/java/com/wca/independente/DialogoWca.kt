@@ -62,8 +62,8 @@ class DialogoWca {
             }
             val fields = conteudo?.let { render(it) }.orEmpty()
             val web = WebView(activity)
-            val dialog = object : Dialog(activity) {
-                override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("WcaDialog"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300) }
+            val dialog = object : DialogoAnimado(activity) {
+                override fun aoFechar() { web.removeJavascriptInterface("WcaDialog"); web.destroy() }
             }
             web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             web.setBackgroundColor(android.graphics.Color.TRANSPARENT)

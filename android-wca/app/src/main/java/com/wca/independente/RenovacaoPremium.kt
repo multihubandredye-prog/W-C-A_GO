@@ -41,8 +41,8 @@ class RenovacaoPremium(private val activity: Activity, private val phone: String
         val web = WebView(activity)
         var pageReady = false
         var resultadoConsulta: JSONObject? = null
-        val dialog = object : Dialog(activity) {
-            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("PremiumForm"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300); worker.shutdown() }
+        val dialog = object : DialogoAnimado(activity) {
+            override fun aoFechar() { web.removeJavascriptInterface("PremiumForm"); web.destroy(); worker.shutdown() }
         }
         fun atualizarConsulta() {
             val result = resultadoConsulta ?: return

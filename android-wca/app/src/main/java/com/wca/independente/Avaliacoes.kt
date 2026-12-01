@@ -99,8 +99,8 @@ class Avaliacoes(private val activity: Activity, private val worker: ExecutorSer
         val html = activity.assets.open("avaliacoes.html").bufferedReader().use { it.readText() }
             .replace("__DADOS_INICIAIS__", Base64.encodeToString(initial.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
         val web = WebView(activity)
-        val dialog = object : Dialog(activity) {
-            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("ReviewBridge"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300) }
+        val dialog = object : DialogoAnimado(activity) {
+            override fun aoFechar() { web.removeJavascriptInterface("ReviewBridge"); web.destroy() }
         }
         web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled = true
