@@ -29,12 +29,25 @@ object ArmazenamentoFluxos {
     /** Valida todo o documento antes de substituir o anterior. */
     fun salvar(c: Context, json: String) = synchronized(lock) {
         validar(c, json)
+        // Perfis já existentes com nomes iguais continuam carregáveis; não introduzir novos pares duplicados.
+        val antigos=if(arquivo(c).exists()) paresNomesRepetidos(arquivo(c).readText(Charsets.UTF_8)) else emptySet()
+        require(paresNomesRepetidos(json).all { it in antigos }) { "Já existe um perfil com este nome." }
         val dir = pasta(c); check(dir.isDirectory || dir.mkdirs()) { "Pasta de tarefas indisponível." }
         val a = AtomicFile(arquivo(c)); val out = a.startWrite()
         try { out.write(json.toByteArray(Charsets.UTF_8)); a.finishWrite(out) }
         catch (e: Exception) { a.failWrite(out); throw e }
     }
 
+    private fun paresNomesRepetidos(json:String): Set<Pair<String,String>> {
+        val arr=JSONObject(json).getJSONArray("fluxos");val nomes=HashMap<String,MutableList<String>>()
+        for(i in 0 until arr.length()) {
+            val f=arr.getJSONObject(i);val nome=java.text.Normalizer.normalize(f.getString("nome"),java.text.Normalizer.Form.NFKC).trim().replace(Regex("(?U)\\s+")," ").lowercase(java.util.Locale.ROOT)
+            nomes.getOrPut(nome) { mutableListOf() }.add(f.getString("id"))
+        }
+        val pares=mutableSetOf<Pair<String,String>>()
+        for(ids in nomes.values) { ids.sort();for(a in ids.indices)for(b in a+1 until ids.size)pares.add(ids[a] to ids[b]) }
+        return pares
+    }
     private fun texto(o: JSONObject, key: String, max: Int, obrigatorio: Boolean = true): String {
         require(o.has(key) && o.opt(key) is String) { "Campo inválido: $key" }
         val value = o.getString(key)

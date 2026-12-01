@@ -633,5 +633,7 @@
   "Permite que suas mensagens manuais também acionem o perfil. Mensagens enviadas pelo WCA são bloqueadas para reduzir loops.": "Permette ai messaggi manuali di attivare il profilo. I messaggi inviati da WCA sono bloccati per ridurre i cicli.",
   "Cria uma conversa com etapas e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Crea una conversazione con passaggi e risposte. Se disattivato, invia solo le attività iniziali.",
   "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "Quando l’attivatore arriva durante la conversazione, ripete la risposta iniziale.",
-  "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limita il funzionamento ai giorni e alla fascia oraria scelti."
+  "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limita il funzionamento ai giorni e alla fascia oraria scelti.",
+  "Já existe um perfil com este nome.": "Esiste già un profilo con questo nome.",
+  "Atualizar contas": "Aggiorna account"
 }

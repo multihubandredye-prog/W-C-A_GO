@@ -62,3 +62,8 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - As contas aparecem no editor em lista rolável compacta, com seleção principal padrão, sem substituir explicitamente uma conta já salva. Avatar usa o cache local quando disponível.
 - As opções de atendimento, repetição, faixa e mensagens próprias possuem ajuda contextual; dias aparecem agrupados. Removido da interface o comando global de reinício de atendimentos; dados de sessões não são apagados.
 - Mensagens próprias são opt-in por perfil, com confirmação. Identificadores de envios WCA são bloqueados por conta mesmo se o JID do eco variar; reservas sem confirmação bloqueiam o processamento de mensagens próprias da conta para evitar ciclos. Esse mecanismo não comprova proteção contra automações externas ou ecos cuja identidade não venha da API. Testar com cautela em aparelho real.
+
+### Prévia dev55 — ajustes do editor
+- As caixas de seleção usam círculos e cores coerentes com os eventos das configurações da API. A ajuda é reposicionada para permanecer na área visível, e o seletor de tarefa mantém retorno pelo botão Voltar do Android.
+- A atualização de contas fica num ícone acessível no cabeçalho da lista.
+- Nomes de perfis novos não podem repetir nomes já existentes, independentemente de maiúsculas, espaços excedentes ou normalização Unicode. Perfis antigos duplicados continuam carregáveis; o usuário pode renomeá-los, sem criar novas duplicações.

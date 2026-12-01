@@ -633,5 +633,7 @@
   "Permite que suas mensagens manuais também acionem o perfil. Mensagens enviadas pelo WCA são bloqueadas para reduzir loops.": "Allows your manual messages to trigger the profile. Messages sent by WCA are blocked to reduce loops.",
   "Cria uma conversa com etapas e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Creates a conversation with steps and response options. When disabled, sends only the initial tasks.",
   "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "When the trigger arrives during an ongoing conversation, restarts the initial response.",
-  "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limits operation to the selected days and time range."
+  "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limits operation to the selected days and time range.",
+  "Já existe um perfil com este nome.": "A profile with this name already exists.",
+  "Atualizar contas": "Refresh accounts"
 }
