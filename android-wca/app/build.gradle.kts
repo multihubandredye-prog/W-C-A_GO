@@ -10,8 +10,8 @@ android {
         applicationId = "com.wca.automations"
         minSdk = 26
         targetSdk = 35
-        versionCode = 46
-        versionName = "1.0-dev46"
+        versionCode = 47
+        versionName = "1.0-dev47"
     }
     signingConfigs {
         create("wcaRelease") {
@@ -38,4 +38,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+}
+
+// Dependências exclusivas de testes locais; não integram o APK.
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
 }

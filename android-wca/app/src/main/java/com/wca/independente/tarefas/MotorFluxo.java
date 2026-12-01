@@ -24,10 +24,11 @@ public final class MotorFluxo {
         }
     }
     public static final class Opcao {
-        public final String resposta, destino;
-        public Opcao(String resposta, String destino) {
+        public final String resposta, destino, descricao;
+        public Opcao(String resposta, String destino) { this(resposta, destino, ""); }
+        public Opcao(String resposta, String destino, String descricao) {
             this.resposta = Objects.requireNonNull(resposta).trim();
-            this.destino = Objects.requireNonNull(destino);
+            this.destino = Objects.requireNonNull(destino); this.descricao = Objects.requireNonNull(descricao).trim();
             if (this.resposta.isEmpty() || destino.isEmpty()) throw new IllegalArgumentException("Opção inválida");
         }
     }
@@ -35,8 +36,10 @@ public final class MotorFluxo {
         public final String id;
         public final List<Acao> acoes;
         public final List<Opcao> opcoes;
-        public Etapa(String id, List<Acao> acoes, List<Opcao> opcoes) {
-            this.id = Objects.requireNonNull(id);
+        public final boolean mostrarMenu;
+        public Etapa(String id, List<Acao> acoes, List<Opcao> opcoes) { this(id, acoes, opcoes, false); }
+        public Etapa(String id, List<Acao> acoes, List<Opcao> opcoes, boolean mostrarMenu) {
+            this.id = Objects.requireNonNull(id); this.mostrarMenu=mostrarMenu;
             if (id.trim().isEmpty()) throw new IllegalArgumentException("Etapa sem ID");
             this.acoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(acoes)));
             this.opcoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(opcoes)));
@@ -85,8 +88,9 @@ public final class MotorFluxo {
     public static final class Decisao {
         public final String etapa;
         public final List<Acao> acoes;
-        public final boolean encerrado;
-        private Decisao(Etapa e) { etapa=e.id; acoes=e.acoes; encerrado=e.opcoes.isEmpty(); }
+        public final List<Opcao> opcoes;
+        public final boolean encerrado, mostrarMenu;
+        private Decisao(Etapa e) { etapa=e.id; acoes=e.acoes; opcoes=e.opcoes; encerrado=e.opcoes.isEmpty(); mostrarMenu=e.mostrarMenu; }
     }
     private static String normalizar(String s) { return s.trim().toLowerCase(Locale.ROOT); }
     private static boolean compara(String entrada, String alvo, Comparacao modo) {

@@ -25,8 +25,8 @@ object LeitorFluxos {
                     val a=aa.getJSONObject(k);val opts=a.getJSONArray("opcoes")
                     MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(a.getString("tipo")),a.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) })
                 }
-                val opcoes=(0 until oo.length()).map { k -> val o=oo.getJSONObject(k);MotorFluxo.Opcao(o.getString("resposta"),o.getString("destino")) }
-                MotorFluxo.Etapa(e.getString("id"),acoes,opcoes)
+                val opcoes=(0 until oo.length()).map { k -> val o=oo.getJSONObject(k);MotorFluxo.Opcao(o.getString("resposta"),o.getString("destino"),o.optString("descricao","")) }
+                MotorFluxo.Etapa(e.getString("id"),acoes,opcoes,e.optBoolean("mostrarMenu",false))
             }
             val fluxo=MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),MotorFluxo.TipoEvento.valueOf(f.getString("tipoGatilho")),MotorFluxo.Comparacao.valueOf(f.getString("comparacao")),f.getString("gatilho"),f.getString("inicio"),etapas)
             val hash=MessageDigest.getInstance("SHA-256").digest(canonical(f).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }

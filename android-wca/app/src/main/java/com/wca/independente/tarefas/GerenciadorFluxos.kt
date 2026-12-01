@@ -10,8 +10,9 @@ import java.util.concurrent.TimeUnit
 
 /** Fila limitada e serial. Os envios só ocorrem para fluxos explicitamente ativos. */
 object GerenciadorFluxos {
-    // Não liberar envios até testes de ponta a ponta em aparelho e revisão do fluxo de confirmação.
-    private const val EXECUCAO_LIBERADA = false
+    // Prévia experimental: nenhum fluxo é criado ativo; ativação requer confirmação explícita.
+    private const val EXECUCAO_LIBERADA = true
+    fun disponivel(): Boolean = EXECUCAO_LIBERADA
     private val fila=ThreadPoolExecutor(1,1,0L,TimeUnit.SECONDS,ArrayBlockingQueue(128))
     @Volatile private var banco: BancoTarefas?=null
     private var ultimaAcao=0L
@@ -29,7 +30,15 @@ object GerenciadorFluxos {
         try { fila.execute { runCatching { processar(context.applicationContext,e) } } }
         catch (_: java.util.concurrent.RejectedExecutionException) { /* fila cheia: não enviar */ }
     }
-    private fun processar(c: Context,e: MotorFluxo.Evento) {
+    internal interface Transporte {
+        fun verificar(c: Context, config: LeitorFluxos.Config)
+        fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao): String
+    }
+    private val real = object : Transporte {
+        override fun verificar(c: Context, config: LeitorFluxos.Config) = DespachanteFluxos.verificarConta(c,config)
+        override fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao) = DespachanteFluxos.enviar(c,config,chat,acao)
+    }
+    internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L) {
         val configs=LeitorFluxos.ler(c); val dbh=banco(c); val db=dbh.writableDatabase
         var cfg: LeitorFluxos.Config?=null; var decisao: MotorFluxo.Decisao?=null
         db.beginTransaction()
@@ -54,14 +63,21 @@ object GerenciadorFluxos {
         } finally { db.endTransaction() }
         val config=cfg ?: return; val next=decisao ?: return
         try {
-            DespachanteFluxos.verificarConta(c,config)
+            transporte.verificar(c,config)
             var enquete=""
             for (acao in next.acoes) {
                 val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.revisao==config.revisao }
                 check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
-                val espera=2000L-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
-                val id=DespachanteFluxos.enviar(c,config,e.conversa,acao);ultimaAcao=SystemClock.elapsedRealtime()
+                val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
+                val id=transporte.enviar(c,config,e.conversa,acao);ultimaAcao=SystemClock.elapsedRealtime()
                 if (acao.tipo==MotorFluxo.TipoAcao.ENQUETE) { check(enquete.isEmpty() && id.isNotBlank()) { "Enquete não confirmada." };enquete=id }
+            }
+            if (next.mostrarMenu && next.opcoes.isNotEmpty() && enquete.isEmpty()) {
+                val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.revisao==config.revisao }
+                check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
+                val menu=next.opcoes.joinToString("\n") { o -> if (o.descricao.isBlank()) o.resposta else o.resposta + " — " + o.descricao }
+                val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
+                transporte.enviar(c,config,e.conversa,MotorFluxo.Acao(MotorFluxo.TipoAcao.TEXTO,menu,emptyList()));ultimaAcao=SystemClock.elapsedRealtime()
             }
             if (next.encerrado) dbh.remover(db,e) else dbh.guardar(db,e,config.fluxo.id,config.revisao,next.etapa,enquete,"AGUARDANDO")
         } catch (_: Exception) { dbh.bloquear(e) }

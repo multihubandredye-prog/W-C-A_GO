@@ -3,14 +3,18 @@
 ## Objetivo e escopo escolhido
 Nova aba própria do APK. O gerador Tasker atual baixa `task-project/id_number.prj.xml` e gera um projeto para cada conta; não será necessário gerar nem alterar projetos Tasker. Usuário escolheu comparação configurável (igual, contém, começa com), conta e escopo individual/grupo por fluxo, e primeira entrega ampla com texto, imagens, áudio, vídeo e enquete. Menus de quantos níveis forem necessários; várias ações por etapa.
 
-## Estado atual
+## Estado atual — prévia experimental
 
-- Aba Tarefas ligada ao editor local, com seleção de conta conectada, etapas, opções e ações; seleção de arquivos Android copia mídias privadas. O armazenamento valida o grafo e grava atomicamente. A interface ainda está em português e algumas ações do editor precisam de refinamento.
-- `MotorFluxo.java` decide navegação e isola configuração por conta e origem. `InterpretadorEvento.java` exige campos de origem explícitos e usa `OriginalMessageID` e `PollVotes` (não `PollOptions`). Testes sintéticos passaram, mas não substituem webhook real.
-- `BancoTarefas.kt`, `LeitorFluxos.kt`, `DespachanteFluxos.kt` e `GerenciadorFluxos.kt` preparam deduplicação persistente, sessões privadas, controle de falhas e envios às rotas da API. A chamada do receiver autenticado está instalada, porém **`EXECUCAO_LIBERADA = false` bloqueia todos os envios automáticos**; a interface salva somente rascunhos inativos.
-- APK debug compilou com sucesso no SDK Android 35. Os testes Python/Java e DOM passaram, mas não houve instalação nem teste em aparelho, nem testes funcionais do banco, mídias e envios reais. APK debug não deve substituir a instalação assinada existente.
+- Aba Tarefas conectada ao editor, armazenamento e receiver. Fluxos novos são inativos e a ativação pede confirmação. Se mais de um fluxo corresponder ao mesmo evento, nenhum é iniciado. A API precisa estar ativa; o Android pode interromper o serviço e o force-stop impede execução.
+- Gatilhos: texto (igual, contém ou começa com), imagem, áudio, vídeo, enquete e resposta de enquete. Ações: texto, imagem, áudio, vídeo e enquete; várias ações ordenáveis por etapa. Opções com descrições podem gerar menu textual automático; enquetes usam as próprias opções.
+- Sessões isoladas por conta, conversa e remetente; IDs de evento persistidos. Falha ou interrupção de envio bloqueia a sessão para não repetir automaticamente um envio incerto. Há botão de reiniciar atendimentos com confirmação, sem apagar mensagens ou fluxos. Edição de um fluxo em andamento bloqueia a sessão correspondente. Eventos com hora ausente ou com mais de cinco minutos de diferença são ignorados.
+- Textos do editor possuem chaves offline nos cinco idiomas; as traduções automáticas necessitam revisão humana em contexto. Dados preenchidos pelos usuários não são traduzidos.
+- Testes Robolectric cobrem gravação, mídia privada, banco e recuperação, contratos de requisição e motor integrado a transporte simulado (incluindo voto, duplicatas e falha). Testes DOM cobrem editor e cinco idiomas. A compilação Android de desenvolvimento passou. **Nenhum envio foi testado em aparelho ou conta real**; testar somente com contas próprias e sem grupos importantes antes do uso.
 
-**Ainda não pronto para publicação:** revisar execução transacional, erros e concorrência, fornecer opção segura de ativação/desativação e painel de atendimentos bloqueados/reset com confirmação, traduzir interface, testar persistência e mídias em Android e verificar envios reais em conta de teste. A execução permanece desabilitada até validação.
+## Uso inicial
+1. Iniciar a API e conectar a conta. Abrir **Tarefas** e criar um fluxo; selecionar conta, conversas e gatilho.
+2. Adicionar ações e opções na primeira etapa. Criar etapas adicionais e selecionar o destino de cada resposta. Em texto, o menu automático usa a resposta e a descrição de cada opção; em enquete, a resposta deve corresponder a uma das opções da própria enquete.
+3. Ativar o fluxo, confirmar e salvar. Testar de outra conta própria; fluxos novos permanecem inativos até isso ser feito. Em caso de bloqueio, conferir primeiro se o envio ocorreu antes de reiniciar os atendimentos.
 
 ## Dados e fontes examinados
 - Gerador: `task-scenes/gerar-tarefa-envio-wca/README.md`; tarefas efetivas no `task-project/id_number.prj.xml`.
@@ -24,6 +28,6 @@ Nova aba própria do APK. O gerador Tasker atual baixa `task-project/id_number.p
 4. Isolar cada atendimento por conta + conversa + remetente (inclusive em grupos), evitar respostas a mensagens próprias e eventos incompletos, filtrar eventos relevantes, persistir IDs para deduplicação, ordenar por sessão e limitar fila/taxa. Expiração configurável e cancelamento explícito; decidir política para conflitos entre fluxos. Não tratar evento antigo como novo após reinício.
 5. Executar ações pela API existente, verificar respostas e registrar falhas sem registrar conteúdo privado em logs. Não avançar cegamente após falha. Redes podem falhar depois de a API ter aceitado um envio: reenvio automático pode duplicar mensagem; tratar estado incerto e não prometer exatamente uma entrega sem confirmação/idempotência real.
 6. Para resposta a enquete, o código atual da API indica `OriginalMessageID` e `PollVotes`, e o envio retorna `results.message_id`; verificar no webhook real e em todas as versões do núcleo em uso. Associar voto somente à enquete da etapa aguardada, inclusive quando várias estiverem abertas; não interpretar várias opções como uma só arbitrariamente.
-7. Testes de grafo e escopo, eventos duplicados e concorrentes, isolamento entre usuários/grupos/contas, retomada, interrupção, falhas parciais, limites de mídia e teste de ponta a ponta em aparelho. Publicar prévia assinada somente após compilação e testes; relatar o que ainda requer validação real.
+7. Continuar testes de eventos concorrentes, isolamento entre usuários/grupos/contas, retomada, interrupção, falhas parciais e limites de mídia. Validar ponta a ponta com aparelho e contas próprias; relatar o que ainda requer validação real.
 
 Testes: `python3 -m unittest discover -s android-wca/tools -p 'test_*.py'`. Teste do interpretador exige JDK e org.json em `/home/user/.cache/wca-java/json.jar` (fora do APK; sem ele o teste é pulado); teste do editor requer jsdom e `NODE_PATH`, com `node android-wca/tools/test_tarefas_editor_dom.cjs`.

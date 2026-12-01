@@ -1,9 +1,13 @@
 import pathlib, unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]/"app/src/main"
 class SegurancaTarefasTest(unittest.TestCase):
- def test_execucao_desabilitada_ate_validacao(self):
+ def test_execucao_requer_ativacao_do_usuario(self):
   ger=(ROOT/"java/com/wca/independente/tarefas/GerenciadorFluxos.kt").read_text()
-  self.assertIn("private const val EXECUCAO_LIBERADA = false",ger)
+  self.assertIn("private const val EXECUCAO_LIBERADA = true",ger)
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  self.assertIn("ativo:false",editor)
+  self.assertIn("Ativar respostas automáticas",editor)
+  self.assertIn("window.confirm",editor)
   self.assertIn("if (!EXECUCAO_LIBERADA) return",ger)
   self.assertIn("recuperarInterrompidos()",ger)
   self.assertIn("matches.size==1",ger)

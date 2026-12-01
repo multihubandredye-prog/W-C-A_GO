@@ -17,7 +17,7 @@ object DespachanteFluxos {
         }
         check(ok) { "Conta configurada não está conectada." }
     }
-    fun enviar(c: Context,config: LeitorFluxos.Config,chat: String,acao: MotorFluxo.Acao): String {
+    internal fun montar(c: Context,chat: String,acao: MotorFluxo.Acao): Pair<String,JSONObject> {
         val body=JSONObject().put("phone",chat)
         val route=when(acao.tipo) {
             MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); "/send/message" }
@@ -29,6 +29,10 @@ object DespachanteFluxos {
             }
             else -> error("Ação não suportada.")
         }
+        return route to body
+    }
+    fun enviar(c: Context,config: LeitorFluxos.Config,chat: String,acao: MotorFluxo.Acao): String {
+        val (route,body)=montar(c,chat,acao)
         val result=ApiLocal.requisicao(c,"POST",route,config.dispositivo,body.toString())
         check(result.optString("code")=="SUCCESS") { "A API não confirmou o envio." }
         return result.optJSONObject("results")?.optString("message_id").orEmpty()
