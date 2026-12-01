@@ -170,7 +170,7 @@ class Avisos(private val activity: Activity, private val overlay: FrameLayout, p
     private fun abrir(estado: Estado) {
         if (aberto?.isShowing == true || activity.isFinishing || activity.isDestroyed) return
         val web = WebView(activity)
-        val dialog = object : Dialog(activity) { override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("AvisoBridge"); web.destroy(); if (aberto === this) aberto = null } }
+        val dialog = object : Dialog(activity) { override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("AvisoBridge"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300); if (aberto === this) aberto = null } }
         aberto = dialog
         web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled = true

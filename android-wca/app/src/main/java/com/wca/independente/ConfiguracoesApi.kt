@@ -82,7 +82,7 @@ class ConfiguracoesApi(private val activity: Activity, private val worker: Execu
         val web = WebView(activity)
         val salvando = java.util.concurrent.atomic.AtomicBoolean(false)
         var progresso: ProgressoReinicio? = null
-        val dialog = object : Dialog(activity) { override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("ConfigBridge"); web.destroy() } }
+        val dialog = object : Dialog(activity) { override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("ConfigBridge"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300) } }
         web.setBackgroundColor(Color.TRANSPARENT)
         web.settings.javaScriptEnabled = true; web.settings.allowFileAccess = false; web.settings.allowContentAccess = false; web.settings.blockNetworkLoads = true
         web.webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(v: WebView?, r: WebResourceRequest?) = true }

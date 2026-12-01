@@ -42,7 +42,7 @@ class RenovacaoPremium(private val activity: Activity, private val phone: String
         var pageReady = false
         var resultadoConsulta: JSONObject? = null
         val dialog = object : Dialog(activity) {
-            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("PremiumForm"); web.destroy(); worker.shutdown() }
+            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("PremiumForm"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300); worker.shutdown() }
         }
         fun atualizarConsulta() {
             val result = resultadoConsulta ?: return

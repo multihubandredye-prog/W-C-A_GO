@@ -30,7 +30,7 @@ object ResultadoPremium {
         val encoded = android.util.Base64.encodeToString(data.toString().toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
         val web = WebView(activity)
         val dialog = object : Dialog(activity) {
-            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("PremiumResult"); web.destroy() }
+            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("PremiumResult"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300) }
         }
         web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled = true

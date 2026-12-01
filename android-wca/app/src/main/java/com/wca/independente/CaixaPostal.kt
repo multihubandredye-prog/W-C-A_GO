@@ -27,7 +27,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
         var audioPlayer: MediaPlayer? = null
         fun liberarPlayer() { val anterior=audioPlayer; audioPlayer=null; runCatching { anterior?.reset() }; runCatching { anterior?.release() } }
         val dialog = object : Dialog(activity) {
-            override fun dismiss() { liberarPlayer(); super.dismiss(); web.removeJavascriptInterface("Postal"); web.destroy() }
+            override fun dismiss() { liberarPlayer(); super.dismiss(); web.removeJavascriptInterface("Postal"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300) }
         }
         var generation = 0
         val saving = java.util.concurrent.atomic.AtomicBoolean(false)

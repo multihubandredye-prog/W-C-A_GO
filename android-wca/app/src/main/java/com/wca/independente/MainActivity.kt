@@ -728,6 +728,27 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((16*density).toInt(), 0, (8*density).toInt(), 0); setBackgroundColor(0xff0d212b.toInt()) }
         bar.addView(TextView(this).apply { text = "RECEBIMENTOS WCA"; textSize = 18f; setTextColor(0xffb5fb2a.toInt()); setTypeface(null, android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(TextView(this).apply {
+            text = "Limpar"; textSize = 14f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xffff9393.toInt()); contentDescription = "Limpar histórico de recebimentos"
+            isClickable = true; isFocusable = true
+            setOnClickListener {
+                DialogoWca.Builder(this@MainActivity).setTitle("Limpar histórico?")
+                    .setMessage("Todos os eventos e miniaturas do histórico de recebimentos serão apagados. Essa ação não apaga mensagens do WhatsApp nem afeta suas conexões.")
+                    .setNegativeButton("CANCELAR", null)
+                    .setPositiveButton("LIMPAR") { _, _ ->
+                        worker.execute {
+                            val result = runCatching { com.wca.independente.receiver.HistoricoReceiver.limpar(applicationContext) }
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    if (result.isSuccess) telaRecebimentos?.atualizarAgora()
+                                    else DialogoWca.Builder(this@MainActivity).setTitle("Não foi possível limpar").setMessage("O histórico não pôde ser apagado. Tente novamente.").setPositiveButton("OK", null).show()
+                                }
+                            }
+                        }
+                    }.show()
+            }
+        }, LinearLayout.LayoutParams((64*density).toInt(), (48*density).toInt()))
+        bar.addView(TextView(this).apply {
             text = "×"; textSize = 30f; gravity = android.view.Gravity.CENTER
             setTextColor(0xff65cee0.toInt()); contentDescription = "Fechar recebimentos"
             isClickable = true; isFocusable = true; setOnClickListener { dialog.dismiss() }

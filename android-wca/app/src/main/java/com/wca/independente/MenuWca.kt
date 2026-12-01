@@ -17,7 +17,7 @@ object MenuWca {
     fun abrir(activity: Activity, paused: Boolean, acoes: Map<String, () -> Unit>) {
         val web = WebView(activity)
         val dialog = object : Dialog(activity) {
-            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("MenuBridge"); web.destroy() }
+            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("MenuBridge"); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web.destroy() }, 300) }
             override fun onWindowFocusChanged(hasFocus: Boolean) {
                 super.onWindowFocusChanged(hasFocus)
                 if (hasFocus) { val atual = activity.getSharedPreferences("api_local", android.content.Context.MODE_PRIVATE).getBoolean("wca_pausado", false); web.evaluateJavascript("atualizarPausa($atual)", null) }

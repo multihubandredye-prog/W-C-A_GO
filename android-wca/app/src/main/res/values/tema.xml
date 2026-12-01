@@ -9,9 +9,18 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:textColorPrimary">#E8F6F5</item>
         <item name="android:alertDialogTheme">@style/WcaDialog</item>
+        <item name="android:dialogTheme">@style/WcaDialogNormal</item>
         <item name="android:buttonStyle">@style/WcaButton</item>
     </style>
+    <style name="WcaDialogAnimation">
+        <item name="android:windowEnterAnimation">@anim/dialogo_entrar</item>
+        <item name="android:windowExitAnimation">@anim/dialogo_sair</item>
+    </style>
+    <style name="WcaDialogNormal" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowAnimationStyle">@style/WcaDialogAnimation</item>
+    </style>
     <style name="WcaDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowAnimationStyle">@style/WcaDialogAnimation</item>
         <item name="android:colorAccent">#B5FB2A</item>
         <item name="android:windowBackground">#101F27</item>
         <item name="android:textColorPrimary">#E8F6F5</item>

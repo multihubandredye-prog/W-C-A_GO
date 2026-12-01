@@ -19,6 +19,15 @@ object HistoricoReceiver {
         require(arr.length() <= 50) { "Histórico inválido; arquivo preservado." }
         arr
     }
+    /** Esvazia somente o histórico do receptor; serialize com novos eventos. */
+    fun limpar(context: Context) = synchronized(lock) {
+        val f = file(context)
+        check(f.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
+        val a = AtomicFile(f); val out = a.startWrite()
+        try { out.write("[]".toByteArray(Charsets.UTF_8)); a.finishWrite(out) }
+        catch (e: Exception) { a.failWrite(out); throw e }
+        MiniaturasReceiver.limpar(context, emptySet())
+    }
     fun adicionar(context: Context, event: JSONObject) = synchronized(lock) {
         val current = listar(context)
         val next = JSONArray()

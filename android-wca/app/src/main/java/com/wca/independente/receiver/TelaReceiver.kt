@@ -65,5 +65,6 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
         web.loadDataWithBaseURL("https://receiver.wca.invalid/",html,"text/html","UTF-8",null)
     }
     fun ativar(show:Boolean){active=show;handler.removeCallbacks(refresh);if(show){last="";handler.post(refresh)}}
-    fun encerrar(){active=false;destroyed=true;handler.removeCallbacksAndMessages(null);(web.parent as? ViewGroup)?.removeView(web);web.destroy()}
+    fun atualizarAgora() { last=""; if (active && !destroyed) { handler.removeCallbacks(refresh); handler.post(refresh) } }
+    fun encerrar(){active=false;destroyed=true;handler.removeCallbacksAndMessages(null);android.os.Handler(Looper.getMainLooper()).postDelayed({ (web.parent as? ViewGroup)?.removeView(web); web.destroy() }, 300)}
 }
