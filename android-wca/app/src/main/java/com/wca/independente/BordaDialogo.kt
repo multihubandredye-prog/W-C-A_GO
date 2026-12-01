@@ -3,6 +3,8 @@ package com.wca.independente
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Outline
+import android.view.ViewOutlineProvider
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
@@ -15,13 +17,17 @@ import android.widget.FrameLayout
 class BordaDialogo(context: Context) : FrameLayout(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = resources.displayMetrics.density
+    init {
+        outlineProvider=object:ViewOutlineProvider(){ override fun getOutline(view:View,outline:Outline) { outline.setRoundRect(0,0,view.width,view.height,18f*density) } }
+        clipToOutline=true
+    }
     private var running = false
     private var angle = 0f
     private var last = 0L
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(t: Long) {
             if (!running) return
-            if (t - last >= 30_000_000L) { last=t; angle=(t%4_000_000_000L)*360f/6_000_000_000f; invalidate() }
+            if (t - last >= 30_000_000L) { last=t; angle=(t%4_000_000_000L)*360f/4_000_000_000f; invalidate() }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
@@ -39,6 +45,6 @@ class BordaDialogo(context: Context) : FrameLayout(context) {
         paint.style=Paint.Style.STROKE;paint.strokeWidth=stroke
         val grad=SweepGradient(width/2f,height/2f,intArrayOf(0xff11a5c0.toInt(),0xffb5fb2a.toInt(),0xffe0bf4d.toInt(),0xff11a5c0.toInt()),null)
         val m=Matrix();m.setRotate(angle,width/2f,height/2f);grad.setLocalMatrix(m);paint.shader=grad
-        canvas.drawRect(r,paint);paint.shader=null
+        canvas.drawRoundRect(r,18f*density,18f*density,paint);paint.shader=null
     }
 }

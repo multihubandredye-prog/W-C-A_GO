@@ -676,5 +676,10 @@
   "Etapa processada sem tarefa de envio.": "Этап обработан без задачи отправки.",
   "A API confirmou o envio da tarefa.": "API подтвердил отправку.",
   "Envio não confirmado; a conversa foi bloqueada por segurança.": "Отправка не подтверждена; чат заблокирован в целях безопасности.",
-  "Não foi possível preparar a execução; conversa bloqueada por segurança.": "Не удалось подготовить выполнение; чат заблокирован в целях безопасности."
+  "Não foi possível preparar a execução; conversa bloqueada por segurança.": "Не удалось подготовить выполнение; чат заблокирован в целях безопасности.",
+  "PERFIS": "ПРОФИЛИ",
+  "Alterações no perfil": "Изменения профиля",
+  "Deseja salvar antes de sair?": "Сохранить перед выходом?",
+  "SALVAR E SAIR": "СОХРАНИТЬ И ВЫЙТИ",
+  "DESCARTAR": "ОТМЕНИТЬ ИЗМЕНЕНИЯ"
 }

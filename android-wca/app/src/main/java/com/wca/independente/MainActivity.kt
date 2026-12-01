@@ -191,11 +191,11 @@ class MainActivity : Activity() {
         val installTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "INSTALAÇÃO"); isAllCaps = false }
         val connectTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "CONEXÕES"); isAllCaps = false }
         val receiverTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
-        val tasksTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "TAREFAS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
-        tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        tabs.addView(tasksTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        tabs.addView(receiverTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val tasksTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "PERFIS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+        tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
+        tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
+        tabs.addView(tasksTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
+        tabs.addView(receiverTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
         card.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*headerDensity).toInt() })
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
@@ -363,7 +363,7 @@ class MainActivity : Activity() {
     private fun fundoAba(ativa: Boolean): GradientDrawable = GradientDrawable().apply {
         cornerRadius = 9f * resources.displayMetrics.density
         setColor(if (ativa) 0xff182a1a.toInt() else 0xff08121c.toInt())
-        if (ativa) setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), 0xff435b24.toInt())
+        setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), if(ativa) 0xff769e35.toInt() else 0xff315764.toInt())
     }
     private fun elementoInterativo(view: View, x: Float, y: Float): Boolean {
         if (view.visibility != View.VISIBLE) return false
@@ -783,7 +783,7 @@ class MainActivity : Activity() {
         dialog.setOnDismissListener { tela.encerrar(); if (dialogoReceiver === dialog) { dialogoReceiver = null; telaRecebimentos = null } }
         dialogoReceiver = dialog; telaRecebimentos = tela
         dialog.show()
-        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout((resources.displayMetrics.widthPixels*.99f).toInt(), ViewGroup.LayoutParams.MATCH_PARENT) }
         tela.ativar(true)
     }
 
@@ -793,7 +793,7 @@ class MainActivity : Activity() {
         val density=resources.displayMetrics.density
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(0xff091922.toInt()) }
         val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL;setPadding((16*density).toInt(),0,(8*density).toInt(),0);setBackgroundColor(0xff0d212b.toInt()) }
-        bar.addView(TextView(this).apply { text=IdiomaWca.t(this@MainActivity,"TAREFAS");textSize=16f;setTextColor(0xffb5fb2a.toInt()) },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+        bar.addView(TextView(this).apply { text=IdiomaWca.t(this@MainActivity,"PERFIS");textSize=16f;setTextColor(0xffb5fb2a.toInt()) },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
         val fechar=TextView(this).apply { text="×";textSize=28f;gravity=android.view.Gravity.CENTER;setTextColor(0xff65cee0.toInt());isClickable=true;isFocusable=true }
         bar.addView(fechar,LinearLayout.LayoutParams((48*density).toInt(),(48*density).toInt()));root.addView(bar)
         val body=FrameLayout(this);root.addView(body,LinearLayout.LayoutParams(-1,0,1f))
@@ -804,7 +804,7 @@ class MainActivity : Activity() {
         val moldura=BordaDialogo(this);moldura.addView(root,FrameLayout.LayoutParams(-1,-1));dialog.setContentView(moldura)
         dialog.setOnDismissListener { tela.encerrar();if(telaTarefas===tela)telaTarefas=null;if(dialogoListaPerfis===dialog)dialogoListaPerfis=null }
         dialogoListaPerfis=dialog;dialog.show()
-        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent);setLayout(-1,-1);setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent);setLayout((resources.displayMetrics.widthPixels*.99f).toInt(),-1);setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
     }
     private fun abrirEditorPerfil(id: String) {
         if (dialogoEditorPerfil?.isShowing == true || isFinishing || isDestroyed) return
@@ -824,7 +824,7 @@ class MainActivity : Activity() {
         val moldura=BordaDialogo(this);moldura.addView(root,FrameLayout.LayoutParams(-1,-1));dialog.setContentView(moldura)
         dialog.setOnDismissListener { tela.encerrar();if(dialogoEditorPerfil===dialog)dialogoEditorPerfil=null;telaTarefas?.atualizar() }
         dialogoEditorPerfil=dialog;dialog.show()
-        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent);setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent);setLayout((resources.displayMetrics.widthPixels*.99f).toInt(),ViewGroup.LayoutParams.MATCH_PARENT);setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
     }
     @Deprecated("Compatibilidade com o botão voltar do Android")
     override fun onBackPressed() {

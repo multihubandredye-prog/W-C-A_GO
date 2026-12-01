@@ -73,7 +73,6 @@ class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimen
     fun motivoEco(db: SQLiteDatabase,e: MotorFluxo.Evento): String? {
         db.rawQuery("SELECT 1 FROM enviadas WHERE conta=? AND mensagem=?",arrayOf(e.conta,e.id)).use { if(it.moveToFirst())return "ECO_CONHECIDO" }
         db.rawQuery("SELECT 1 FROM reservas_envio WHERE conta=?",arrayOf(e.conta)).use { if(it.moveToFirst())return "RESERVA_PENDENTE" }
-        db.rawQuery("SELECT 1 FROM sessoes WHERE conta=? AND conversa=? AND estado IN ('EXECUTANDO','BLOQUEADO') LIMIT 1",arrayOf(e.conta,e.conversa)).use { if(it.moveToFirst())return "CONVERSA_BLOQUEADA" }
         return null
     }
     fun ehEnviada(db: SQLiteDatabase,e: MotorFluxo.Evento): Boolean = motivoEco(db,e)!=null

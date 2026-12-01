@@ -54,6 +54,10 @@ object GerenciadorFluxos {
             if (e.enviadoPorMim) { val motivo=dbh.motivoEco(db,e);if(motivo!=null) { db.setTransactionSuccessful();informar(motivo); return } }
             var session=dbh.sessao(db,e)
             if (session!=null && session.estado=="AGUARDANDO" && now-session.atualizado>24*60*60_000L) { dbh.remover(db,e);session=null }
+            // Um erro anterior não deve impedir para sempre novas mensagens. Não
+            // reproduzimos a ocorrência anterior; reservas de envio incerto e IDs
+            // próprios continuam protegidos separadamente contra ciclos.
+            if (session!=null && session.estado=="BLOQUEADO") { dbh.remover(db,e);session=null }
             if (session!=null) {
                 if (session.estado!="AGUARDANDO") { db.setTransactionSuccessful();informar("CONVERSA_BLOQUEADA");return }
                 val sessaoAtual=session

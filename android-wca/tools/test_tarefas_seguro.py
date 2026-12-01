@@ -8,7 +8,7 @@ class SegurancaTarefasTest(unittest.TestCase):
   self.assertIn("if (e.enviadoPorMim) { val motivo=dbh.motivoEco(db,e)",ger)
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   self.assertIn("ativo:false",editor)
-  self.assertIn("Ativar este perfil",editor)
+  self.assertNotIn("Ativar este perfil? Ele poderá enviar",editor)
   self.assertIn("window.confirm",editor)
   self.assertNotIn("autorizada(context)",ger)
   self.assertIn("it.fluxo.ativo",ger)

@@ -676,5 +676,10 @@
   "Etapa processada sem tarefa de envio.": "Fase elaborata senza attività di invio.",
   "A API confirmou o envio da tarefa.": "L’API ha confermato l’invio.",
   "Envio não confirmado; a conversa foi bloqueada por segurança.": "Invio non confermato; conversazione bloccata per sicurezza.",
-  "Não foi possível preparar a execução; conversa bloqueada por segurança.": "Impossibile preparare l’esecuzione; conversazione bloccata per sicurezza."
+  "Não foi possível preparar a execução; conversa bloqueada por segurança.": "Impossibile preparare l’esecuzione; conversazione bloccata per sicurezza.",
+  "PERFIS": "PROFILI",
+  "Alterações no perfil": "Modifiche al profilo",
+  "Deseja salvar antes de sair?": "Salvare prima di uscire?",
+  "SALVAR E SAIR": "SALVA ED ESCI",
+  "DESCARTAR": "SCARTA"
 }

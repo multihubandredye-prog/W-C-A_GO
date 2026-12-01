@@ -676,5 +676,10 @@
   "Etapa processada sem tarefa de envio.": "Step processed without a send task.",
   "A API confirmou o envio da tarefa.": "The API confirmed the send request.",
   "Envio não confirmado; a conversa foi bloqueada por segurança.": "Send unconfirmed; conversation blocked for safety.",
-  "Não foi possível preparar a execução; conversa bloqueada por segurança.": "Could not prepare execution; conversation blocked for safety."
+  "Não foi possível preparar a execução; conversa bloqueada por segurança.": "Could not prepare execution; conversation blocked for safety.",
+  "PERFIS": "PROFILES",
+  "Alterações no perfil": "Profile changes",
+  "Deseja salvar antes de sair?": "Save before leaving?",
+  "SALVAR E SAIR": "SAVE AND EXIT",
+  "DESCARTAR": "DISCARD"
 }
