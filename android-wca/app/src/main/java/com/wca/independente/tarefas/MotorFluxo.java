@@ -1,0 +1,120 @@
+package com.wca.independente.tarefas;
+
+import java.util.*;
+
+/** Núcleo puro de decisão: não grava estado, não recebe webhook e não envia mensagens. */
+public final class MotorFluxo {
+    private MotorFluxo() {}
+    public enum Comparacao { IGUAL, CONTEM, INICIA }
+    public enum Origem { INDIVIDUAL, GRUPO }
+    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE, RESPOSTA_ENQUETE }
+    public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE }
+
+    public static final class Acao {
+        public final TipoAcao tipo;
+        public final String conteudo;
+        public final List<String> opcoes;
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes) {
+            this.tipo = Objects.requireNonNull(tipo);
+            this.conteudo = Objects.requireNonNull(conteudo);
+            if (conteudo.trim().isEmpty()) throw new IllegalArgumentException("Conteúdo vazio");
+            this.opcoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(opcoes)));
+            if (tipo == TipoAcao.ENQUETE && (this.opcoes.size() < 2 || this.opcoes.stream().anyMatch(x -> x == null || x.trim().isEmpty())))
+                throw new IllegalArgumentException("Enquete precisa de pelo menos duas opções");
+        }
+    }
+    public static final class Opcao {
+        public final String resposta, destino;
+        public Opcao(String resposta, String destino) {
+            this.resposta = Objects.requireNonNull(resposta).trim();
+            this.destino = Objects.requireNonNull(destino);
+            if (this.resposta.isEmpty() || destino.isEmpty()) throw new IllegalArgumentException("Opção inválida");
+        }
+    }
+    public static final class Etapa {
+        public final String id;
+        public final List<Acao> acoes;
+        public final List<Opcao> opcoes;
+        public Etapa(String id, List<Acao> acoes, List<Opcao> opcoes) {
+            this.id = Objects.requireNonNull(id);
+            if (id.trim().isEmpty()) throw new IllegalArgumentException("Etapa sem ID");
+            this.acoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(acoes)));
+            this.opcoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(opcoes)));
+            Set<String> vistos = new HashSet<>();
+            for (Opcao o : this.opcoes) if (!vistos.add(normalizar(o.resposta))) throw new IllegalArgumentException("Opções duplicadas");
+        }
+    }
+    public static final class Fluxo {
+        public final String id, conta, gatilho, inicio;
+        public final boolean ativo;
+        public final Origem origem;
+        public final TipoEvento tipoGatilho;
+        public final Comparacao comparacao;
+        public final Map<String, Etapa> etapas;
+        public Fluxo(String id, String conta, boolean ativo, Origem origem, TipoEvento tipoGatilho,
+                     Comparacao comparacao, String gatilho, String inicio, List<Etapa> etapas) {
+            this.id = Objects.requireNonNull(id); this.conta = Objects.requireNonNull(conta);
+            this.ativo = ativo; this.origem = Objects.requireNonNull(origem); this.tipoGatilho = Objects.requireNonNull(tipoGatilho);
+            this.comparacao = Objects.requireNonNull(comparacao); this.gatilho = Objects.requireNonNull(gatilho).trim();
+            this.inicio = Objects.requireNonNull(inicio);
+            if (id.trim().isEmpty() || conta.trim().isEmpty() || inicio.trim().isEmpty()) throw new IllegalArgumentException("Identificação incompleta");
+            if (tipoGatilho == TipoEvento.TEXTO && this.gatilho.isEmpty()) throw new IllegalArgumentException("Gatilho vazio");
+            Map<String, Etapa> mapa = new LinkedHashMap<>();
+            for (Etapa etapa : etapas) if (mapa.put(etapa.id, etapa) != null) throw new IllegalArgumentException("Etapa repetida");
+            if (!mapa.containsKey(inicio)) throw new IllegalArgumentException("Etapa inicial ausente");
+            for (Etapa e : mapa.values()) for (Opcao o : e.opcoes) if (!mapa.containsKey(o.destino)) throw new IllegalArgumentException("Destino inexistente");
+            this.etapas = Collections.unmodifiableMap(mapa);
+        }
+    }
+    public static final class Evento {
+        public final String conta, conversa, remetente, id, texto;
+        public final Origem origem;
+        public final TipoEvento tipo;
+        public final boolean enviadoPorMim;
+        public final List<String> escolhasEnquete;
+        public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
+                      boolean enviadoPorMim, String texto, List<String> escolhasEnquete) {
+            this.conta=Objects.requireNonNull(conta); this.conversa=Objects.requireNonNull(conversa);
+            this.remetente=Objects.requireNonNull(remetente); this.id=Objects.requireNonNull(id);
+            this.origem=Objects.requireNonNull(origem); this.tipo=Objects.requireNonNull(tipo);
+            this.enviadoPorMim=enviadoPorMim; this.texto=Objects.requireNonNull(texto);
+            this.escolhasEnquete=Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(escolhasEnquete)));
+        }
+    }
+    public static final class Decisao {
+        public final String etapa;
+        public final List<Acao> acoes;
+        public final boolean encerrado;
+        private Decisao(Etapa e) { etapa=e.id; acoes=e.acoes; encerrado=e.opcoes.isEmpty(); }
+    }
+    private static String normalizar(String s) { return s.trim().toLowerCase(Locale.ROOT); }
+    private static boolean compara(String entrada, String alvo, Comparacao modo) {
+        String a=normalizar(entrada), b=normalizar(alvo);
+        if (b.isEmpty()) return false;
+        switch (modo) { case IGUAL: return a.equals(b); case CONTEM: return a.contains(b); case INICIA: return a.startsWith(b); default: return false; }
+    }
+    /** O chamador isola estado por conta + conversa + remetente e só confirma após tratar a entrega. */
+    public static Optional<Decisao> avaliar(Fluxo fluxo, Evento evento, String etapaAtual) {
+        if (!fluxo.ativo || evento.enviadoPorMim || evento.id.trim().isEmpty() || evento.conta.trim().isEmpty()
+            || evento.conversa.trim().isEmpty() || evento.remetente.trim().isEmpty()
+            || !fluxo.conta.equals(evento.conta) || fluxo.origem != evento.origem) return Optional.empty();
+        if (etapaAtual == null) {
+            if (evento.tipo != fluxo.tipoGatilho) return Optional.empty();
+            if (!fluxo.gatilho.isEmpty()) {
+                boolean corresponde = evento.tipo == TipoEvento.RESPOSTA_ENQUETE
+                    ? evento.escolhasEnquete.stream().anyMatch(x -> compara(x, fluxo.gatilho, fluxo.comparacao))
+                    : compara(evento.texto, fluxo.gatilho, fluxo.comparacao);
+                if (!corresponde) return Optional.empty();
+            }
+            return Optional.of(new Decisao(fluxo.etapas.get(fluxo.inicio)));
+        }
+        Etapa atual = fluxo.etapas.get(etapaAtual);
+        if (atual == null) return Optional.empty(); // não reiniciar silenciosamente um fluxo alterado
+        List<String> respostas = evento.tipo == TipoEvento.TEXTO ? Collections.singletonList(evento.texto)
+            : evento.tipo == TipoEvento.RESPOSTA_ENQUETE ? evento.escolhasEnquete : Collections.emptyList();
+        Set<String> destinos = new HashSet<>();
+        for (String r : respostas) for (Opcao o : atual.opcoes) if (compara(r, o.resposta, Comparacao.IGUAL)) destinos.add(o.destino);
+        if (destinos.size() != 1) return Optional.empty(); // múltiplas escolhas incompatíveis não seguem um ramo arbitrário
+        return Optional.of(new Decisao(fluxo.etapas.get(destinos.iterator().next())));
+    }
+}
