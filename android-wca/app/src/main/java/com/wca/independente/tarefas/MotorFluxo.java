@@ -67,17 +67,18 @@ public final class MotorFluxo {
         }
     }
     public static final class Evento {
-        public final String conta, conversa, remetente, id, texto;
+        public final String conta, conversa, remetente, id, texto, enqueteOriginal;
         public final Origem origem;
         public final TipoEvento tipo;
         public final boolean enviadoPorMim;
         public final List<String> escolhasEnquete;
         public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
-                      boolean enviadoPorMim, String texto, List<String> escolhasEnquete) {
+                      boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal) {
             this.conta=Objects.requireNonNull(conta); this.conversa=Objects.requireNonNull(conversa);
             this.remetente=Objects.requireNonNull(remetente); this.id=Objects.requireNonNull(id);
             this.origem=Objects.requireNonNull(origem); this.tipo=Objects.requireNonNull(tipo);
             this.enviadoPorMim=enviadoPorMim; this.texto=Objects.requireNonNull(texto);
+            this.enqueteOriginal=Objects.requireNonNull(enqueteOriginal);
             this.escolhasEnquete=Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(escolhasEnquete)));
         }
     }
@@ -94,7 +95,7 @@ public final class MotorFluxo {
         switch (modo) { case IGUAL: return a.equals(b); case CONTEM: return a.contains(b); case INICIA: return a.startsWith(b); default: return false; }
     }
     /** O chamador isola estado por conta + conversa + remetente e só confirma após tratar a entrega. */
-    public static Optional<Decisao> avaliar(Fluxo fluxo, Evento evento, String etapaAtual) {
+    public static Optional<Decisao> avaliar(Fluxo fluxo, Evento evento, String etapaAtual, String enqueteAguardada) {
         if (!fluxo.ativo || evento.enviadoPorMim || evento.id.trim().isEmpty() || evento.conta.trim().isEmpty()
             || evento.conversa.trim().isEmpty() || evento.remetente.trim().isEmpty()
             || !fluxo.conta.equals(evento.conta) || fluxo.origem != evento.origem) return Optional.empty();
@@ -110,6 +111,9 @@ public final class MotorFluxo {
         }
         Etapa atual = fluxo.etapas.get(etapaAtual);
         if (atual == null) return Optional.empty(); // não reiniciar silenciosamente um fluxo alterado
+        // Um voto só pode avançar o menu da enquete efetivamente enviada nesta sessão.
+        if (evento.tipo == TipoEvento.RESPOSTA_ENQUETE && (enqueteAguardada == null || enqueteAguardada.trim().isEmpty()
+            || !enqueteAguardada.equals(evento.enqueteOriginal))) return Optional.empty();
         List<String> respostas = evento.tipo == TipoEvento.TEXTO ? Collections.singletonList(evento.texto)
             : evento.tipo == TipoEvento.RESPOSTA_ENQUETE ? evento.escolhasEnquete : Collections.emptyList();
         Set<String> destinos = new HashSet<>();
