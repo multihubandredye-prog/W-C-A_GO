@@ -40,6 +40,6 @@ object MenuWca {
         val html = activity.assets.open("menu-wca.html").bufferedReader().use { it.readText() }.replace("__PAUSED__", paused.toString())
         dialog.setContentView(web); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); dialog.setCanceledOnTouchOutside(true)
         dialog.setOnShowListener { val d = activity.resources.displayMetrics; dialog.window?.setLayout((d.widthPixels-(32*d.density).toInt()).coerceAtMost((440*d.density).toInt()), (d.heightPixels*.88f).toInt()) }
-        web.loadDataWithBaseURL("https://menu.wca.invalid/", MolduraDialogo.aplicar(html), "text/html", "UTF-8", null); dialog.show()
+        web.loadDataWithBaseURL("https://menu.wca.invalid/", MolduraDialogo.aplicar(html, activity), "text/html", "UTF-8", null); dialog.show()
     }
 }

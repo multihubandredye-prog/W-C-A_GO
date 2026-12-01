@@ -413,7 +413,7 @@ html{font-size:2vw!important}
             selector.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             selector.setOnShowListener { selector.window?.setLayout((activity.resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(440)), dp(330)) }
             selector.setOnDismissListener { web.destroy() }
-            web.loadDataWithBaseURL(null, MolduraDialogo.aplicar(html), "text/html", "UTF-8", null); selector.show()
+            web.loadDataWithBaseURL(null, MolduraDialogo.aplicar(html, activity), "text/html", "UTF-8", null); selector.show()
         }
     }
     private fun confirmarRemocao(id: String?) {

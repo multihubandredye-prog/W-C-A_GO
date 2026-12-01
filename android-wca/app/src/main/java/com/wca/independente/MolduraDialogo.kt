@@ -17,7 +17,7 @@ body>.card{animation:wcaBordaDupla 6s linear infinite!important}
 """ + "</sty" + "le>"
     private val entrada = "<scr" + "ipt>" + """
 document.addEventListener('DOMContentLoaded',function(){
- const caixa=document.querySelector('body > .border,body > .frame,body > .card');if(!caixa)return;
+ const caixa=document.querySelector('body > .border,body > .frame,body > .card');if(!caixa)return;if(!window.wcaAnimacoes){caixa.style.opacity='1';caixa.style.transform='none';return;}
  caixa.style.opacity='0';caixa.style.transform='scale(.55)';
  requestAnimationFrame(()=>requestAnimationFrame(()=>{let inicio=null;
  function quadro(agora){if(inicio===null)inicio=agora;let t=Math.min(1,(agora-inicio)/480),ease=1-Math.pow(1-t,3);
@@ -26,5 +26,11 @@ document.addEventListener('DOMContentLoaded',function(){
  requestAnimationFrame(quadro)}));
 });
 """ + "</scr" + "ipt>"
-    fun aplicar(html: String): String = html.replace("</head>", estilo + entrada + "</head>", ignoreCase = true)
+    fun aplicar(html: String, context: android.content.Context): String {
+        val habilitado = IdiomaWca.animacoes(context)
+        val flag = "<scr" + "ipt>window.wcaAnimacoes=" + habilitado + ";window.wcaDuracao=" + (if (habilitado) "320" else "0") + ";</scr" + "ipt>"
+        // Desliga somente entrada/saída, não a animação contínua da borda.
+        val semMovimento = if (habilitado) "" else "<sty" + "le>.overlay>.confirm,.overlay>.selected,.confirm>div{animation:wcaBordaDupla 6s linear infinite!important}.overlay>.confirm.wca-saindo,.overlay>.selected.wca-saindo,.confirm>div.wca-saindo{animation:none!important}</sty" + "le>"
+        return IdiomaWca.html(context, html.replace("</head>", estilo + semMovimento + flag + entrada + "</head>", ignoreCase = true))
+    }
 }

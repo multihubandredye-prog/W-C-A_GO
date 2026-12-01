@@ -44,14 +44,14 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
         val content=conteudo() ?: return
         // Páginas HTML iniciam o zoom somente depois de terem conteúdo visível.
         val htmlDireto = content is ViewGroup && content.childCount == 1 && content.getChildAt(0) is WebView
-        if (htmlDireto) { content.alpha=1f;content.scaleX=1f;content.scaleY=1f }
+        if (htmlDireto || !IdiomaWca.animacoes(owner)) { content.alpha=1f;content.scaleX=1f;content.scaleY=1f }
         else zoom(content,true,ticket) {}
     }
     override fun dismiss() {
         if (fechando) return
         fechando=true;val ticket=++sequencia
         val content=conteudo()
-        if (!isShowing || content==null || owner.isFinishing || owner.isDestroyed) { finalizar();return }
+        if (!isShowing || content==null || owner.isFinishing || owner.isDestroyed || !IdiomaWca.animacoes(owner)) { finalizar();return }
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         zoom(content,false,ticket) { finalizar() }
         main.postDelayed({ if (ticket==sequencia) finalizar() },700)

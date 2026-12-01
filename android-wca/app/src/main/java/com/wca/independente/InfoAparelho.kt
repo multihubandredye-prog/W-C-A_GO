@@ -20,7 +20,7 @@ class InfoAparelho(context: Context) : LinearLayout(context) {
         orientation = VERTICAL
         val p = (2*d).toInt(); setPadding(p, 0, p, (10*d).toInt())
         fun heading(t: String) = TextView(context).apply {
-            text = t; textSize = 12.1f; letterSpacing = .07f; setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            text = IdiomaWca.t(context, t); textSize = 12.1f; letterSpacing = .07f; setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
             setTextColor(0xffb5fb2a.toInt()); setPadding(0, (4*d).toInt(), 0, (3*d).toInt())
         }
         fun text() = TextView(context).apply { textSize = 12.1f; typeface = Typeface.MONOSPACE; setTextColor(0xffd4f3d8.toInt()); setLineSpacing(2*d, 1f) }
@@ -35,7 +35,7 @@ class InfoAparelho(context: Context) : LinearLayout(context) {
         val out = SpannableStringBuilder()
         rows.forEachIndexed { index, (key, value) ->
             if (index > 0) out.append('\n')
-            val start = out.length; out.append("› $key: ")
+            val start = out.length; out.append("› ${IdiomaWca.t(context, key)}: ")
             out.setSpan(ForegroundColorSpan(0xff65aeb8.toInt()), start, out.length, 0)
             out.append(value.ifBlank { "—" })
         }
@@ -45,9 +45,9 @@ class InfoAparelho(context: Context) : LinearLayout(context) {
         storage.text = runCatching {
             val fs = StatFs(Environment.getExternalStorageDirectory().path)
             val total = fs.totalBytes; val free = fs.availableBytes; val used = (total - free).coerceAtLeast(0)
-            fun gb(n: Long) = String.format(Locale("pt", "BR"), "%.1f GB", n / 1073741824.0)
+            fun gb(n: Long) = String.format(Locale.forLanguageTag(IdiomaWca.idioma(context)), "%.1f GB", n / 1073741824.0)
             val pct = if (total > 0) "${(used.toDouble() * 100 / total).toInt()}%" else "—"
             linhas(listOf("total" to gb(total), "usado" to gb(used), "livre" to gb(free), "uso" to pct))
-        }.getOrElse { "Informações indisponíveis neste aparelho." }
+        }.getOrElse { IdiomaWca.t(context, "Informações indisponíveis neste aparelho.") }
     }
 }

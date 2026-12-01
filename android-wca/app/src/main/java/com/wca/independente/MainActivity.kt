@@ -154,6 +154,12 @@ class MainActivity : Activity() {
                 (20*d).toInt(), ((32 + if (avisoPublicoVisivel) 120 else 0)*d).toInt() + insets.systemWindowInsetBottom)
             insets
         }
+        val configApp = TextView(this).apply {
+            text = "⚙"; textSize = 25f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xffb5fb2a.toInt()); contentDescription = IdiomaWca.t(this@MainActivity, "Configurações do aplicativo")
+            isClickable = true; isFocusable = true; setOnClickListener { ConfiguracoesApp.abrir(this@MainActivity) }
+        }
+        root.addView(configApp, LinearLayout.LayoutParams((48*resources.displayMetrics.density).toInt(), (48*resources.displayMetrics.density).toInt()).apply { gravity = android.view.Gravity.END })
         infoAparelho = InfoAparelho(this)
         root.addView(infoAparelho, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val conteudo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL }
@@ -176,9 +182,9 @@ class MainActivity : Activity() {
         pedidoPremiumHome = PedidoPremiumHome(this) { solicitarPremium() }
         card.addView(pedidoPremiumHome.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (10*headerDensity).toInt() })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
-        val connectTab = Button(this).apply { text = "CONEXÕES"; isAllCaps = false }
-        val receiverTab = Button(this).apply { text = "RECEBIMENTOS"; isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+        val installTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "INSTALAÇÃO"); isAllCaps = false }
+        val connectTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "CONEXÕES"); isAllCaps = false }
+        val receiverTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
         tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         tabs.addView(receiverTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -208,24 +214,24 @@ class MainActivity : Activity() {
         installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xff6b7f8f.toInt());receiverTab.setTextColor(0xff6b7f8f.toInt())
         installTab.setOnClickListener { showTab(0) };connectTab.setOnClickListener { showTab(1) };receiverTab.setOnClickListener { showTab(2) }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
-            this.text = text; textSize = size; setTextColor(color)
+            this.text = IdiomaWca.t(this@MainActivity, text); textSize = size; setTextColor(color)
             val d = resources.displayMetrics.density
             setPadding(0, 0, 0, (12*d).toInt())
             panel.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("armazenamento_externo", false)) {
             line("Existe uma instalação externa selecionada. Os arquivos não serão apagados.", 14f, 0xffd3eeee.toInt())
-            Button(this).apply { text = "VOLTAR À PASTA INTERNA"; setOnClickListener { voltarPastaInterna() }; panel.addView(this) }
+            Button(this).apply { text = IdiomaWca.t(this@MainActivity, "VOLTAR À PASTA INTERNA"); setOnClickListener { voltarPastaInterna() }; panel.addView(this) }
         }
         status = line("Verificando arquivos locais…", 14f, 0xffd3eeee.toInt())
         install = Button(this).apply {
-            text = "INSTALAR API"
+            text = IdiomaWca.t(this@MainActivity, "INSTALAR API")
             setOnClickListener { startPreparation() }
             panel.addView(this)
         }
         apiStatus = line("Verificando processo local…", 14f, 0xffd3eeee.toInt())
         startApi = Button(this).apply {
-            text = "INICIAR API"
+            text = IdiomaWca.t(this@MainActivity, "INICIAR API")
             setOnClickListener { iniciarApi() }
             panel.addView(this)
         }
@@ -233,7 +239,7 @@ class MainActivity : Activity() {
         val d = resources.displayMetrics.density
         primeiroCampo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         primeiroCampo.addView(TextView(this).apply {
-            text = "NÚMERO DO TELEFONE"; textSize = 11f; letterSpacing = .18f
+            text = IdiomaWca.t(this@MainActivity, "NÚMERO DO TELEFONE"); textSize = 11f; letterSpacing = .18f
             setTextColor(0xff78939f.toInt()); setPadding(0, (12*d).toInt(), 0, (7*d).toInt())
         })
         val caixaNumero = LinearLayout(this).apply {
@@ -257,7 +263,7 @@ class MainActivity : Activity() {
         primeiroCampo.addView(caixaNumero)
         primeiroNomeGrupo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         primeiroNomeGrupo.addView(TextView(this).apply {
-            text = "NOME DA SESSÃO (OPCIONAL)"; textSize = 11f; letterSpacing = .12f
+            text = IdiomaWca.t(this@MainActivity, "NOME DA SESSÃO (OPCIONAL)"); textSize = 11f; letterSpacing = .12f
             setTextColor(0xff78939f.toInt()); setPadding(0, (14*d).toInt(), 0, (7*d).toInt())
         })
         val caixaNome = LinearLayout(this).apply {
@@ -273,7 +279,7 @@ class MainActivity : Activity() {
         }
         caixaNome.addView(primeiroNome, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         caixaNome.addView(TextView(this).apply {
-            text = "?"; contentDescription = "Ajuda sobre o nome da sessão"; textSize = 15f; gravity = android.view.Gravity.CENTER
+            text = "?"; contentDescription = IdiomaWca.t(this@MainActivity, "Ajuda sobre o nome da sessão"); textSize = 15f; gravity = android.view.Gravity.CENTER
             setTextColor(0xffb5fb2a.toInt()); setPadding((10*d).toInt(), (8*d).toInt(), (10*d).toInt(), (8*d).toInt())
             setOnClickListener { DialogoWca.Builder(this@MainActivity).setTitle("Nome da sessão")
                 .setMessage("Nome que o WhatsApp pode exibir em aparelhos conectados. Se deixar vazio, será usado WhatsConnectApi - Tasker.")
@@ -281,12 +287,12 @@ class MainActivity : Activity() {
         })
         primeiroNomeGrupo.addView(caixaNome); primeiroCampo.addView(primeiroNomeGrupo); panel.addView(primeiroCampo)
         primeiroBotao = Button(this).apply {
-            text = "INSTALAR AGORA"; visibility = View.GONE; setOnClickListener {
+            text = IdiomaWca.t(this@MainActivity, "INSTALAR AGORA"); visibility = View.GONE; setOnClickListener {
                 val phone = primeiroNumero.text.toString().filter { it.isDigit() }
                 if (podeInstalarPrimeira() && phone.length in 12..13) {
                     val nome = primeiroNome.text.toString().trim()
                     if (!ApiLocal.nomeSessaoValido(nome)) {
-                        primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = "Nome inválido. Evite aspas, barras e cifrão."; return@setOnClickListener
+                        primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = IdiomaWca.t(this@MainActivity, "Nome inválido. Evite aspas, barras e cifrão."); return@setOnClickListener
                     }
                     primeiroBotao.isEnabled = false
                     conexoes.iniciarPrimeiraConexao(phone, nome, { podeInstalarPrimeira() }) { texto -> primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = texto }
@@ -666,7 +672,7 @@ class MainActivity : Activity() {
         atualizarPrimeiraTela()
         if (!missingInternet && !notificationsMissing && !batteryRestricted && !accessibilityMissing && !storageMissing) return
         permissionSection.addView(TextView(this).apply {
-            text = "⚠  PERMISSÕES NECESSÁRIAS"; textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()); setPadding(0, (18*resources.displayMetrics.density).toInt(), 0, (8*resources.displayMetrics.density).toInt())
+            text = IdiomaWca.t(this@MainActivity, "⚠  PERMISSÕES NECESSÁRIAS"); textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()); setPadding(0, (18*resources.displayMetrics.density).toInt(), 0, (8*resources.displayMetrics.density).toInt())
         })
         if (missingInternet) shortcut("CONFIGURAR INTERNET", "Acesso à internet não está disponível para o aplicativo.") {
             openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -726,10 +732,10 @@ class MainActivity : Activity() {
         val density = resources.displayMetrics.density
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xff091922.toInt()) }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((16*density).toInt(), 0, (8*density).toInt(), 0); setBackgroundColor(0xff0d212b.toInt()) }
-        bar.addView(TextView(this).apply { text = "RECEBIMENTOS WCA"; textSize = 18f; setTextColor(0xffb5fb2a.toInt()); setTypeface(null, android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(TextView(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS WCA"); textSize = 18f; setTextColor(0xffb5fb2a.toInt()); setTypeface(null, android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(TextView(this).apply {
-            text = "Limpar"; textSize = 14f; gravity = android.view.Gravity.CENTER
-            setTextColor(0xffff9393.toInt()); contentDescription = "Limpar histórico de recebimentos"
+            text = IdiomaWca.t(this@MainActivity, "Limpar"); textSize = 14f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xffff9393.toInt()); contentDescription = IdiomaWca.t(this@MainActivity, "Limpar histórico de recebimentos")
             isClickable = true; isFocusable = true
             setOnClickListener {
                 DialogoWca.Builder(this@MainActivity).setTitle("Limpar histórico?")
@@ -750,7 +756,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams((64*density).toInt(), (48*density).toInt()))
         bar.addView(TextView(this).apply {
             text = "×"; textSize = 30f; gravity = android.view.Gravity.CENTER
-            setTextColor(0xff65cee0.toInt()); contentDescription = "Fechar recebimentos"
+            setTextColor(0xff65cee0.toInt()); contentDescription = IdiomaWca.t(this@MainActivity, "Fechar recebimentos")
             isClickable = true; isFocusable = true; setOnClickListener { dialog.dismiss() }
         }, LinearLayout.LayoutParams((48*density).toInt(), (48*density).toInt()))
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

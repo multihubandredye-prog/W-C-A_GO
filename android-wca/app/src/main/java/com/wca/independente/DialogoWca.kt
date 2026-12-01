@@ -29,11 +29,11 @@ class DialogoWca {
         private var conteudo: View? = null
         private var positivo: Pair<String, ((DialogInterface, Int) -> Unit)?>? = null
         private var negativo: Pair<String, ((DialogInterface, Int) -> Unit)?>? = null
-        fun setTitle(text: CharSequence): Builder { titulo = text.toString(); return this }
-        fun setMessage(text: CharSequence): Builder { mensagem = text.toString(); return this }
+        fun setTitle(text: CharSequence): Builder { titulo = IdiomaWca.t(activity, text.toString()); return this }
+        fun setMessage(text: CharSequence): Builder { mensagem = IdiomaWca.t(activity, text.toString()); return this }
         fun setView(view: View): Builder { conteudo = view; return this }
-        fun setPositiveButton(text: String, click: ((DialogInterface, Int) -> Unit)?): Builder { positivo = text to click; return this }
-        fun setNegativeButton(text: String, click: ((DialogInterface, Int) -> Unit)?): Builder { negativo = text to click; return this }
+        fun setPositiveButton(text: String, click: ((DialogInterface, Int) -> Unit)?): Builder { positivo = IdiomaWca.t(activity, text) to click; return this }
+        fun setNegativeButton(text: String, click: ((DialogInterface, Int) -> Unit)?): Builder { negativo = IdiomaWca.t(activity, text) to click; return this }
         private fun esc(value: String) = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
         fun create(): Dialog {
             val edits = mutableListOf<EditText>()
@@ -116,7 +116,7 @@ html{font-size:2vw!important}
                 val height = (display.heightPixels * 0.80f).toInt()
                 dialog.window?.setLayout(width, height)
             }
-            web.loadDataWithBaseURL("https://dialogo.wca.invalid/", MolduraDialogo.aplicar(html), "text/html", "UTF-8", null)
+            web.loadDataWithBaseURL("https://dialogo.wca.invalid/", MolduraDialogo.aplicar(html, activity), "text/html", "UTF-8", null)
             return dialog
         }
         fun show(): Dialog = create().also { it.show() }
