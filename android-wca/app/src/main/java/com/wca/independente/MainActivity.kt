@@ -349,7 +349,7 @@ class MainActivity : Activity() {
         if (view.visibility != View.VISIBLE) return false
         val pos = IntArray(2); view.getLocationOnScreen(pos)
         if (x < pos[0] || y < pos[1] || x > pos[0] + view.width || y > pos[1] + view.height) return false
-        if (view is Button || view is android.widget.EditText || view is android.widget.Spinner) return true
+        if (view is Button || view is android.widget.EditText || view is android.widget.Spinner || view is android.webkit.WebView) return true
         if (view is ViewGroup) for (i in view.childCount-1 downTo 0) if (elementoInterativo(view.getChildAt(i), x, y)) return true
         return false
     }

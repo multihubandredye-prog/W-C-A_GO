@@ -43,6 +43,15 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
         handler.postDelayed(this,3000)
     } }
     init {
+        // A lista tem rolagem própria dentro do ScrollView da tela principal.
+        // Enquanto o dedo estiver na lista, o contêiner externo não deve roubar o gesto.
+        web.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> view.parent?.requestDisallowInterceptTouchEvent(true)
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> view.parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled=true
         web.settings.allowFileAccess=false; web.settings.allowContentAccess=false; web.settings.blockNetworkLoads=true
         web.webViewClient=object:WebViewClient(){override fun shouldOverrideUrlLoading(view:WebView?,request:WebResourceRequest?)=true}
