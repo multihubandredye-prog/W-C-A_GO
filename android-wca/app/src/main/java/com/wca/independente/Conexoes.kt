@@ -31,12 +31,12 @@ import java.util.concurrent.ExecutorService
 
 /** Ações de pareamento só ocorrem após escolha explícita do usuário. */
 class Conexoes(private val activity: Activity, parent: LinearLayout, private val worker: ExecutorService, private val avatarWorker: ExecutorService, private val aoAtualizar: (org.json.JSONArray) -> Unit, private val aoConectar: () -> Unit) {
+    private val density = activity.resources.displayMetrics.density
     private val panel = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL; parent.addView(this) }
     private val list = LayoutEspacado(activity).apply { orientation = LinearLayout.VERTICAL }
     private val status = text("", 14f).apply { visibility = View.GONE }
     private val listaStatus = text("Aguardando consulta à API.", 14f)
     private val title = text("Gerenciar Dispositivos", 16f, 0xff1aa3c2.toInt())
-    private val density = activity.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
     private fun surface(color: Int, stroke: Int, radius: Int = 12) = android.graphics.drawable.GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1).coerceAtLeast(1), stroke)
@@ -71,7 +71,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) block() }
     private fun text(value: String, size: Float, color: Int = 0xffd3eeee.toInt()) = TextView(activity).apply {
         this.text = value; textSize = size; setTextColor(color)
-        setPadding(0, 8, 0, 8)
+        setPadding(0, dp(8), 0, dp(8))
     }
     private fun job(refreshAfter: Boolean = false, operation: () -> Unit) {
         if (busy) return
@@ -99,6 +99,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 aoAtualizar(devices)
                 listaStatus.text = if (!saved) "Não foi possível atualizar o arquivo local de conexões; os dados anteriores foram preservados." else if (data.isEmpty()) "Nenhuma conexão cadastrada nesta API." else ""
                 listaStatus.visibility = if (listaStatus.text.isBlank()) View.GONE else View.VISIBLE
+                val telefonePrincipal = RegistroDispositivos.telefonePrincipal(activity.applicationContext)
                 data.forEach { device ->
                     val id = device.optString("id")
                     if (id.isBlank()) return@forEach
@@ -117,14 +118,35 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     }
                     val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
                     val nameRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-                    nameRow.addView(text(shownName, 16f).apply { setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,0,dp(8),0) })
+                    nameRow.addView(text(shownName, 16f).apply {
+                        setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,0,dp(8),0)
+                        maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     nameRow.addView(TextView(activity).apply {
                         text = if (label == "CONECTADO") "● ONLINE" else label; textSize = 10f; setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(if (label == "CONECTADO") 0xffb5fb2a.toInt() else 0xffb3c1c8.toInt()); setPadding(dp(7),dp(3),dp(7),dp(3))
                         background = surface(0xff172813.toInt(), 0xff31451f.toInt())
                     })
                     content.addView(nameRow)
-                    if (jid.isNotBlank()) content.addView(text(jid.substringBefore('@').substringBefore(':'), 13f, 0xff708796.toInt()).apply { setPadding(0,dp(3),0,0) })
+                    val numero = jid.substringBefore('@').substringBefore(':').filter(Char::isDigit)
+                    if (numero.isNotBlank()) {
+                        val numberRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0,dp(3),0,0) }
+                        numberRow.addView(text(numero, 13f, 0xff708796.toInt()).apply { setPadding(0,0,dp(6),0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+                            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                        // Sem identidade principal confirmada não inventamos um papel.
+                        if (telefonePrincipal.isNotBlank()) {
+                            val principal = numero == telefonePrincipal
+                            numberRow.addView(TextView(activity).apply {
+                                text = if (principal) "PRIMÁRIO" else "AUXILIAR"; textSize = 9f; letterSpacing = .04f
+                                setTypeface(null, android.graphics.Typeface.BOLD)
+                                setTextColor(if (principal) 0xffffd949.toInt() else 0xff73cfe5.toInt())
+                                setPadding(dp(7),dp(3),dp(7),dp(3))
+                                background = surface(if (principal) 0xff302918.toInt() else 0xff122b33.toInt(), if (principal) 0xff695c22.toInt() else 0xff285366.toInt())
+                                contentDescription = if (principal) "Conexão primária" else "Conexão auxiliar"
+                            })
+                        }
+                        content.addView(numberRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                    }
                     row.addView(content, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     row.addView(TextView(activity).apply {
                         text = "▤"; textSize = 20f; gravity = android.view.Gravity.CENTER; contentDescription = "Remover dispositivo"
