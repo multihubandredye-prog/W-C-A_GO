@@ -180,7 +180,7 @@ class ConexoesTest(unittest.TestCase):
     def test_device_information_and_review_flow_are_separate_and_safe(self):
         main=(BASE/'java/com/wca/independente/MainActivity.kt').read_text()
         info=(BASE/'java/com/wca/independente/InfoAparelho.kt').read_text()
-        self.assertEqual(info.count('textSize = 11f'), 3)  # títulos e informações: 10% maiores
+        self.assertEqual(info.count('textSize = 12.1f'), 3)  # mais 10% sobre a dev21
         review=(BASE/'java/com/wca/independente/Avaliacoes.kt').read_text()
         html=(BASE/'assets/avaliacoes.html').read_text()
         for v in ('root.addView(infoAparelho', 'Avaliacoes(this, worker).abrir()'):
