@@ -187,15 +187,21 @@ class MainActivity : Activity() {
         card.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pedidoPremiumHome = PedidoPremiumHome(this) { solicitarPremium() }
         card.addView(pedidoPremiumHome.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (10*headerDensity).toInt() })
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
         val installTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "INSTALAÇÃO"); isAllCaps = false }
         val connectTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "CONEXÕES"); isAllCaps = false }
         val receiverTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
-        val tasksTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "PERFIS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
-        tabs.addView(installTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
-        tabs.addView(connectTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
-        tabs.addView(tasksTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
-        tabs.addView(receiverTab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
+        val tasksTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "PERFIS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+        listOf(installTab, connectTab, tasksTab, receiverTab).forEach { button ->
+            button.minWidth = 0; button.minimumWidth = 0; button.minimumHeight = 0
+            button.setPadding((3*headerDensity).toInt(), 0, (3*headerDensity).toInt(), 0)
+            button.maxLines = 1; button.gravity = android.view.Gravity.CENTER
+            button.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        tabs.addView(installTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
+        tabs.addView(connectTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
+        tabs.addView(tasksTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
+        tabs.addView(receiverTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
         card.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*headerDensity).toInt() })
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
@@ -220,12 +226,12 @@ class MainActivity : Activity() {
             val activePanel = listOf(panel,connectionPanel,tarefasPanel)[index]
             activePanel.alpha=0f;activePanel.translationY=8f*resources.displayMetrics.density
             activePanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
-            listOf(installTab,connectTab,tasksTab,receiverTab).forEachIndexed { i,button -> button.background=fundoAba(i==index);button.setTextColor(if(i==index) 0xffb5fb2a.toInt() else 0xff6b7f8f.toInt()) }
+            listOf(installTab,connectTab,tasksTab,receiverTab).forEachIndexed { i,button -> button.background=fundoAba(i==index);button.setTextColor(if(i==index) 0xffb5fb2a.toInt() else 0xffc0d5d9.toInt()) }
             if (index == 1 && ::conexoes.isInitialized) conexoes.atualizar(false)
         }
         selecionarAba = { showTab(it) }; trocarAba = { showTab(if(it) 1 else 0) }
         installTab.background=fundoAba(true);connectTab.background=fundoAba(false);receiverTab.background=fundoAba(false);tasksTab.background=fundoAba(false)
-        installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xff6b7f8f.toInt());receiverTab.setTextColor(0xff6b7f8f.toInt());tasksTab.setTextColor(0xff6b7f8f.toInt())
+        installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xffc0d5d9.toInt());receiverTab.setTextColor(0xffc0d5d9.toInt());tasksTab.setTextColor(0xffc0d5d9.toInt())
         installTab.setOnClickListener { showTab(0) };connectTab.setOnClickListener { showTab(1) };receiverTab.setOnClickListener { showTab(3) };tasksTab.setOnClickListener { showTab(2) }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
             this.text = IdiomaWca.t(this@MainActivity, text); textSize = size; setTextColor(color)
@@ -363,7 +369,7 @@ class MainActivity : Activity() {
     private fun fundoAba(ativa: Boolean): GradientDrawable = GradientDrawable().apply {
         cornerRadius = 9f * resources.displayMetrics.density
         setColor(if (ativa) 0xff182a1a.toInt() else 0xff08121c.toInt())
-        setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), if(ativa) 0xff769e35.toInt() else 0xff315764.toInt())
+        setStroke((2f * resources.displayMetrics.density).toInt().coerceAtLeast(2), if(ativa) 0xffb5fb2a.toInt() else 0xff4e8a98.toInt())
     }
     private fun elementoInterativo(view: View, x: Float, y: Float): Boolean {
         if (view.visibility != View.VISIBLE) return false
