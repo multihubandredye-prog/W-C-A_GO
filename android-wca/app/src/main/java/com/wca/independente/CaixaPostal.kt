@@ -209,7 +209,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                     ui {
                         if (!dialog.isShowing || id !in idPermitidos.get()) return@ui
                         result.onSuccess { (policy, contacts) ->
-                            val data=JSONObject().put("id",id).put("policy",policy).put("contacts",contacts).put("message","Regras e contatos carregados.")
+                            val data=JSONObject().put("id",id).put("policy",policy).put("contacts",contacts)
                             web.evaluateJavascript("policy($data)",null)
                         }.onFailure { web.evaluateJavascript("policyError(${JSONObject.quote(id)},${JSONObject.quote(it.message ?: "Não foi possível carregar as regras.")})",null) }
                     }
