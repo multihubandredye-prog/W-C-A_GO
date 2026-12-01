@@ -38,10 +38,21 @@ object ArmazenamentoFluxos {
         catch (e: Exception) { a.failWrite(out); throw e }
     }
 
+    /** Evita flags de regex que não são suportadas pelo ICU de alguns aparelhos Android. */
+    private fun normalizarNome(texto:String):String {
+        val origem=java.text.Normalizer.normalize(texto,java.text.Normalizer.Form.NFKC)
+        val out=StringBuilder();var espaco=false;var i=0
+        while(i<origem.length) {
+            val cp=Character.codePointAt(origem,i);i+=Character.charCount(cp)
+            if(Character.isWhitespace(cp) || Character.isSpaceChar(cp) || cp==0xFEFF) { if(out.isNotEmpty())espaco=true }
+            else { if(espaco)out.append(' ');out.appendCodePoint(cp);espaco=false }
+        }
+        return out.toString().lowercase(java.util.Locale.ROOT)
+    }
     private fun paresNomesRepetidos(json:String): Set<Pair<String,String>> {
         val arr=JSONObject(json).getJSONArray("fluxos");val nomes=HashMap<String,MutableList<String>>()
         for(i in 0 until arr.length()) {
-            val f=arr.getJSONObject(i);val nome=java.text.Normalizer.normalize(f.getString("nome"),java.text.Normalizer.Form.NFKC).trim().replace(Regex("(?U)\\s+")," ").lowercase(java.util.Locale.ROOT)
+            val f=arr.getJSONObject(i);val nome=normalizarNome(f.getString("nome"))
             nomes.getOrPut(nome) { mutableListOf() }.add(f.getString("id"))
         }
         val pares=mutableSetOf<Pair<String,String>>()

@@ -18,6 +18,8 @@ class SegurancaTarefasTest(unittest.TestCase):
   self.assertLess(receiver.index("MessageDigest.isEqual"), receiver.index("GerenciadorFluxos.receber"))
  def test_arquivo_privado_e_deduplicacao(self):
   storage=(ROOT/"java/com/wca/independente/tarefas/ArmazenamentoFluxos.kt").read_text()
+  self.assertNotIn('(?U)',storage)
+  self.assertIn('Character.isWhitespace',storage)
   self.assertIn("c.filesDir",storage);self.assertIn("AtomicFile",storage);self.assertIn("MAX_MEDIA",storage)
   banco=(ROOT/"java/com/wca/independente/tarefas/BancoTarefas.kt").read_text()
   self.assertIn("PRIMARY KEY(conta,conversa,autor,evento)",banco)

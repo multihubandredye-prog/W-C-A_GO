@@ -67,3 +67,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - As caixas de seleção usam círculos e cores coerentes com os eventos das configurações da API. A ajuda é reposicionada para permanecer na área visível, e o seletor de tarefa mantém retorno pelo botão Voltar do Android.
 - A atualização de contas fica num ícone acessível no cabeçalho da lista.
 - Nomes de perfis novos não podem repetir nomes já existentes, independentemente de maiúsculas, espaços excedentes ou normalização Unicode. Perfis antigos duplicados continuam carregáveis; o usuário pode renomeá-los, sem criar novas duplicações.
+
+### Prévia dev56 — correção de compatibilidade e editor
+- Removida a flag de regex incompatível com o mecanismo ICU de alguns Androids. A comparação de nomes usa normalização Unicode e processamento de espaços sem essa expressão; preserva e permite excluir ou renomear duplicatas legadas.
+- A lista de contas fica no topo do editor no lugar do aviso; o ícone de atualização tem proporções menores. O botão Salvar perfil fica centralizado no rodapé fixo do editor, com espaço para mensagens de validação. A navegação de retorno continua pelo botão do Android ou fechamento do modal.

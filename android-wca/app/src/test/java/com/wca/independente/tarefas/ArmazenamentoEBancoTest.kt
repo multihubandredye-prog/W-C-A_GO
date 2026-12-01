@@ -280,7 +280,7 @@ class ArmazenamentoEBancoTest {
     }
 
     @Test fun perfilRejeitaNomeRepetidoSemPerderDadosExistentes() {
-        val j=dados();ArmazenamentoFluxos.salvar(c,j.toString());val outro=JSONObject(j.getJSONArray("fluxos").getJSONObject(0).toString()).put("id","f2").put("nome","  aTENDIMENTO  ")
+        val j=dados();ArmazenamentoFluxos.salvar(c,j.toString());val outro=JSONObject(j.getJSONArray("fluxos").getJSONObject(0).toString()).put("id","f2").put("nome","  Ａtendimento  ")
         j.getJSONArray("fluxos").put(outro);try { ArmazenamentoFluxos.salvar(c,j.toString());fail("Nome duplicado aceito") } catch (_:IllegalArgumentException) {}
         assertEquals(1,JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos").length())
         outro.put("nome","Suporte");ArmazenamentoFluxos.salvar(c,j.toString());assertEquals(2,LeitorFluxos.ler(c).size)
@@ -289,7 +289,9 @@ class ArmazenamentoEBancoTest {
         val j=dados();val outro=JSONObject(j.getJSONArray("fluxos").getJSONObject(0).toString()).put("id","f2").put("nome","atendimento")
         j.getJSONArray("fluxos").put(outro);val dir=c.filesDir.resolve("tarefas");dir.mkdirs();dir.resolve("fluxos.json").writeText(j.toString())
         assertEquals(2,LeitorFluxos.ler(c).size);ArmazenamentoFluxos.salvar(c,j.toString())
-        outro.put("nome","Suporte");ArmazenamentoFluxos.salvar(c,j.toString());assertEquals("Suporte",JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos").getJSONObject(1).getString("nome"))
+        val excluir=JSONObject(j.toString());excluir.getJSONArray("fluxos").remove(1);ArmazenamentoFluxos.salvar(c,excluir.toString());assertEquals(1,JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos").length())
+        // Refaz o estado legado para verificar também a renomeação sem perda.
+        dir.resolve("fluxos.json").writeText(j.toString());outro.put("nome","Suporte");ArmazenamentoFluxos.salvar(c,j.toString());assertEquals("Suporte",JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos").getJSONObject(1).getString("nome"))
     }
 
 }
