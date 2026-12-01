@@ -23,6 +23,8 @@ import android.widget.TextView
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
+    var audioPostalCallback: ((Uri?) -> Unit)? = null
+    private val AUDIO_POSTAL_REQUEST = 27051
     private val worker = Executors.newSingleThreadExecutor()
     private val avatarWorker = Executors.newSingleThreadExecutor()
     private val imageWorker = Executors.newSingleThreadExecutor()
@@ -717,8 +719,14 @@ class MainActivity : Activity() {
         }
     }
     @Deprecated("Android activity result")
+    fun escolherAudioPostal(callback: (Uri?) -> Unit) {
+        audioPostalCallback = callback
+        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), AUDIO_POSTAL_REQUEST) }
+        catch (e: Exception) { audioPostalCallback = null; callback(null) }
+    }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == AUDIO_POSTAL_REQUEST) { val cb = audioPostalCallback; audioPostalCallback = null; cb?.invoke(if (resultCode == Activity.RESULT_OK) data?.data else null); return }
         if (resultCode == Activity.RESULT_OK) data?.data?.let {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }

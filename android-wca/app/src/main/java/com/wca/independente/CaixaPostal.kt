@@ -18,7 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ExecutorService
 
-/** Prévia somente leitura: nenhuma alteração é enviada à API ou ao .env. */
+/** Caixa postal independente; alterações são gravadas somente após validação. */
 class CaixaPostal(private val activity: Activity, private val worker: ExecutorService) {
     private val handler = Handler(Looper.getMainLooper())
     private fun ui(f: () -> Unit) = handler.post { if (!activity.isDestroyed && !activity.isFinishing) f() }
@@ -30,13 +30,14 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
             override fun dismiss() { liberarPlayer(); super.dismiss(); web.removeJavascriptInterface("Postal"); web.destroy() }
         }
         var generation = 0
+        val saving = java.util.concurrent.atomic.AtomicBoolean(false)
         val idPermitidos = java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet())
         web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled = true
         web.settings.allowFileAccess=false; web.settings.allowContentAccess=false; web.settings.blockNetworkLoads=true
         web.webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?) = true }
         web.addJavascriptInterface(object {
-            @JavascriptInterface fun fechar() { ui { if (dialog.isShowing) dialog.dismiss() } }
+            @JavascriptInterface fun fechar() { ui { if (dialog.isShowing && !saving.get()) dialog.dismiss() } }
             @JavascriptInterface fun pararAudio() { ui {
                 if (dialog.isShowing) { liberarPlayer(); web.evaluateJavascript("audioState(false,${JSONObject.quote("Reprodução interrompida.")})", null) }
             } }
@@ -48,8 +49,8 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                     require(caminho.length in 1..4096 && !caminho.contains('\u0000')) { "Caminho inválido." }
                     val raiz = File("/storage/emulated/0").canonicalFile
                     val arquivo = File(caminho).canonicalFile
-                    require(arquivo.path.startsWith(raiz.path + File.separator)) { "Escolha um arquivo do armazenamento compartilhado." }
-                    require(arquivo.extension.lowercase() in setOf("mp3", "opus", "ogg", "wav", "m4a", "aac", "flac")) { "Formato de áudio não aceito." }
+                    require(arquivo.path.startsWith(raiz.path + File.separator) || arquivo.path.startsWith(activity.filesDir.canonicalPath + File.separator)) { "Escolha um arquivo do armazenamento compartilhado." }
+                    require(arquivo.extension.lowercase() in setOf("mp3", "opus", "ogg", "wav", "m4a", "aac", "flac") || arquivo.path.startsWith(activity.filesDir.canonicalPath + File.separator)) { "Formato de áudio não aceito." }
                     require(arquivo.isFile && arquivo.canRead() && arquivo.length() in 1..20_000_000) { "Arquivo indisponível, vazio ou maior que 20 MB." }
                     audioPlayer=player
                     player.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
@@ -70,6 +71,94 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                     if (dialog.isShowing) web.evaluateJavascript("audioState(false,${JSONObject.quote(msg)})", null)
                 }
             } }
+            @JavascriptInterface fun escolherAudio() { ui {
+                val host = activity as? MainActivity ?: return@ui
+                host.escolherAudioPostal { uri ->
+                    if (uri == null) { if (dialog.isShowing) web.evaluateJavascript("audioState(false,${JSONObject.quote("Seleção de áudio cancelada.")})", null); return@escolherAudioPostal }
+                    worker.execute {
+                        val result = runCatching {
+                            val dir = File(activity.filesDir, "audio-call"); check(dir.isDirectory || dir.mkdirs())
+                            val tmp = File.createTempFile(".selecionado-", ".audio", dir)
+                            try {
+                                activity.contentResolver.openInputStream(uri).use { input ->
+                                    checkNotNull(input) { "Não foi possível abrir o áudio." }
+                                    tmp.outputStream().use { out ->
+                                        val buf = ByteArray(65536); var total = 0L
+                                        while (true) { val n=input.read(buf); if(n<0) break; total+=n; require(total<=20_000_000) { "O áudio excede 20 MB." }; out.write(buf,0,n) }
+                                        require(total>0) { "O áudio está vazio." }
+                                    }
+                                }
+                                tmp.absolutePath
+                            } catch(e: Exception) { tmp.delete(); throw e }
+                        }
+                        ui { if (dialog.isShowing) result.onSuccess { web.evaluateJavascript("audioSelecionado(${JSONObject.quote(it)})", null) }.onFailure { web.evaluateJavascript("audioState(false,${JSONObject.quote(it.message ?: "Erro ao selecionar áudio.")})", null) } }
+                    }
+                }
+            } }
+            @JavascriptInterface fun inicializar() {
+                worker.execute {
+                    val r = runCatching {
+                        val f=File(Preparacao.raiz(activity.applicationContext),"wca-runtime/.env")
+                        check(f.isFile && f.length() in 1..262144) { "Configuração indisponível." }
+                        val lines=f.readLines()
+                        fun value(k:String):String { val found=lines.mapNotNull { Regex("^[ \t]*"+Regex.escape(k)+"[ \t]*=(.*)$").find(it)?.groupValues?.get(1) }; check(found.size<=1) { "Configuração duplicada: $k" }; return found.firstOrNull()?.trim()?.removeSurrounding("\"").orEmpty() }
+                        JSONObject().put("enabled",value("WHATSAPP_AUTO_ANSWER_CALL").equals("true",true)).put("audio",value("WHATSAPP_AUTO_ANSWER_AUDIO"))
+                    }
+                    ui { if(dialog.isShowing) r.onSuccess { web.evaluateJavascript("estadoInicial($it)",null) }.onFailure { web.evaluateJavascript("error(${JSONObject.quote(it.message ?: "Não foi possível ler a configuração.")})",null) } }
+                }
+            }
+            @JavascriptInterface fun salvar(json: String, restart: Boolean) {
+                if(json.length > 600_000 || !saving.compareAndSet(false,true)) return
+                worker.execute {
+                    var etapa = "Nenhuma alteração foi gravada."
+                    val result=runCatching {
+                        val data=JSONObject(json); val enabled=data.getBoolean("enabled"); val id=data.optString("id")
+                        val file=File(Preparacao.raiz(activity.applicationContext),"wca-runtime/.env")
+                        check(file.isFile && file.length() in 1..262144) { "Configuração indisponível." }
+                        val original=file.readText()
+                        fun read(k:String): String { val matches=Regex("(?m)^[ \t]*"+Regex.escape(k)+"[ \t]*=([^\r\n]*)").findAll(original).toList(); check(matches.size<=1) { "Configuração duplicada: $k" }; return matches.firstOrNull()?.groupValues?.get(1)?.trim()?.removeSurrounding("\"").orEmpty() }
+                        if(enabled) check(!read("WHATSAPP_AUTO_REJECT_CALL").equals("true",true)) { "Desative a recusa automática nas configurações da API." }
+                        var targetAudio=read("WHATSAPP_AUTO_ANSWER_AUDIO")
+                        if(enabled) {
+                            check(id in idPermitidos.get()) { "Selecione um WhatsApp conectado." }
+                            val policy=data.getJSONObject("policy")
+                            val sourcePath=data.getString("audio"); require(sourcePath.length in 1..4096 && !sourcePath.contains('\u0000'))
+                            val source=File(sourcePath).canonicalFile
+                            val shared=File("/storage/emulated/0").canonicalPath + File.separator
+                            val privateRoot=activity.filesDir.canonicalPath + File.separator
+                            require(source.path.startsWith(shared) || source.path.startsWith(privateRoot)) { "Origem de áudio não permitida." }
+                            require(source.isFile && source.canRead() && source.length() in 1..20_000_000) { "Áudio inacessível, vazio ou maior que 20 MB. Use SELECIONAR ÁUDIO." }
+                            val dir=File(activity.filesDir,"audio-call"); check(dir.isDirectory || dir.mkdirs())
+                            val target=File(dir,"auto-call.mp3"); val tmp=File.createTempFile(".convertendo-", ".mp3",dir)
+                            try {
+                                val ff=File(Preparacao.pastaPreparada(activity.applicationContext) ?: error("Prepare o FFmpeg primeiro."),"ffmpeg-wca-aarch64.bin")
+                                check(ff.isFile) { "FFmpeg não encontrado." }
+                                val p=ProcessBuilder("/system/bin/linker64",ff.absolutePath,"ffmpeg","-nostdin","-v","error","-protocol_whitelist","file,pipe","-i",source.absolutePath,"-map","0:a:0","-vn","-map_metadata","-1","-ac","1","-ar","16000","-c:a","libmp3lame","-b:a","64k","-fs","20000001","-f","mp3","-y",tmp.absolutePath).redirectErrorStream(true).redirectOutput(File("/dev/null")).start()
+                                if(!p.waitFor(120,java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); error("Conversão de áudio demorou demais.") }
+                                check(p.exitValue()==0 && tmp.length() in 1..20_000_000) { "Não foi possível converter o áudio. Confira o formato e o FFmpeg." }
+                                val saved=ApiLocal.requisicao(activity.applicationContext,"PUT","/call/auto-policy",id,policy.toString())
+                                check(saved.optString("code")=="SUCCESS") { "A API não confirmou as regras." }
+                                etapa="As regras foram salvas, mas o áudio ou a configuração não foram confirmados."
+                                val atomic=android.util.AtomicFile(target); val out=atomic.startWrite()
+                                try { tmp.inputStream().use { it.copyTo(out) }; atomic.finishWrite(out) } catch(e:Exception) { atomic.failWrite(out); throw e }
+                                targetAudio=target.absolutePath
+                            } finally { tmp.delete() }
+                        }
+                        check(file.readText()==original) { "A configuração mudou; reabra a caixa postal e tente novamente." }
+                        var text=original
+                        fun put(k:String,v:String) { val pattern=Regex("(?m)^[ \t]*"+Regex.escape(k)+"[ \t]*=[^\r\n]*"); check(pattern.findAll(text).count()<=1); text=if(pattern.containsMatchIn(text)) pattern.replace(text) { "$k=$v" } else text.trimEnd()+"\n$k=$v\n" }
+                        put("WHATSAPP_AUTO_ANSWER_CALL",enabled.toString()); put("WHATSAPP_AUTO_ANSWER_AUDIO",targetAudio)
+                        val atomic=android.util.AtomicFile(file); val out=atomic.startWrite()
+                        try { out.write(text.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) } catch(e:Exception) { atomic.failWrite(out); throw e }
+                        check(file.readText()==text) { "Gravação da configuração não confirmada." }
+                        etapa="Configuração salva, mas o reinício não foi confirmado."
+                        if(restart) { val status=ApiLocal.reiniciar(activity.applicationContext) {}; check(status.startsWith("API ONLINE")) { status }; "Configurações salvas e API reiniciada. Teste ligando de outro número." }
+                        else "Configurações salvas. Reinicie a API para aplicar."
+                    }
+                    saving.set(false)
+                    ui { if(dialog.isShowing) { val msg=result.fold({it},{etapa+" "+(it.message ?: "Erro desconhecido.")}); web.evaluateJavascript("salvamentoConcluido(${result.isSuccess},${JSONObject.quote(msg)})",null) } }
+                }
+            }
             @JavascriptInterface fun dispositivos() {
                 val seq = synchronized(this@CaixaPostal) { ++generation }
                 worker.execute {
@@ -99,6 +188,10 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                 if (id !in idPermitidos.get()) return
                 worker.execute {
                     val result=runCatching {
+                        val policyResponse=ApiLocal.requisicao(activity.applicationContext,"GET","/call/auto-policy",id)
+                        check(policyResponse.optString("code")=="SUCCESS") { "Não foi possível carregar as regras." }
+                        val policy=policyResponse.optJSONObject("results") ?: error("Resposta de regras inválida.")
+                        check(policy.optInt("lists_version")==1 && policy.has("answer_delay_seconds")) { "Núcleo incompatível com as regras." }
                         val response=ApiLocal.requisicao(activity.applicationContext,"GET","/call/auto-contacts",id)
                         check(response.optString("code")=="SUCCESS")
                         val list=response.optJSONArray("results") ?: JSONArray();val out=JSONArray()
@@ -106,13 +199,14 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                             val c=list.optJSONObject(i) ?: continue; val n=c.optString("number")
                             if(n.matches(Regex("[1-9][0-9]{6,14}"))) out.put(JSONObject().put("number",n).put("name",c.optString("name").take(120)))
                         }
-                        out
+                        policy to out
                     }
                     ui {
                         if (!dialog.isShowing || id !in idPermitidos.get()) return@ui
-                        val data=JSONObject().put("id",id).put("policy",JSONObject()).put("contacts",result.getOrElse { JSONArray() })
-                            .put("message",if(result.isSuccess) "Contatos carregados. Regras ainda não podem ser aplicadas nesta prévia." else "Contatos indisponíveis. Você pode testar a inclusão manual.")
-                        web.evaluateJavascript("policy($data)",null)
+                        result.onSuccess { (policy, contacts) ->
+                            val data=JSONObject().put("id",id).put("policy",policy).put("contacts",contacts).put("message","Regras e contatos carregados.")
+                            web.evaluateJavascript("policy($data)",null)
+                        }.onFailure { web.evaluateJavascript("policyError(${JSONObject.quote(id)},${JSONObject.quote(it.message ?: "Não foi possível carregar as regras.")})",null) }
                     }
                 }
             }

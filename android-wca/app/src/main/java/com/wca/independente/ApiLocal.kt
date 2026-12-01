@@ -197,6 +197,22 @@ object ApiLocal {
             android.graphics.BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size()) ?: error("Imagem de QR inválida.")
         } finally { c.disconnect() }
     }
+    private fun nucleoIndependente(context: Context): File {
+        val expected = "f04ac375c5f411dbddf9462aa683018874ecd83cc36bd59ac6d64930521804cf"
+        val dir = File(context.filesDir, "wca-core-independente")
+        check(dir.isDirectory || dir.mkdirs()) { "Não foi possível preparar o núcleo independente." }
+        val dest = File(dir, "whatsapp-wca-aarch64.bin")
+        fun hash(f: File): String = java.security.MessageDigest.getInstance("SHA-256").let { md ->
+            f.inputStream().use { input -> val b = ByteArray(65536); while (true) { val n = input.read(b); if (n < 0) break; md.update(b, 0, n) } }; md.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+        }
+        if (!dest.isFile || hash(dest) != expected) {
+            val atomic = android.util.AtomicFile(dest); val out = atomic.startWrite()
+            try { context.assets.open("core/whatsapp-wca-independente.bin").use { it.copyTo(out) }; atomic.finishWrite(out) }
+            catch (e: Exception) { atomic.failWrite(out); throw e }
+            check(hash(dest) == expected) { "Integridade do núcleo independente não confirmada." }
+        }
+        return dest
+    }
     fun iniciar(context: Context, report: (String) -> Unit): String = synchronized(lock) {
         val bloqueio = ControleLicenca.motivo(context)
         if (bloqueio != null) return@synchronized "API OFFLINE — $bloqueio"
@@ -207,7 +223,7 @@ object ApiLocal {
         if (isOccupied()) return@synchronized "API OFFLINE — porta 3000 já está em uso. Nenhum processo foi alterado."
         report("Verificando arquivos preparados…")
         val binDir = Preparacao.pastaPreparada(context) ?: return@synchronized "API OFFLINE — prepare os arquivos primeiro."
-        val bin = File(binDir, "whatsapp-wca-aarch64.bin")
+        val bin = nucleoIndependente(context)
         val runtime = File(Preparacao.raiz(context), "wca-runtime")
         check(runtime.isDirectory || runtime.mkdirs()) { "Não foi possível preparar a pasta da API." }
         // Não copiamos banco de dados e jamais acessamos o diretório privado do Tasker.
