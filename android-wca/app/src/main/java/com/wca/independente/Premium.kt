@@ -61,18 +61,12 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     private val dataValidade = TextView(activity).apply { textSize = 14f; setTextColor(0xffb5fb2a.toInt()) }
     private val diasValidade = TextView(activity).apply { textSize = 14f; setTextColor(0xffb5fb2a.toInt()) }
     private var pulso: android.animation.ObjectAnimator? = null
-    private val botaoRenovar = TextView(activity).apply {
-        text = IdiomaWca.t(activity, "RENOVAR PREMIUM"); textSize = 13f; gravity = Gravity.CENTER
-        setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffffe8e9.toInt())
-        setPadding(dp(22),dp(10),dp(22),dp(10))
-        background = GradientDrawable().apply { cornerRadius=dp(10).toFloat(); setColor(0xff51212b.toInt()); setStroke(dp(2).coerceAtLeast(1),0xffff6579.toInt()) }
-        isClickable=true; isFocusable=true; setOnClickListener { renovar() }; visibility=View.GONE
-    }
+    private val botaoRenovar = BotaoRenovacaoPremium(activity, renovar).apply { visibility=View.GONE }
     init {
         photoWrap.addView(photo); photoWrap.addView(edit)
         box.addView(photoWrap); box.addView(welcome); box.addView(label)
         linhaValidade.addView(dataValidade); linhaValidade.addView(diasValidade); box.addView(linhaValidade)
-        box.addView(botaoRenovar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity=Gravity.CENTER; bottomMargin=dp(18) })
+        box.addView(botaoRenovar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity=Gravity.CENTER; leftMargin=dp(16); rightMargin=dp(16); bottomMargin=dp(18) })
         render()
     }
     private fun ui(block: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed && !activity.isFinishing) block() }
