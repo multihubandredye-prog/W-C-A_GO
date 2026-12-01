@@ -7,7 +7,7 @@ function el(id){ return els[id] ||= {click(){if(this.onclick)this.onclick()}, va
 const plans=[0,1,2,3].map(i=>{let b=el('plan'+i);b.dataset.index=String(i);return b});
 const doc={getElementById:el,querySelectorAll:()=>plans,body:el('body')};
 let consultaCount=0, sent=0, cancelled=0, accelerated=[];
-const context={document:doc,TextDecoder,Uint8Array,atob:s=>Buffer.from(s,'base64').toString('binary'), PremiumForm:{consultar(){consultaCount++},enviar(){sent++},fechar(){},cancelarPedido(){cancelled++},acelerar(c,n){accelerated.push(c)}}};vm.createContext(context);vm.runInContext(script,context);
+const context={document:doc,TextDecoder,Uint8Array,atob:s=>Buffer.from(s,'base64').toString('binary'), PremiumForm:{consultar(){consultaCount++},enviar(){sent++},fechar(){},cancelarPedido(){cancelled++},acelerar(c,n){accelerated.push(c)}}};context.window=context;vm.createContext(context);vm.runInContext(script,context);
 vm.runInContext('consulta({name:"Nome servidor", message:"", uncertain:false, error:false, pending:false})',context);
 assert.equal(el('name').value,'Nome servidor');assert.equal(el('status').style.display,'none');
 vm.runInContext('consulta({message:"Resposta inconclusiva", uncertain:true, error:false, pending:false})',context);assert(el('status').className.includes('warning'));assert.equal(el('status').style.display,'block');

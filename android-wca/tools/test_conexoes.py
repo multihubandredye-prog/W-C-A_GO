@@ -156,7 +156,7 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('"message.ack" in events) edits["WHATSAPP_WEBHOOK_ACK_DELIVERED"] = "true"', cfg)
     def test_help_is_anchored_and_closed_when_scrolling(self):
         html=(BASE/'assets/configuracoes-api.html').read_text()
-        for v in ("position:fixed", "function showHelp(anchor,title,text)", "getBoundingClientRect()", "window.innerHeight", "addEventListener('scroll',closeHelp", "showHelp(q,txt,helpText[val]||txt)"):
+        for v in ("position:fixed", "function showHelp(anchor,title,text)", "getBoundingClientRect()", "window.innerHeight", "addEventListener('scroll',closeHelp", "showHelp(q,tr(txt),tr(helpText[val]||txt))"):
             self.assertIn(v, html)
         self.assertNotIn("info.classList.toggle('show'", html)
     def test_first_phone_field_logo_and_premium_remaining_days(self):
