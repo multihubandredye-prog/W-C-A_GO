@@ -86,5 +86,9 @@ func copyAutoCallAudio(source, sharedRoot, privateRoot string) (string, error) {
 	return target, nil
 }
 func CopyAutoCallAudio(source string) (string, error) {
-	return copyAutoCallAudio(source, "/storage/emulated/0", AutoCallAudioDir)
+	dir, err := autoCallDirectory()
+	if err != nil {
+		return "", err
+	}
+	return copyAutoCallAudio(source, "/storage/emulated/0", dir)
 }

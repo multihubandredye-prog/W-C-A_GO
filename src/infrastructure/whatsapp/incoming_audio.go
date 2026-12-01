@@ -50,7 +50,12 @@ type incomingRegistry struct {
 }
 
 func newIncomingRegistry() *incomingRegistry {
-	return &incomingRegistry{calls: make(map[string]*incomingEntry), changed: make(chan struct{}), policyPath: AutoCallPoliciesPath}
+	path, err := autoCallPoliciesPath()
+	// An invalid path must produce an I/O error, never an empty default policy.
+	if err != nil {
+		path = string(filepath.Separator)
+	}
+	return &incomingRegistry{calls: make(map[string]*incomingEntry), changed: make(chan struct{}), policyPath: path}
 }
 
 // signalLocked wakes requests that arrived before both offer handlers finished.
@@ -193,7 +198,11 @@ func openIncomingMP3(path string) (meowcaller.AudioSource, error) {
 }
 
 func openAutoAnswerMP3(path string) (meowcaller.AudioSource, error) {
-	return openMP3Under(path, "/data/data/net.dinglisch.android.taskerm/files/WCA/audio-call")
+	dir, err := autoCallDirectory()
+	if err != nil {
+		return nil, err
+	}
+	return openMP3Under(path, dir)
 }
 
 func openMP3Under(path, allowedRoot string) (meowcaller.AudioSource, error) {

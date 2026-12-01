@@ -158,14 +158,22 @@ func (d *DeviceInstance) GetAutoCallPolicy() (AutoCallPolicy, error) {
 	if err != nil {
 		return AutoCallPolicy{}, err
 	}
-	return loadDevicePolicy(AutoCallPoliciesPath, key)
+	path, err := autoCallPoliciesPath()
+	if err != nil {
+		return AutoCallPolicy{}, err
+	}
+	return loadDevicePolicy(path, key)
 }
 func (d *DeviceInstance) SetAutoCallPolicy(p AutoCallPolicy) error {
 	key, err := d.policyDeviceKey()
 	if err != nil {
 		return err
 	}
-	return saveDevicePolicy(AutoCallPoliciesPath, key, p)
+	path, err := autoCallPoliciesPath()
+	if err != nil {
+		return err
+	}
+	return saveDevicePolicy(path, key, p)
 }
 
 // Older Central versions omit the delay; keep it rather than silently resetting it.
@@ -174,7 +182,11 @@ func (d *DeviceInstance) SetAutoCallPolicyPreservingDelay(p AutoCallPolicy) erro
 	if err != nil {
 		return err
 	}
-	return saveDevicePolicyPreservingDelay(AutoCallPoliciesPath, key, p, true)
+	path, err := autoCallPoliciesPath()
+	if err != nil {
+		return err
+	}
+	return saveDevicePolicyPreservingDelay(path, key, p, true)
 }
 func allowsAutomaticCall(path, device, phone string, now time.Time) (bool, error) {
 	p, err := loadDevicePolicy(path, device)

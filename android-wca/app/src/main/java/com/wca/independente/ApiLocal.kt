@@ -216,6 +216,8 @@ object ApiLocal {
             .directory(runtime).redirectErrorStream(true)
         builder.environment()["APP_BASIC_AUTH"] = prepararConfiguracao(context, runtime)
         builder.environment()["APP_HOST"] = "127.0.0.1"
+        // Compatível com o núcleo independente futuro; binários antigos ignoram esta variável.
+        builder.environment()["WCA_AUTO_CALL_DIR"] = File(context.filesDir, "audio-call").absolutePath
         val p = try { builder.start() } catch (e: Exception) {
             return@synchronized "API OFFLINE — não foi possível iniciar o binário neste Android: ${e.message ?: "erro"}."
         }
