@@ -215,6 +215,17 @@ object ApiLocal {
         val builder = ProcessBuilder("/system/bin/linker64", bin.absolutePath, "rest", "--port", PORT.toString(), "--host", "127.0.0.1")
             .directory(runtime).redirectErrorStream(true)
         builder.environment()["APP_BASIC_AUTH"] = prepararConfiguracao(context, runtime)
+        // Adiciona destino interno sem alterar o .env ou os destinos externos.
+        val envText = File(runtime, ".env").readText()
+        fun envValue(key: String): String {
+            val matches = Regex("(?m)^[ \t]*" + Regex.escape(key) + "[ \t]*=([^\r\n]*)").findAll(envText).toList()
+            require(matches.size <= 1) { "Configuração duplicada: $key" }
+            return matches.firstOrNull()?.groupValues?.get(1)?.trim()?.trim('"', '\'').orEmpty()
+        }
+        val webhookSecret = envValue("WHATSAPP_WEBHOOK_SECRET").ifEmpty { "secret" }
+        val receiver = com.wca.independente.receiver.ServidorReceiver.iniciar(context, webhookSecret)
+        val externos = envValue("WHATSAPP_WEBHOOK").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        builder.environment()["WHATSAPP_WEBHOOK"] = (externos + receiver).distinct().joinToString(",")
         builder.environment()["APP_HOST"] = "127.0.0.1"
         // Compatível com o núcleo independente futuro; binários antigos ignoram esta variável.
         builder.environment()["WCA_AUTO_CALL_DIR"] = File(context.filesDir, "audio-call").absolutePath

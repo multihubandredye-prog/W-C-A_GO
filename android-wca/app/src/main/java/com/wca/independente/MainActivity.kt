@@ -478,6 +478,7 @@ class MainActivity : Activity() {
         val paused = getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)
         MenuWca.abrir(this, paused, mapOf(
             "support" to { abrirSuporte() },
+            "receiver" to { com.wca.independente.receiver.TelaReceiver(this, worker).abrir() },
             "settings" to { editarConfiguracao() },
             "verify" to { confirmarVerificacaoPremium() },
             "review" to { Avaliacoes(this, worker).abrir() },
