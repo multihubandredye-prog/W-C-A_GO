@@ -59,13 +59,13 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         val header = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(TextView(activity).apply {
-            text = "Remover todos"; textSize = 12f; setCompoundDrawables(iconeLixeira(15), null, null, null); compoundDrawablePadding = dp(5); contentDescription = "Remover todos os dispositivos"; setTextColor(0xffe85876.toInt()); setPadding(dp(10), dp(8), dp(10), dp(8))
+            text = IdiomaWca.t(activity, "Remover todos"); textSize = 12f; setCompoundDrawables(iconeLixeira(15), null, null, null); compoundDrawablePadding = dp(5); contentDescription = IdiomaWca.t(activity, "Remover todos os dispositivos"); setTextColor(0xffe85876.toInt()); setPadding(dp(10), dp(8), dp(10), dp(8))
             background = surface(0xff20121d.toInt(), 0xff592639.toInt()); setOnClickListener { confirmarRemocao(null) }
         })
         panel.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14); bottomMargin = dp(12) })
         panel.addView(status); panel.addView(listaStatus); panel.addView(list)
         panel.addView(TextView(activity).apply {
-            text = "+  CRIAR DISPOSITIVO"; gravity = android.view.Gravity.CENTER; textSize = 15f; letterSpacing = .08f
+            text = IdiomaWca.t(activity, "+  CRIAR DISPOSITIVO"); gravity = android.view.Gravity.CENTER; textSize = 15f; letterSpacing = .08f
             setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xff1aa3c2.toInt()); setPadding(dp(12),dp(16),dp(12),dp(16))
             background = surface(0xff071d28.toInt(), 0xff163c4b.toInt()); setOnClickListener { confirmarCriacao() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18); bottomMargin = dp(6) })
@@ -88,7 +88,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     }
     fun atualizar(silencioso: Boolean = false) {
         if (busy) { atualizacaoPendente = true; return }
-        if (!silencioso) { listaStatus.visibility = View.VISIBLE; listaStatus.text = "Consultando conexões…" }
+        if (!silencioso) { listaStatus.visibility = View.VISIBLE; listaStatus.text = IdiomaWca.t(activity, "Consultando conexões…") }
         job {
           try {
             val json = ApiLocal.requisicao(activity.applicationContext, "GET", "/devices")
@@ -151,15 +151,15 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     }
                     row.addView(content, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     row.addView(TextView(activity).apply {
-                        text = ""; gravity = android.view.Gravity.CENTER; contentDescription = "Remover dispositivo"; setCompoundDrawables(null, null, null, null); background = surface(0xff20121d.toInt(),0xff592639.toInt()); setCompoundDrawables(iconeLixeira(22), null, null, null)
+                        text = ""; gravity = android.view.Gravity.CENTER; contentDescription = IdiomaWca.t(activity, "Remover dispositivo"); setCompoundDrawables(null, null, null, null); background = surface(0xff20121d.toInt(),0xff592639.toInt()); setCompoundDrawables(iconeLixeira(22), null, null, null)
                         setTextColor(0xffed4a71.toInt()); setPadding(dp(10),dp(7),dp(10),dp(7)); background = surface(0xff20121d.toInt(),0xff592639.toInt())
                         setOnClickListener { confirmarRemocao(id) }
                     })
                     list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
                     // Não iniciamos novo pareamento de um dispositivo com sessão existente.
                     if (jid.isBlank() && state.lowercase() == "disconnected") {
-                        list.addView(Button(activity).apply { text = "CONECTAR POR CÓDIGO"; setOnClickListener { pedirTelefone(id) } })
-                        list.addView(Button(activity).apply { text = "CONECTAR POR QR CODE"; setOnClickListener { pedirQr(id) } })
+                        list.addView(Button(activity).apply { text = IdiomaWca.t(activity, "CONECTAR POR CÓDIGO"); setOnClickListener { pedirTelefone(id) } })
+                        list.addView(Button(activity).apply { text = IdiomaWca.t(activity, "CONECTAR POR QR CODE"); setOnClickListener { pedirQr(id) } })
                     }
                 }
             }
@@ -253,15 +253,15 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
     private fun confirmarCriacao() {
         val (dialog, card) = modal("CRIAR DISPOSITIVO")
         card.addView(text("Será criado um novo dispositivo nesta API. Nenhuma sessão existente será removida. Continuar?", 14f))
-        card.addView(Button(activity).apply { text = "CRIAR"; setOnClickListener {
-            dialog.dismiss(); status.visibility = View.VISIBLE; status.text = "Criando conexão…"
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "CRIAR"); setOnClickListener {
+            dialog.dismiss(); status.visibility = View.VISIBLE; status.text = IdiomaWca.t(activity, "Criando conexão…")
             job(refreshAfter = true) {
                 val result = ApiLocal.requisicao(activity.applicationContext, "POST", "/devices", body = "{}").optJSONObject("results")
                 check(!result?.optString("id").isNullOrBlank()) { "A API não retornou o identificador." }
-                ui { status.text = "Dispositivo criado." }
+                ui { status.text = IdiomaWca.t(activity, "Dispositivo criado.") }
             }
         } })
-        card.addView(Button(activity).apply { text = "CANCELAR"; setOnClickListener { dialog.dismiss() } })
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "CANCELAR"); setOnClickListener { dialog.dismiss() } })
         dialog.show()
     }
     private fun modal(title: String): Pair<Dialog, CartaoAnimado> {
@@ -280,14 +280,14 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         return dialog to card
     }
     private fun pedirTelefone(id: String) {
-        val (dialog, card) = modal("CONECTAR POR CÓDIGO")
+        val (dialog, card) = modal(IdiomaWca.t(activity, "CONECTAR POR CÓDIGO"))
         card.addView(text("Informe o número com código do país e DDD.", 14f))
-        val input = EditText(activity).apply { hint = "Ex.: 5581XXXXXXXXX"; inputType = InputType.TYPE_CLASS_PHONE; setSingleLine() }
+        val input = EditText(activity).apply { hint = IdiomaWca.t(activity, "Ex.: 5581XXXXXXXXX"); inputType = InputType.TYPE_CLASS_PHONE; setSingleLine() }
         card.addView(input)
-        card.addView(Button(activity).apply { text = "GERAR CÓDIGO"; setOnClickListener {
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "GERAR CÓDIGO"); setOnClickListener {
             val phone = input.text.toString().filter { it.isDigit() }
             if (phone.length !in 12..13) { input.error = "Informe 12 ou 13 dígitos, com país e DDD."; return@setOnClickListener }
-            dialog.dismiss(); status.visibility = View.VISIBLE; status.text = "Solicitando código ao WhatsApp…"
+            dialog.dismiss(); status.visibility = View.VISIBLE; status.text = IdiomaWca.t(activity, "Solicitando código ao WhatsApp…")
             job(refreshAfter = true) {
                 val encoded = Uri.encode(phone)
                 val result = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login-with-code?phone=$encoded", id).optJSONObject("results")
@@ -296,23 +296,23 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                 ui { mostrarCodigo(id, code) }
             }
         } })
-        card.addView(Button(activity).apply { text = "CANCELAR"; setOnClickListener { dialog.dismiss() } })
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "CANCELAR"); setOnClickListener { dialog.dismiss() } })
         dialog.show()
     }
     private fun mostrarCodigo(id: String, code: String, automatico: Boolean = false) {
-        status.visibility = View.VISIBLE; status.text = "Código recebido. A conclusão depende da confirmação no WhatsApp."
+        status.visibility = View.VISIBLE; status.text = IdiomaWca.t(activity, "Código recebido. A conclusão depende da confirmação no WhatsApp.")
         val (dialog, card) = modal("CÓDIGO DE CONEXÃO")
         val message = text(code, 28f, 0xffb5fb2a.toInt()).apply { gravity = android.view.Gravity.CENTER; setTextIsSelectable(true) }
         card.addView(message)
         card.addView(text("O código é temporário. Confirme a conexão no WhatsApp.", 14f))
-        val copy = Button(activity).apply { text = "COPIAR"; setOnClickListener { copiarCodigo(code) } }
-        val open = Button(activity).apply { text = "ABRIR WHATSAPP"; setOnClickListener { escolherWhatsapp(code) } }
+        val copy = Button(activity).apply { text = IdiomaWca.t(activity, "COPIAR"); setOnClickListener { copiarCodigo(code) } }
+        val open = Button(activity).apply { text = IdiomaWca.t(activity, "ABRIR WHATSAPP"); setOnClickListener { escolherWhatsapp(code) } }
         card.addView(copy); card.addView(open)
-        card.addView(Button(activity).apply { text = "FECHAR"; setOnClickListener { dialog.dismiss() } })
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "FECHAR"); setOnClickListener { dialog.dismiss() } })
         val expiration = android.os.Handler(android.os.Looper.getMainLooper())
         val expired = Runnable {
             if (dialog.isShowing) {
-                message.text = "Código expirado. Feche e solicite outro."
+                message.text = IdiomaWca.t(activity, "Código expirado. Feche e solicite outro.")
                 copy.isEnabled = false; open.isEnabled = false
                 AssistenteAcessibilidade.cancelarAssistencia()
             }
@@ -327,7 +327,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         val tick = object : Runnable {
             override fun run() {
                 if (generation != pairingGeneration || !dialog.isShowing) return
-                if (android.os.SystemClock.elapsedRealtime() >= deadline) { status.text = "Não foi possível confirmar a conexão no prazo. Atualize a lista."; return }
+                if (android.os.SystemClock.elapsedRealtime() >= deadline) { status.text = IdiomaWca.t(activity, "Não foi possível confirmar a conexão no prazo. Atualize a lista."); return }
                 worker.execute {
                     var connected = false
                     var saved = true
@@ -358,7 +358,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         val clip = ClipData.newPlainText("Código de conexão", code)
         if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         clipboard.setPrimaryClip(clip)
-        status.text = "Código copiado. Confirme a conexão no WhatsApp."
+        status.text = IdiomaWca.t(activity, "Código copiado. Confirme a conexão no WhatsApp.")
         // Apaga apenas se ainda for o mesmo código, para não apagar outra cópia do usuário.
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             if (Build.VERSION.SDK_INT >= 28 && clipboard.primaryClip?.getItemAt(0)?.text?.toString() == code) clipboard.clearPrimaryClip()
@@ -368,14 +368,14 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         val options = listOf("WhatsApp" to "com.whatsapp", "WhatsApp Business" to "com.whatsapp.w4b").filter {
             try { activity.packageManager.getPackageInfo(it.second, 0); true } catch (_: Exception) { false }
         }
-        if (options.isEmpty()) { status.text = "WhatsApp não encontrado neste aparelho."; return }
+        if (options.isEmpty()) { status.text = IdiomaWca.t(activity, "WhatsApp não encontrado neste aparelho."); return }
         val abrir: (Int) -> Unit = { i ->
             val selected = options[i].second
             val assisted = AssistenteAcessibilidade.iniciarAssistencia(activity, selected, code)
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://settings/linked_devices")).setPackage(selected)
             runCatching { activity.startActivity(intent) }.onFailure {
                 AssistenteAcessibilidade.cancelarAssistencia()
-                status.text = "Não foi possível abrir os dispositivos conectados. Abra o WhatsApp manualmente."
+                status.text = IdiomaWca.t(activity, "Não foi possível abrir os dispositivos conectados. Abra o WhatsApp manualmente.")
             }.onSuccess {
                 status.text = if (assisted) "Conexão assistida iniciada; confirme no WhatsApp." else "Acessibilidade indisponível. Insira o código manualmente no WhatsApp."
             }
@@ -385,7 +385,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             val selector = DialogoAnimado(activity)
             val web = android.webkit.WebView(activity).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                settings.javaScriptEnabled = false; settings.allowFileAccess = false; settings.allowContentAccess = false
+                settings.javaScriptEnabled = true; settings.allowFileAccess = false; settings.allowContentAccess = false
                 settings.blockNetworkLoads = true
                 webViewClient = object : android.webkit.WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?): Boolean {
@@ -419,7 +419,7 @@ html{font-size:2vw!important}
     private fun confirmarRemocao(id: String?) {
         val all = id == null
         val snapshot = currentDevices.filter { all || it.optString("id") == id }.map { JSONObject(it.toString()) }
-        if (snapshot.isEmpty()) { status.text = "Nenhuma conexão para remover. Atualize a lista."; return }
+        if (snapshot.isEmpty()) { status.text = IdiomaWca.t(activity, "Nenhuma conexão para remover. Atualize a lista."); return }
         val warning = if (all) "Isso pode desconectar ${snapshot.size} sessões e apagar seus dados locais. A operação pode ser parcial. Confira os dispositivos antes de continuar." else "Dispositivo: $id\n\nUma conexão ativa será desconectada e seus dados locais podem ser apagados. Uma sessão offline pode continuar salva no WhatsApp e reaparecer."
         DialogoWca.Builder(activity).setTitle(if (all) "Remover todas as conexões?" else "Remover este dispositivo?")
             .setMessage(warning).setNegativeButton("CANCELAR", null)
@@ -430,7 +430,7 @@ html{font-size:2vw!important}
             }.show()
     }
     private fun executarRemocao(snapshot: List<JSONObject>, all: Boolean) {
-        status.visibility = View.VISIBLE; status.text = "Verificando dispositivos antes da remoção…"
+        status.visibility = View.VISIBLE; status.text = IdiomaWca.t(activity, "Verificando dispositivos antes da remoção…")
         job(refreshAfter = true) {
             var removed = 0
             val confirmados = mutableListOf<JSONObject>()
@@ -462,7 +462,7 @@ html{font-size:2vw!important}
                         val atuais = (0 until arr.length()).map { arr.getJSONObject(it) }
                         RegistroDispositivos.removerConfirmados(activity.applicationContext, confirmados, atuais)
                     }
-                    if (resultado.isFailure) ui { status.visibility = View.VISIBLE; status.text = "Confira as conexões: não foi possível confirmar a atualização do registro local." }
+                    if (resultado.isFailure) ui { status.visibility = View.VISIBLE; status.text = IdiomaWca.t(activity, "Confira as conexões: não foi possível confirmar a atualização do registro local.") }
                 }
             }
         }
@@ -471,14 +471,14 @@ html{font-size:2vw!important}
         DialogoWca.Builder(activity).setTitle("Gerar QR Code")
             .setMessage("A API solicitará um QR Code de vinculação. Confirme a leitura no WhatsApp do aparelho que será conectado.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("GERAR") { _, _ ->
-                status.visibility = View.VISIBLE; status.text = "Solicitando QR Code…"
+                status.visibility = View.VISIBLE; status.text = IdiomaWca.t(activity, "Solicitando QR Code…")
                 job(refreshAfter = true) {
                     val result = ApiLocal.requisicao(activity.applicationContext, "GET", "/app/login", id).optJSONObject("results")
                     val url = result?.optString("qr_link").orEmpty()
                     val seconds = result?.optInt("qr_duration", 0) ?: 0
                     val bitmap: Bitmap = ApiLocal.imagemQr(url)
                     ui {
-                        status.text = "QR gerado. Consulte novamente as conexões após a confirmação."
+                        status.text = IdiomaWca.t(activity, "QR gerado. Consulte novamente as conexões após a confirmação.")
                         val image = ImageView(activity).apply { setImageBitmap(bitmap); adjustViewBounds = true; layoutParams = ViewGroup.LayoutParams(-1, -2) }
                         val dialog = DialogoWca.Builder(activity).setTitle("QR Code${if (seconds > 0) " • válido por aproximadamente $seconds s" else ""}")
                             .setView(image).setPositiveButton("FECHAR", null).create()

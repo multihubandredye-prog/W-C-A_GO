@@ -46,13 +46,13 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         layoutParams = FrameLayout.LayoutParams(dp(100), dp(100), Gravity.CENTER)
         setBackgroundColor(0xff153643.toInt()); scaleType = ImageView.ScaleType.CENTER_CROP
         outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, outline: Outline) { outline.setOval(0,0,view.width,view.height) } }; clipToOutline = true
-        contentDescription = "Foto do perfil Premium"
+        contentDescription = IdiomaWca.t(activity, "Foto do perfil Premium")
     }
     private val edit = ImageView(activity).apply {
         layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.BOTTOM or Gravity.END)
         background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xffb5fb2a.toInt()) }
         setImageResource(android.R.drawable.ic_menu_edit); setColorFilter(0xff071018.toInt()); setPadding(dp(7),dp(7),dp(7),dp(7))
-        contentDescription = "Editar foto de perfil"; isClickable = true; isFocusable = true; setOnClickListener { editar() }
+        contentDescription = IdiomaWca.t(activity, "Editar foto de perfil"); isClickable = true; isFocusable = true; setOnClickListener { editar() }
         elevation = dp(4).toFloat()
     }
     private val welcome = BoasVindasPremium(activity).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(74)); visibility = View.GONE }
@@ -159,8 +159,8 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
     }
     private fun modal(title: String, message: String): Pair<Dialog, CartaoAnimado> {
         val dialog = DialogoAnimado(activity); val card = CartaoAnimado(activity)
-        card.addView(TextView(activity).apply { text = title; textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,dp(12)) })
-        card.addView(TextView(activity).apply { text = message; textSize = 14f; gravity = Gravity.CENTER; setTextColor(0xffd0e8e0.toInt()); setPadding(0,0,0,dp(12)) })
+        card.addView(TextView(activity).apply { text = IdiomaWca.t(activity, title); textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xffb5fb2a.toInt()); setPadding(0,0,0,dp(12)) })
+        card.addView(TextView(activity).apply { text = IdiomaWca.t(activity, message); textSize = 14f; gravity = Gravity.CENTER; setTextColor(0xffd0e8e0.toInt()); setPadding(0,0,0,dp(12)) })
         dialog.setContentView(card); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.window?.setDimAmount(.85f); dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         dialog.setOnShowListener {
@@ -173,33 +173,33 @@ class Premium(private val activity: Activity, parent: LinearLayout, private val 
         card.addView(ImageView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { gravity = Gravity.END }
             setImageResource(android.R.drawable.ic_popup_sync); setColorFilter(0xffb5fb2a.toInt()); setPadding(dp(8), dp(8), dp(8), dp(8))
-            contentDescription = "ATUALIZAR FOTO"; isClickable = true; isFocusable = true
+            contentDescription = IdiomaWca.t(activity, "ATUALIZAR FOTO"); isClickable = true; isFocusable = true
             setOnClickListener { dialog.dismiss(); confirmarAtualizacao() }
         }, 0)
-        card.addView(Button(activity).apply { text = "ALTERAR FOTO"; setOnClickListener {
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "ALTERAR FOTO"); setOnClickListener {
             dialog.dismiss(); activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PHOTO)
         } })
-        card.addView(Button(activity).apply { text = "RESETAR"; setOnClickListener { dialog.dismiss(); confirmarReset() } })
-        card.addView(Button(activity).apply { text = "FECHAR"; setOnClickListener { dialog.dismiss() } })
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "RESETAR"); setOnClickListener { dialog.dismiss(); confirmarReset() } })
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "FECHAR"); setOnClickListener { dialog.dismiss() } })
         dialog.show()
     }
     private fun confirmarAtualizacao() {
         val (dialog, card) = modal("Atualizar foto?", "Se a foto do WhatsApp tiver mudado, a nova imagem será carregada. Se continuar a mesma, nada será alterado.")
-        card.addView(Button(activity).apply { text = "SIM"; setOnClickListener {
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "SIM"); setOnClickListener {
             dialog.dismiss()
             if (custom.isFile) aviso("Sua foto personalizada está em uso e não será substituída.")
             else { aviso("Atualizando sua foto…"); buscarAvatar(true, true) }
         } })
-        card.addView(Button(activity).apply { text = "NÃO"; setOnClickListener { dialog.dismiss() } }); dialog.show()
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "NÃO"); setOnClickListener { dialog.dismiss() } }); dialog.show()
     }
     private fun confirmarReset() {
         val (dialog, card) = modal("Resetar foto?", "A imagem personalizada será removida e o avatar do WhatsApp será usado novamente.")
-        card.addView(Button(activity).apply { text = "SIM"; setOnClickListener {
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "SIM"); setOnClickListener {
             dialog.dismiss()
             if (custom.exists() && !custom.delete()) { aviso("Não foi possível remover a foto personalizada."); return@setOnClickListener }
             photo.tag = null; photo.setImageDrawable(null); render(); buscarAvatar(true, true)
         } })
-        card.addView(Button(activity).apply { text = "NÃO"; setOnClickListener { dialog.dismiss() } }); dialog.show()
+        card.addView(Button(activity).apply { text = IdiomaWca.t(activity, "NÃO"); setOnClickListener { dialog.dismiss() } }); dialog.show()
     }
     fun receberFoto(uri: Uri) {
         imageWorker.execute {

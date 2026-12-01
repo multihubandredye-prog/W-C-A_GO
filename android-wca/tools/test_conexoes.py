@@ -17,7 +17,7 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('"APP_HOST"] = "127.0.0.1"',src)
     def test_pairing_needs_user_action_and_does_not_delete_sessions(self):
         s = (BASE/'java/com/wca/independente/Conexoes.kt').read_text()
-        for x in ('"/devices"', '/app/login-with-code?phone=', '"/app/login"', 'text = "CRIAR"', 'text = "GERAR CÓDIGO"', 'setPositiveButton("GERAR")', 'jid.isBlank()', 'state.lowercase() == "disconnected"'):
+        for x in ('"/devices"', '/app/login-with-code?phone=', '"/app/login"', 'text = IdiomaWca.t(activity, "CRIAR")', 'text = IdiomaWca.t(activity, "GERAR CÓDIGO")', 'setPositiveButton("GERAR")', 'jid.isBlank()', 'state.lowercase() == "disconnected"'):
             self.assertIn(x,s)
         self.assertIn('"DELETE"', s)
         self.assertIn('/app/logout', s)

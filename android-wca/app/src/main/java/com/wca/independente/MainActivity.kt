@@ -250,7 +250,7 @@ class MainActivity : Activity() {
         val hashtag = TextView(this).apply { text = "#"; textSize = 18f; setTextColor(0xff607d89.toInt()); setPadding(0, 0, (12*d).toInt(), 0) }
         caixaNumero.addView(hashtag)
         primeiroNumero = android.widget.EditText(this).apply {
-            hint = "5581XXXXXXXX"; inputType = android.text.InputType.TYPE_CLASS_PHONE; setSingleLine()
+            hint = IdiomaWca.t(this@MainActivity, "5581XXXXXXXX"); inputType = android.text.InputType.TYPE_CLASS_PHONE; setSingleLine()
             textSize = 16f; setTextColor(0xffe7f3f2.toInt()); setHintTextColor(0xff6b8490.toInt())
             background = null; setPadding(0, (13*d).toInt(), 0, (13*d).toInt())
             filters = arrayOf(android.text.InputFilter.LengthFilter(18))
@@ -273,7 +273,7 @@ class MainActivity : Activity() {
         }
         caixaNome.addView(TextView(this).apply { text = "✦"; textSize = 18f; setTextColor(0xff81ac84.toInt()); setPadding(0, 0, (12*d).toInt(), 0) })
         primeiroNome = android.widget.EditText(this).apply {
-            hint = "Ex: Meu WhatsApp"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            hint = IdiomaWca.t(this@MainActivity, "Ex: Meu WhatsApp"); setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             textSize = 16f; setTextColor(0xffe7f3f2.toInt()); setHintTextColor(0xff6b8490.toInt())
             background = null; setPadding(0, (13*d).toInt(), 0, (13*d).toInt()); filters = arrayOf(android.text.InputFilter.LengthFilter(80))
         }
@@ -341,7 +341,7 @@ class MainActivity : Activity() {
                 val pausado = getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)
                 if (pronto && !pausado && !api.startsWith("API ONLINE")) iniciarApi()
                 else if (pronto && !pausado) runCatching { ServicoApi.iniciar(this) }
-                if (pausado) apiStatus.text = "WCA desabilitado."
+                if (pausado) apiStatus.text = IdiomaWca.t(this@MainActivity, "WCA desabilitado.")
             }
         }
         timer.postDelayed(poll, 5000)
@@ -426,7 +426,7 @@ class MainActivity : Activity() {
                     ui {
                         install.isEnabled = true; startApi.isEnabled = true
                         status.text = if (ok) "Pasta interna selecionada. Reabra o aplicativo; nenhum arquivo foi apagado." else "Não foi possível alterar a pasta. Nenhum arquivo foi apagado."
-                        apiStatus.text = "API parada."
+                        apiStatus.text = IdiomaWca.t(this@MainActivity, "API parada.")
                     }
                 }
             }.show()
@@ -539,7 +539,7 @@ class MainActivity : Activity() {
         DialogoWca.Builder(this).setTitle("Reinstalar API?")
             .setMessage("Os binários serão baixados e verificados novamente. A configuração e as sessões serão preservadas. A API será reiniciada após a instalação.")
             .setNegativeButton("NÃO", null).setPositiveButton("SIM") { _, _ ->
-                install.isEnabled = false; startApi.isEnabled = false; status.visibility = View.VISIBLE; status.text = "Reinstalando API…"
+                install.isEnabled = false; startApi.isEnabled = false; status.visibility = View.VISIBLE; status.text = IdiomaWca.t(this@MainActivity, "Reinstalando API…")
                 worker.execute {
                     try {
                         Preparacao.preparar(applicationContext, reinstalar = true) { update -> ui { status.text = update } }
@@ -557,7 +557,7 @@ class MainActivity : Activity() {
             .setMessage("A API e seu monitor serão parados. Suas conexões e configurações serão preservadas; você poderá habilitar novamente pelo menu.")
             .setNegativeButton("NÃO", null).setPositiveButton("SIM") { _, _ ->
                 val prefs = getSharedPreferences("api_local", MODE_PRIVATE)
-                if (!prefs.edit().putBoolean("wca_pausado", true).commit()) { apiStatus.text = "Não foi possível desabilitar o WCA."; return@setPositiveButton }
+                if (!prefs.edit().putBoolean("wca_pausado", true).commit()) { apiStatus.text = IdiomaWca.t(this@MainActivity, "Não foi possível desabilitar o WCA."); return@setPositiveButton }
                 stopService(Intent(this, ServicoApi::class.java))
                 worker.execute {
                     val stopped = runCatching { ApiLocal.pararParaTroca() }.getOrDefault(false)
@@ -579,7 +579,7 @@ class MainActivity : Activity() {
     }
     private fun startPreparation() {
         install.isEnabled = false; startApi.isEnabled = false
-        status.visibility = View.VISIBLE; status.text = "Instalando API…"
+        status.visibility = View.VISIBLE; status.text = IdiomaWca.t(this@MainActivity, "Instalando API…")
         worker.execute {
             try {
                 val message = Preparacao.preparar(applicationContext) { update -> ui { status.text = update } }
@@ -594,10 +594,10 @@ class MainActivity : Activity() {
         }
     }
     private fun iniciarApi() {
-        if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) { apiStatus.text = "Não foi possível habilitar o WCA."; return }
+        if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) { apiStatus.text = IdiomaWca.t(this@MainActivity, "Não foi possível habilitar o WCA."); return }
         startApi.isEnabled = false; install.isEnabled = false
-        runCatching { ServicoApi.iniciar(this) }.onFailure { apiStatus.text = "Não foi possível iniciar o monitor em primeiro plano." }
-        apiStatus.text = "Tentando iniciar a API…"
+        runCatching { ServicoApi.iniciar(this) }.onFailure { apiStatus.text = IdiomaWca.t(this@MainActivity, "Não foi possível iniciar o monitor em primeiro plano.") }
+        apiStatus.text = IdiomaWca.t(this@MainActivity, "Tentando iniciar a API…")
         worker.execute {
             val api = try { ApiLocal.iniciar(applicationContext) { update -> ui { apiStatus.text = update } } }
             catch (e: Exception) { "API OFFLINE — ${e.message ?: "erro inesperado"}." }
@@ -658,7 +658,7 @@ class MainActivity : Activity() {
     private fun openSettings(intent: Intent) {
         runCatching { startActivity(intent) }.onFailure {
             runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-                .onFailure { status.text = "Não foi possível abrir as configurações do Android." }
+                .onFailure { status.text = IdiomaWca.t(this@MainActivity, "Não foi possível abrir as configurações do Android.") }
         }
     }
     private fun atualizarPermissoes() {
