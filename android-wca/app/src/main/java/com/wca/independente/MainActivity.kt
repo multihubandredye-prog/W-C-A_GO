@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     private lateinit var permissionSection: LinearLayout
     private lateinit var conexoes: Conexoes
     private lateinit var premium: Premium
+    private lateinit var pedidoPremiumHome: PedidoPremiumHome
     private lateinit var infoAparelho: InfoAparelho
     private lateinit var avisos: Avisos
     private var avisoPublicoVisivel = false
@@ -120,6 +121,7 @@ class MainActivity : Activity() {
                   }
                 }
                 if (telaVisivel && ::premium.isInitialized) premium.atualizarAutomatico()
+                if (telaVisivel && ::pedidoPremiumHome.isInitialized) pedidoPremiumHome.atualizar()
                 timer.postDelayed(this, if (!telaVisivel || apiOnlineReported) 5000L else 1000L)
             }
         }
@@ -163,6 +165,8 @@ class MainActivity : Activity() {
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         header.addView(BotaoMenu(this).apply { setOnClickListener { abrirMenu() } }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL).apply { setMargins(0, (5*headerDensity).toInt(), (7*headerDensity).toInt(), (5*headerDensity).toInt()) })
         card.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        pedidoPremiumHome = PedidoPremiumHome(this) { solicitarPremium() }
+        card.addView(pedidoPremiumHome.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (10*headerDensity).toInt() })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val installTab = Button(this).apply { text = "INSTALAÇÃO"; isAllCaps = false }
         val connectTab = Button(this).apply { text = "CONEXÕES"; isAllCaps = false }
@@ -447,6 +451,7 @@ class MainActivity : Activity() {
         situacaoResumo = RegistroDispositivos.situacaoPrincipal(applicationContext, devices)
         if (::premium.isInitialized) premium.atualizarPrincipalSeNecessario()
         atualizarResumo()
+        if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.atualizar()
     }
     private fun atualizarResumo() {
         if (!::resumoInstalacao.isInitialized || !::install.isInitialized) return
@@ -506,7 +511,13 @@ class MainActivity : Activity() {
     private fun solicitarPremium() {
         val phone = RegistroDispositivos.telefonePrincipal(applicationContext)
         if (phone.length !in 10..15) { DialogoWca.Builder(this).setMessage("Conecte primeiro um número principal.").setPositiveButton("OK", null).show(); return }
-        RenovacaoPremium(this, phone).abrir()
+        RenovacaoPremium(this, phone) { data, cancelado ->
+            if (::pedidoPremiumHome.isInitialized) {
+                if (cancelado) pedidoPremiumHome.cancelamentoConfirmado()
+                else if (data != null) pedidoPremiumHome.recebeuPedido(data)
+                else pedidoPremiumHome.atualizar(true)
+            }
+        }.abrir()
     }
     private fun confirmarReinstalacaoApi() {
         DialogoWca.Builder(this).setTitle("Reinstalar API?")
@@ -694,6 +705,7 @@ class MainActivity : Activity() {
         if (::infoAparelho.isInitialized) infoAparelho.atualizar()
         if (tabConexoes && apiOnlineReported && ::conexoes.isInitialized) conexoes.atualizar(true)
         if (::premium.isInitialized) premium.atualizarAutomatico()
+        if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.atualizar()
     }
     override fun onPause() { telaVisivel = false; if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
     @Deprecated("Android permission callback")
@@ -711,5 +723,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
 }

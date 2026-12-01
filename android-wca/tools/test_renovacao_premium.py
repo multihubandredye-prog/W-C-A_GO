@@ -11,9 +11,17 @@ class RenovacaoPremiumTest(unittest.TestCase):
         self.assertIn('!data.has("registered")',screen)
         self.assertIn('equals("teste", true) && !data.has("registered")',screen)
         self.assertNotIn('Consulta concluída, mas o servidor não confirmou',screen)
-        for part in ('pendingRequests','pendingRequest','pendente(latest) == null','telefoneEsperado','consultarRenovacao'):
+        for part in ('pendingRequests','pendingRequest','atual == null','telefoneEsperado','consultarRenovacao'):
             self.assertIn(part,screen+net)
         self.assertIn('if(d.name&&!dirty)',html)
         self.assertIn('Seus dados' if False else 'serão enviados ao servidor Premium',html)
         self.assertIn('ENVIAR PEDIDO',html)
+        for part in ('ACELERAR PEDIDO','EDITAR PLANO','CANCELAR PEDIDO','WhatsApp','Telegram'):
+            self.assertIn(part, html)
+        for part in ('Uri.encode(mensagem)', 'mesmoPedido', '/api/premium/cancel-request', 'updatePending'):
+            self.assertIn(part,screen+net)
+        home=(BASE/'java/com/wca/independente/PedidoPremiumHome.kt').read_text()
+        self.assertIn('Pedido Premium pendente', home)
+        self.assertIn('VER PEDIDO', home)
+        self.assertIn('60_000L', home)
         self.assertIn("PremiumForm.consultar()",html)

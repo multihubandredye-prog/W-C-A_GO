@@ -69,12 +69,23 @@ object PremiumOnline {
         if (resposta.has("pendingRequest") && !resposta.isNull("pendingRequest")) check(resposta.optJSONObject("pendingRequest") != null) { "Pedido inválido." }
         return resposta
     }
-    fun solicitar(context: Context, name: String, plan: String, amount: String, telefoneEsperado: String): String {
+    /** Normalização do pedido mais recente, conforme normalizePremiumPendingData da Central. */
+    fun pedidoPendente(data: JSONObject): JSONObject? {
+        val lista = data.optJSONArray("pendingRequests")
+        if (lista != null && lista.length() > 0) return lista.optJSONObject(lista.length() - 1)
+        val item = data.optJSONObject("pendingRequest")
+        if (item != null && item.optString("status") == "pending_activation") return item
+        return if (data.optString("status") == "pending_activation") data else null
+    }
+    fun cancelarPedido(context: Context, telefone: String, requestId: String): JSONObject {
+        require(telefone == RegistroDispositivos.telefonePrincipal(context)) { "O número principal mudou." }
+        return call("/api/premium/cancel-request", JSONObject().put("phone", telefone).put("requestId", requestId))
+    }
+    fun solicitar(context: Context, name: String, plan: String, amount: String, telefoneEsperado: String, editar: Boolean = false, requestId: String = ""): JSONObject {
         val phone = RegistroDispositivos.telefonePrincipal(context)
         require(phone.length in 10..15 && phone == telefoneEsperado) { "O número principal mudou. Abra a renovação novamente." }
         require(name.trim().length >= 2) { "Informe seu nome." }
-        val body = JSONObject().put("name", name.trim()).put("phone", phone).put("plan", plan).put("amount", amount).put("updatePending", false).put("requestId", "")
-        val result = call("/api/premium/request", body)
-        return result.optString("message").ifBlank { "Pedido registrado. Aguarde a confirmação do desenvolvedor." }
+        val body = JSONObject().put("name", name.trim()).put("phone", phone).put("plan", plan).put("amount", amount).put("updatePending", editar).put("requestId", requestId)
+        return call("/api/premium/request", body)
     }
 }
