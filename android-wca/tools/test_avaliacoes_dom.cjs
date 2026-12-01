@@ -6,7 +6,7 @@ let html=fs.readFileSync(path.join(__dirname,'../app/src/main/assets/avaliacoes.
 html=html.replace('__DADOS_INICIAIS__',Buffer.from(JSON.stringify({phone:'5581999999999',name:'Teste'})).toString('base64'));
 let calls=[];let dom=new JSDOM(html,{runScripts:'dangerously',url:'https://avaliacoes.wca.invalid/',beforeParse(w){w.TextDecoder=TextDecoder;w.HTMLElement.prototype.scrollIntoView=function(){};w.ReviewBridge={action:(a,p)=>calls.push([a,JSON.parse(p)]),close:()=>{}}}});
 let w=dom.window,d=w.document;const $=id=>d.getElementById(id);const click=(label)=>{let b=[...d.querySelectorAll('button')].find(x=>x.textContent===label&&!x.closest('.hide'));assert.ok(b,'button '+label);b.click()};
-(async()=>{ const esperar=()=>new Promise(resolve=>setTimeout(resolve,300));
+(async()=>{ const esperar=()=>new Promise(resolve=>setTimeout(resolve,360));
 assert.equal(calls[0][0],'list');
 const items=[{id:'r1',mine:true,user:'Ana',note:5,text:'bom',likes:1,liked:false,replies:[{id:'d1',role:'developer',user:'Dev',text:'Olá, como posso ajudar?',mine:false,date:'2026-01-01',parentReplyId:''},{id:'u1',role:'user',user:'Ana',text:'Obrigado',mine:true,date:'2026-01-02',parentReplyId:'d1'}]}];
 w.response(JSON.stringify({ok:true,kind:'list',items}));assert.match($('summary').textContent,/1 avaliação/);assert.equal($('reload'),null);

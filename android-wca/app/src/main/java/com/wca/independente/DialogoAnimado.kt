@@ -5,6 +5,8 @@ import android.app.Dialog
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 
@@ -23,13 +25,20 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
         window?.setWindowAnimations(0)
         super.show()
         val content = conteudo() ?: return
-        content.animate().cancel(); content.alpha = 0f; content.scaleX = .94f; content.scaleY = .94f; content.translationY = 12f * owner.resources.displayMetrics.density
-        fun entrar() {
-            if (ticket != sequencia || fechando || entrou || !isShowing) return
+        content.animate().cancel()
+        // WebViews locais animam o quadro HTML ao terminar de carregar, evitando
+        // que o zoom aconteça antes da página ficar visível.
+        val htmlDireto = content is ViewGroup && content.childCount == 1 && content.getChildAt(0) is WebView
+        if (htmlDireto) {
+            content.alpha = 1f; content.scaleX = 1f; content.scaleY = 1f
             entrou = true
-            content.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(320).setInterpolator(DecelerateInterpolator()).start()
+        } else {
+            content.alpha = 0f; content.scaleX = .55f; content.scaleY = .55f
+            if (ticket == sequencia && !fechando && isShowing) {
+                entrou = true
+                content.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(DecelerateInterpolator()).start()
+            }
         }
-        entrar()
     }
     override fun dismiss() {
         if (fechando) return
@@ -38,9 +47,9 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
         if (!isShowing || content == null || owner.isFinishing || owner.isDestroyed) { finalizar(); return }
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         content.animate().cancel()
-        content.animate().alpha(0f).scaleX(.94f).scaleY(.94f).translationY(12f * owner.resources.displayMetrics.density).setDuration(260)
+        content.animate().alpha(0f).scaleX(.55f).scaleY(.55f).setDuration(320)
             .withEndAction { finalizar() }.start()
-        main.postDelayed({ finalizar() }, 450)
+        main.postDelayed({ finalizar() }, 500)
     }
     private fun finalizar() {
         if (finalizado) return
