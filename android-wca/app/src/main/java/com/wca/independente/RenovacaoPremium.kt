@@ -173,7 +173,7 @@ class RenovacaoPremium(private val activity: Activity, private val phone: String
         dialog.setContentView(web); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); dialog.setCanceledOnTouchOutside(true)
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.setOnShowListener { val d = activity.resources.displayMetrics; dialog.window?.setLayout((d.widthPixels-(32*d.density).toInt()).coerceAtMost((470*d.density).toInt()), (d.heightPixels*.84f).toInt()) }
-        web.loadDataWithBaseURL("https://renovacao.wca.invalid/", html, "text/html", "UTF-8", null)
+        web.loadDataWithBaseURL("https://renovacao.wca.invalid/", MolduraDialogo.aplicar(html), "text/html", "UTF-8", null)
         dialog.show(); consultarStatus()
     }
 }

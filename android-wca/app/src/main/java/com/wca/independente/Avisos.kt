@@ -204,6 +204,6 @@ html{font-size:2vw!important}
         </script></body></html>"""
         dialog.setContentView(web); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); dialog.setCanceledOnTouchOutside(true)
         dialog.setOnShowListener { val dm = activity.resources.displayMetrics; dialog.window?.setLayout((dm.widthPixels - (32*dm.density).toInt()).coerceAtMost((480*dm.density).toInt()), (dm.heightPixels*.84f).toInt()) }
-        web.loadDataWithBaseURL("https://avisos.wca.invalid/", html, "text/html", "UTF-8", null); dialog.show()
+        web.loadDataWithBaseURL("https://avisos.wca.invalid/", MolduraDialogo.aplicar(html), "text/html", "UTF-8", null); dialog.show()
     }
 }

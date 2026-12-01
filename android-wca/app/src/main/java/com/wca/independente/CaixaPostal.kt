@@ -220,6 +220,6 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
         dialog.setContentView(web);dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));dialog.setCanceledOnTouchOutside(true)
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.setOnShowListener { val dm=activity.resources.displayMetrics;dialog.window?.setLayout((dm.widthPixels-(20*dm.density).toInt()).coerceAtMost((600*dm.density).toInt()),(dm.heightPixels*.9f).toInt()) }
-        web.loadDataWithBaseURL("https://caixapostal.wca.invalid/",html,"text/html","UTF-8",null);dialog.show()
+        web.loadDataWithBaseURL("https://caixapostal.wca.invalid/",MolduraDialogo.aplicar(html),"text/html","UTF-8",null);dialog.show()
     }
 }

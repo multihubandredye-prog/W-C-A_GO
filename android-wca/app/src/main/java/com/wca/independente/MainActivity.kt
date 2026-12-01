@@ -757,7 +757,9 @@ class MainActivity : Activity() {
         val body = FrameLayout(this)
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val tela = com.wca.independente.receiver.TelaReceiver(this, body, worker)
-        dialog.setContentView(root)
+        val moldura = BordaDialogo(this)
+        moldura.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        dialog.setContentView(moldura)
         dialog.setOnDismissListener { tela.encerrar(); if (dialogoReceiver === dialog) { dialogoReceiver = null; telaRecebimentos = null } }
         dialogoReceiver = dialog; telaRecebimentos = tela
         dialog.show()

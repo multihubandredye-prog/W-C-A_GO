@@ -116,7 +116,7 @@ html{font-size:2vw!important}
                 val height = (display.heightPixels * 0.80f).toInt()
                 dialog.window?.setLayout(width, height)
             }
-            web.loadDataWithBaseURL("https://dialogo.wca.invalid/", html, "text/html", "UTF-8", null)
+            web.loadDataWithBaseURL("https://dialogo.wca.invalid/", MolduraDialogo.aplicar(html), "text/html", "UTF-8", null)
             return dialog
         }
         fun show(): Dialog = create().also { it.show() }
