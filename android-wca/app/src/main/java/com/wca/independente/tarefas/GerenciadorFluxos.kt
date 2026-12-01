@@ -10,7 +10,6 @@ import java.util.concurrent.TimeUnit
 
 /** Fila limitada e serial. Os envios só ocorrem para fluxos explicitamente ativos. */
 object GerenciadorFluxos {
-    // Prévia experimental: nenhum fluxo é criado ativo; ativação requer confirmação explícita.
     private const val EXECUCAO_LIBERADA = true
     fun disponivel(): Boolean = EXECUCAO_LIBERADA
     private val fila=ThreadPoolExecutor(1,1,0L,TimeUnit.SECONDS,ArrayBlockingQueue(128))
@@ -38,23 +37,29 @@ object GerenciadorFluxos {
         override fun verificar(c: Context, config: LeitorFluxos.Config) = DespachanteFluxos.verificarConta(c,config)
         override fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao) = DespachanteFluxos.enviar(c,config,chat,acao)
     }
-    internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L) {
+    @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L) {
+        if (e.tipo != MotorFluxo.TipoEvento.TEXTO) return // nesta versão apenas gatilhos de texto
+        if (e.enviadoPorMim) return // fail closed: mensagens próprias estão desabilitadas nesta prévia
         val configs=LeitorFluxos.ler(c); val dbh=banco(c); val db=dbh.writableDatabase
         var cfg: LeitorFluxos.Config?=null; var decisao: MotorFluxo.Decisao?=null
         db.beginTransaction()
         try {
             val now=System.currentTimeMillis()
             db.delete("eventos","recebido < ?",arrayOf((now-24*60*60_000L).toString()))
+            db.delete("enviadas","criado < ?",arrayOf((now-24*60*60_000L).toString()))
             if (!dbh.registrarEvento(db,e,now)) { db.setTransactionSuccessful(); return }
+            if (e.enviadoPorMim && dbh.ehEnviada(db,e)) { db.setTransactionSuccessful(); return }
             var session=dbh.sessao(db,e)
             if (session!=null && session.estado=="AGUARDANDO" && now-session.atualizado>24*60*60_000L) { dbh.remover(db,e);session=null }
             if (session!=null) {
                 if (session.estado!="AGUARDANDO") { db.setTransactionSuccessful();return }
-                cfg=configs.firstOrNull { it.fluxo.id==session.fluxo && it.fluxo.ativo && it.revisao==session.revisao }
+                cfg=configs.firstOrNull { it.fluxo.id==session.fluxo && it.fluxo.ativo && it.textoSomente() && it.revisao==session.revisao }
                 if (cfg==null) { dbh.guardar(db,e,session.fluxo,session.revisao,session.etapa,session.enquete,"BLOQUEADO");db.setTransactionSuccessful();return }
-                decisao=MotorFluxo.avaliar(cfg.fluxo,e,session.etapa,session.enquete).orElse(null)
+                if(!cfg.horarioPermite(e.instante) || !cfg.origemPermite(e)) { db.setTransactionSuccessful();return }
+                decisao=if(cfg.fluxo.repetirGatilho) MotorFluxo.avaliar(cfg.fluxo,e,null,null).orElse(null) else null
+                if(decisao==null) decisao=MotorFluxo.avaliar(cfg.fluxo,e,session.etapa,session.enquete).orElse(null)
             } else {
-                val matches=configs.mapNotNull { f -> MotorFluxo.avaliar(f.fluxo,e,null,null).orElse(null)?.let { f to it } }
+                val matches=configs.filter { it.textoSomente() && it.horarioPermite(e.instante) && it.origemPermite(e) }.mapNotNull { f -> MotorFluxo.avaliar(f.fluxo,e,null,null).orElse(null)?.let { f to it } }
                 if (matches.size==1) { cfg=matches[0].first;decisao=matches[0].second }
             }
             val config=cfg;val next=decisao
@@ -66,21 +71,56 @@ object GerenciadorFluxos {
             transporte.verificar(c,config)
             var enquete=""
             for (acao in next.acoes) {
-                val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.revisao==config.revisao }
+                val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
                 check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
                 val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
-                val id=transporte.enviar(c,config,e.conversa,acao);ultimaAcao=SystemClock.elapsedRealtime()
-                if (acao.tipo==MotorFluxo.TipoAcao.ENQUETE) { check(enquete.isEmpty() && id.isNotBlank()) { "Enquete não confirmada." };enquete=id }
+                val destinos=acao.tarefaTexto?.resolver(e.conversa) ?: listOf(e.conversa)
+                for (destino in destinos) {
+                    val current=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
+                    check(current!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Perfil alterado ou pausado." }
+                    val intervalo=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(intervalo>0) Thread.sleep(intervalo)
+                    dbh.reservarEnvio(db,e.conta,destino)
+                    val id=transporte.enviar(c,config,destino,acao);ultimaAcao=SystemClock.elapsedRealtime()
+                    dbh.confirmarEnvio(db,e.conta,destino,id)
+                    if (acao.tipo==MotorFluxo.TipoAcao.ENQUETE) { check(enquete.isEmpty() && id.isNotBlank()) { "Enquete não confirmada." };enquete=id }
+                }
             }
             if (next.mostrarMenu && next.opcoes.isNotEmpty() && enquete.isEmpty()) {
-                val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.revisao==config.revisao }
+                val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
                 check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
                 val menu=next.opcoes.joinToString("\n") { o -> if (o.descricao.isBlank()) o.resposta else o.resposta + " — " + o.descricao }
                 val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
-                transporte.enviar(c,config,e.conversa,MotorFluxo.Acao(MotorFluxo.TipoAcao.TEXTO,menu,emptyList()));ultimaAcao=SystemClock.elapsedRealtime()
+                dbh.reservarEnvio(db,e.conta,e.conversa)
+                val idMenu=transporte.enviar(c,config,e.conversa,MotorFluxo.Acao(MotorFluxo.TipoAcao.TEXTO,menu,emptyList()));ultimaAcao=SystemClock.elapsedRealtime()
+                dbh.confirmarEnvio(db,e.conta,e.conversa,idMenu)
             }
             if (next.encerrado) dbh.remover(db,e) else dbh.guardar(db,e,config.fluxo.id,config.revisao,next.etapa,enquete,"AGUARDANDO")
         } catch (_: Exception) { dbh.bloquear(e) }
+    }
+    @Synchronized internal fun processarAgendado(c:Context,id:String,rev:String,quando:Long,transporte:Transporte=real,intervaloMs:Long=2000L) {
+        val cfg=AgendaAndroid.valido(c,id,rev,quando,System.currentTimeMillis()) ?: return
+        val dbh=banco(c);val db=dbh.writableDatabase
+        if (!dbh.reservarOcorrencia(id,rev,quando)) return
+        var sucesso=false
+        try {
+            check(!c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false))
+            transporte.verificar(c,cfg)
+            val etapa=cfg.fluxo.etapas[cfg.fluxo.inicio] ?: error("Etapa ausente")
+            check(etapa.opcoes.isEmpty() && etapa.acoes.isNotEmpty())
+            for(acao in etapa.acoes) {
+                val tarefa=acao.tarefaTexto ?: error("Destinatário ausente")
+                check(acao.tipo==MotorFluxo.TipoAcao.TEXTO && tarefa.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO)
+                for(destino in tarefa.resolver(null)) {
+                    val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==id && it.fluxo.ativo && it.textoSomente() && it.revisao==rev }
+                    check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false))
+                    val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0)Thread.sleep(espera)
+                    dbh.reservarEnvio(db,cfg.fluxo.conta,destino)
+                    val msg=transporte.enviar(c,cfg,destino,acao);ultimaAcao=SystemClock.elapsedRealtime()
+                    dbh.confirmarEnvio(db,cfg.fluxo.conta,destino,msg)
+                }
+            }
+            sucesso=true
+        } finally { dbh.finalizarOcorrencia(id,rev,quando,sucesso) }
     }
     /** Sem acessar o diário em paralelo ao processamento e sem expor conteúdo das conversas. */
     fun contarBloqueadas(c: Context, callback: (Long) -> Unit) { try { fila.execute { callback(runCatching { banco(c).totalBloqueadas() }.getOrDefault(-1)) } } catch (_: Exception) { callback(-1) } }

@@ -13,7 +13,6 @@ public final class InterpretadorEvento {
         if (body == null) return Optional.empty();
         JSONObject p=body.optJSONObject("Payload");
         if (p==null || !(p.opt("IsFromMe") instanceof Boolean) || !(p.opt("IsGroup") instanceof Boolean)) return Optional.empty();
-        if (p.optBoolean("IsFromMe")) return Optional.empty();
         if (!(body.opt("Event") instanceof String) || !(body.opt("DeviceID") instanceof String)
             || !(p.opt("Type") instanceof String) || !(p.opt("ChatID") instanceof String)
             || !(p.opt("From") instanceof String) || !(p.opt("ID") instanceof String)) return Optional.empty();
@@ -43,8 +42,9 @@ public final class InterpretadorEvento {
             if (original.trim().isEmpty() || arr==null || arr.length()==0 || arr.length()>20) return Optional.empty();
             for (int i=0;i<arr.length();i++) { Object v=arr.opt(i); if (!(v instanceof String) || ((String)v).trim().isEmpty()) return Optional.empty(); votos.add((String)v); }
         }
+        long instante; try { instante=java.time.Instant.parse(p.optString("Timestamp", "")).toEpochMilli(); } catch(Exception ex) { return Optional.empty(); }
         return Optional.of(new MotorFluxo.Evento(conta, chat, autor, id,
-            grupo ? MotorFluxo.Origem.GRUPO : MotorFluxo.Origem.INDIVIDUAL, t, false,
-            p.optString("Body", ""), votos, original));
+            grupo ? MotorFluxo.Origem.GRUPO : MotorFluxo.Origem.INDIVIDUAL, t, p.optBoolean("IsFromMe"),
+            p.optString("Body", ""), votos, original, instante));
     }
 }

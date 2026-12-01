@@ -55,8 +55,34 @@ object ArmazenamentoFluxos {
             val id = texto(f, "id", 80); require(ids.add(id)) { "Identificador repetido." }
             texto(f, "nome", 120); val conta = texto(f, "conta", 150); texto(f, "dispositivo", 150)
             require(f.opt("ativo") is Boolean) { "Estado inválido." }
+            require(!f.has("horarioAtivo") || f.opt("horarioAtivo") is Boolean)
+            if (f.optBoolean("horarioAtivo",false)) {
+                val ini=texto(f,"horarioInicio",5);val fim=texto(f,"horarioFim",5)
+                require(ini.matches(Regex("[0-2][0-9]:[0-5][0-9]")) && fim.matches(Regex("[0-2][0-9]:[0-5][0-9]")))
+                java.time.LocalTime.parse(ini);java.time.LocalTime.parse(fim)
+                val dias=array(f,"diasAtivos",7);val vistos=HashSet<Int>()
+                for(n in 0 until dias.length()) { val x=dias.opt(n);require(x is Int && x in 1..7 && vistos.add(x)) }
+            }
+            if(f.has("origensPermitidas")) {
+                val lista=array(f,"origensPermitidas",500); val vistos=HashSet<String>()
+                for(n in 0 until lista.length()) { require(lista.opt(n) is String); val valor=lista.getString(n);require(valor.length <= 100);require(vistos.add(FiltroOrigens.normalizar(valor))) }
+            }
+            if(f.has("modoOrigem")) {
+                val modo=texto(f,"modoOrigem",20);require(modo in setOf("TODAS","SELECIONADAS"))
+                val origens=f.optJSONArray("origensPermitidas") ?: JSONArray()
+                require((modo=="TODAS" && origens.length()==0) || (modo=="SELECIONADAS" && origens.length()>0)) { "Escolha pelo menos uma conversa ou permita todas." }
+            }
+            require(!f.has("incluirProprias") || f.opt("incluirProprias") is Boolean)
+            require(!f.has("repetirGatilho") || f.opt("repetirGatilho") is Boolean)
             val origem = MotorFluxo.Origem.valueOf(texto(f, "origem", 20))
             val tipo = MotorFluxo.TipoEvento.valueOf(texto(f, "tipoGatilho", 30))
+            if(tipo==MotorFluxo.TipoEvento.HORARIO) {
+                val modo=f.optString("modoAgendamento","SEMANAL");require(modo in setOf("SEMANAL","UNICA"))
+                if(modo=="UNICA") { val data=java.time.LocalDate.parse(texto(f,"dataAgendada",10));val hora=java.time.LocalTime.parse(texto(f,"horaAgendada",5));val offsets=java.time.ZoneId.systemDefault().rules.getValidOffsets(data.atTime(hora));require(offsets.isNotEmpty()) { "Horário inexistente neste fuso." } }
+                val hora=texto(f,"horaAgendada",5);require(hora.matches(Regex("[0-2][0-9]:[0-5][0-9]")));java.time.LocalTime.parse(hora)
+                val dias=array(f,"diasAgendamento",7);val vistos=HashSet<Int>()
+                for(n in 0 until dias.length()) { val x=dias.opt(n);require(x is Int && x in 1..7 && vistos.add(x)) }
+            }
             val comp = MotorFluxo.Comparacao.valueOf(texto(f, "comparacao", 20))
             val gatilho = texto(f, "gatilho", 1000, false); val inicio = texto(f, "inicio", 80)
             val etapasJson = array(f, "etapas", 200); val etapas = ArrayList<MotorFluxo.Etapa>()
@@ -74,7 +100,7 @@ object ArmazenamentoFluxos {
                     if (tipoAcao in setOf(MotorFluxo.TipoAcao.IMAGEM, MotorFluxo.TipoAcao.AUDIO, MotorFluxo.TipoAcao.VIDEO)) {
                         require(token.matches(conteudo) && File(midias(c), conteudo).isFile) { "Mídia privada não encontrada." }
                     }
-                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista))
+                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(a)))
                 }
                 for (k in 0 until opcoesJson.length()) {
                     val o=opcoesJson.getJSONObject(k); opcoes.add(MotorFluxo.Opcao(texto(o,"resposta",200), texto(o,"destino",80), if (o.has("descricao")) texto(o,"descricao",200,false) else ""))
@@ -85,7 +111,14 @@ object ArmazenamentoFluxos {
                 require(!e.has("mostrarMenu") || e.opt("mostrarMenu") is Boolean) { "Opção de menu inválida." }
                 etapas.add(MotorFluxo.Etapa(texto(e,"id",80),acoes,opcoes,e.optBoolean("mostrarMenu",false)))
             }
-            MotorFluxo.Fluxo(id,conta,f.getBoolean("ativo"),origem,tipo,comp,gatilho,inicio,etapas)
+            require(!f.has("atendimento") || f.opt("atendimento") is Boolean)
+            if(f.has("atendimento") && !f.getBoolean("atendimento")) require(etapas.size==1 && etapas[0].opcoes.isEmpty()) { "Atendimento desativado não pode conter opções ou etapas adicionais." }
+            val fluxo=MotorFluxo.Fluxo(id,conta,f.getBoolean("ativo"),origem,tipo,comp,gatilho,inicio,etapas)
+            if(tipo==MotorFluxo.TipoEvento.HORARIO) {
+                val inicial=fluxo.etapas[inicio]!!
+                require(etapas.size==1 && inicial.opcoes.isEmpty() && inicial.acoes.isNotEmpty()) { "Agendamento requer tarefas sem atendimento." }
+                require(inicial.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de texto com destinatários definidos." }
+            }
         }
     }
 

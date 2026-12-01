@@ -1,0 +1,59 @@
+# Perfis e tarefas — proposta em andamento
+
+## Modelo solicitado
+Um perfil pode ser ativado/desativado e conter condições combinadas, incluindo evento de mensagem, conta, origem (usuários e/ou grupos escolhidos), dias, intervalo horário ou execução em horário marcado. Uma tarefa contém ações; o atendimento com etapas é opcional. As ações de envio devem definir o destinatário: conversa do evento ou lista explícita de usuários/grupos. Para execução sem evento, usar apenas destinatários explícitos. Identificadores e dados internos anteriores devem continuar compatíveis.
+
+## Primeiras duas ações inspiradas no arquivo id_3129.prj.xml
+1. Enviar texto para usuário: conta, destinatários internacionais ou LID explicitamente indicado, mensagem, encaminhada, duração das mensagens temporárias, digitação e duração da digitação (1–30 segundos).
+2. Enviar texto para grupo: conta, um ou mais JIDs de grupo, mensagem e as mesmas opções de encaminhamento, duração e digitação.
+
+A API /send/text tem os campos phone, message, is_forwarded, duration e reply_message_id. Conferir endpoints e semântica de digitação, LID e duração antes da implementação: não prometer suporte sem teste. Em respostas ao evento, usar o identificador correto do chat; não inferir que todo identificador é um número telefônico.
+
+## Segurança e entrega
+A alteração local ainda é incompleta. Não publicar nem ativar envios próprios sem proteção confiável contra ecos e concorrência, inclusive entre o envio e a persistência de seu identificador. Agendamentos devem considerar timezone, reboot, force-stop, permissões, duplicidade, execução tardia e estado da API. Não remover funcionalidades anteriores nem alterar applicationId. Testar migração de dados, motor, agendamento, interface, traduções e build; operação real no WhatsApp requer validação em aparelho.
+
+A cópia local contém alterações não commitadas e o ponteiro .git aponta a cache não persistida; recuperar o histórico e revisar a integridade dos arquivos antes de commit ou publicação. Os caches de SDK/JDK/Gradle também podem precisar ser restaurados. Não apagar dados ou sessões do aplicativo.
+
+## Progresso local (reformulação ainda não lançada)
+- Histórico recuperado de efd7dfa, sem modificar a branch remota. O código de trabalho continua não publicado.
+- Editor usa perfil, permite excluir a última etapa e criar outra, e acrescenta filtro por lista de JIDs de conversa e faixa/dias. Esse filtro ainda não seleciona individualmente o autor dentro de um grupo.
+- Tarefas de texto já têm parâmetros no editor e estão ligadas ao envio, incluindo destinatários explícitos, encaminhamento, duração e digitação. Envio para múltiplos destinatários e eco de cada destino foram testados com transporte simulado, não no WhatsApp real.
+- Há reservas persistidas antes de cada envio e confirmação por ID após sucesso. Uma falha incerta mantém a reserva, bloqueando gatilhos próprios no destino; ainda falta uma interface segura de diagnóstico e recuperação e revisão de concorrência com outros emissores do app. Banco migra da versão 1 para 3 sem perder sessões/eventos em teste local.
+- Horário marcado: o rascunho aceita dia/hora e exige destinatários explícitos, e há cálculo semanal testado incluindo mudanças de fuso. O agendador Android, permissões, reinício e execução ainda não foram implementados; a ativação desse tipo é bloqueada.
+- A execução do módulo em desenvolvimento está globalmente suspensa; não confundir com a dev47 já publicada, cujo comportamento permanece inalterado.
+- Nesta etapa passaram 73 testes Python (inclui Java puro e parser), testes DOM do editor, idiomas, receiver e caixa postal, compilação Android assembleDebug e 11 testes Robolectric. Não houve testes em aparelho ou no WhatsApp.
+- Antes de liberar: concluir agendador Android, permissões, retomada, política de atraso/duplicidade; diagnóstico de reservas e proteção de ecos em todas as origens; ampliar condições e UI de tarefa/atendimento opcional; revisar traduções, segurança, reexecutar testes e validar em aparelho. Não distribuir o APK de depuração com execução suspensa como versão final.
+
+## Prévia dev48 entregue para testes iniciais
+- Versão 1.0-dev48-preview, applicationId preservado e assinatura verificada igual à dev47. Arquivo local: `/home/user/WCA-1.0-dev48-preview.apk`.
+- SHA-256: `14ebfb0162d2669035902a47d1f2865ca2e8293b7aca1ed6ec72380f8a53a360`.
+- Diferentemente do estado anterior descrito acima, a execução de perfis por mensagens recebidas está disponível, mas começa globalmente pausada; o usuário precisa liberar explicitamente e confirmar, além de ativar o perfil. A decisão permanece salva no aparelho. Perfis antigos ativos não executam enquanto a chave global estiver pausada.
+- Por segurança, mensagens enviadas pela própria conta são ignoradas, mesmo que um perfil antigo tenha a opção ativada. Os alarmes de horário marcado continuam indisponíveis e perfis de horário não podem ser ativados. Apenas a restrição por dias e faixa está implementada.
+- Build assinado local `testDebugUnitTest assembleRelease`: sucesso; 12 testes Robolectric, 73 Python e DOM editor, idiomas, receiver e caixa postal. Sem teste real em aparelho; o aplicativo usa a API/núcleo existente. Não publicado no GitHub nesta etapa.
+- Pendências: alarme Android e recuperação; reativar mensagens próprias apenas após revisão de proteção para todos emissores e teste em aparelho; diagnóstico e recuperação segura de reservas; apresentação mais direta de tarefas versus atendimento opcional; validação de mídias e enquetes reais e revisão humana das traduções.
+
+## Prévia dev49 — ajustes solicitados após teste no aparelho
+- Lista compacta com seletor de cada perfil; confirmação para ativar, edição e exclusão preservadas. A confirmação WebView foi trocada por diálogo nativo, mas a causa exata da falha no aparelho ainda precisa ser confirmada com novo teste.
+- Voltar e fechar durante a edição retornam à lista (com confirmação para descartar), em vez de encerrar imediatamente Tarefas. Tarefas e Recebimentos foram trocadas de posição.
+- Só as duas ações de texto (usuário e grupo) podem ser adicionadas. Ações antigas de outros tipos continuam preservadas para evitar perda de dados. As duas novas distinguem o tipo da conversa de destino, inclusive quando usam a conversa que acionou o perfil.
+- Espaçamentos e tamanho da interface foram reduzidos; precisam de verificação no aparelho. Um nome antigo como “Novo fluxo” é conteúdo salvo e não foi renomeado automaticamente.
+- Assinatura e applicationId conferem com a dev48; APK `/home/user/WCA-1.0-dev49-preview.apk`, SHA-256 `b0ba9c9fbc66cad67d5a73ddc559a4abbdc1a143bbb239aeb899f7c7bc220a01`. Build release assinado e 12 Robolectric passaram, além de 73 testes Python e testes DOM. Sem testes novos no aparelho ou WhatsApp real.
+- Permanecem indisponíveis o gatilho por mensagens próprias e a execução em horário marcado; continua a opção de pausa global e a exigência de ativar cada perfil.
+
+## Prévia dev50 — aba integrada e seleção de contatos
+- Tarefas agora é exibida dentro da tela principal, não em diálogo separado. Recebimentos permanece como antes. Voltar da edição retorna à lista; a rolagem aninhada deve ser verificada no dispositivo.
+- Busca de contatos `GET /user/my/contacts?filter=chatted` e grupos `GET /user/my/groups` via conta escolhida e API local. O seletor tem abas, pesquisa, atualização, seleção múltipla, contagem, mantém seleção em falha e não exige digitar JIDs. Contatos/grupos retornados são validados; LID não é associado a telefone por suposição. Dependem da lista que a API retorna e da conta estar conectada.
+- Gatilhos explicam “todas as conversas” versus “somente selecionadas”; a segunda opção exige ao menos uma seleção para não ampliar o perfil silenciosamente. As tarefas de texto aceitam a conversa do gatilho ou destinatários selecionados. Atendimento com etapas é opcional para perfis novos; dados legados continuam suportados.
+- APK assinado local `/home/user/WCA-1.0-dev50-preview.apk`, versão 50, mesmo certificado da dev49; SHA-256 `686e8e2058955309a0579ca92feab429af7e7a023b57c9fcbd46e5142b6b5dfc`. Build release, 14 Robolectric, 74 testes Python e testes DOM passaram. Sem teste no aparelho ou API/WhatsApp real; não foi publicado no GitHub.
+- Pendentes: agendamento exato e retomada, mensagens enviadas pelo próprio usuário com proteção abrangente, teste de identificadores LID e de sessão real, ajustes que surgirem da validação no aparelho.
+
+### Prévia dev52
+- A execução de respostas não tem mais uma autorização geral separada: perfis textuais ativos podem executar ao receber eventos válidos; a preferência antiga de pausa de respostas não é consultada. Novos perfis continuam inativos por padrão. O estado geral de pausa da API/WCA permanece respeitado.
+- A opção **Marcar mensagem como encaminhada** aparece em cada tarefa de texto para usuário e para grupo, é armazenada por ação e enviada como `is_forwarded` à API.
+- Antes do envio, inclusive após a espera de digitação, o perfil é novamente verificado quanto à ativação e revisão. O resultado real em WhatsApp continua dependendo de teste em aparelho.
+
+### Prévia dev53 — horário e lista de perfis
+- Lista de perfis em modal; editor continua em modal separado. Seletor de contas apresenta a principal conectada por padrão para perfil novo e avatares já existentes no cache; mudança de conta avisa antes de remover seleções dependentes.
+- Gatilho de horário: execução única por data/hora ou recorrente nos dias da semana, com destinatários explícitos nas tarefas. AlarmManager requer permissão de alarmes exatos no Android compatível. Eventos atrasados mais de cinco minutos são ignorados; reinício ou alteração de fuso/relógio replanejam ocorrências futuras, sem recuperar envios perdidos. Após força-parada pelo sistema/usuário não há garantia até reabrir o aplicativo.
+- Antes dos envios a ocorrência é reservada em banco (migração para v4) para impedir repetição do mesmo perfil/revisão/instante; interrupção ou erro pode deixar a ocorrência bloqueada sem reenvio. Exige API ativa, conta conectada e perfil ativo. Serviço em primeiro plano é usado durante a execução. Os perfis ativos podem enviar mensagens reais.
+- Testes automatizados verificam cálculos de datas, gravação e migração do banco, replanejamento e execução com transporte simulado. Precisam de teste em aparelho real, inclusive permissões, economia de bateria, reinício e WhatsApp.

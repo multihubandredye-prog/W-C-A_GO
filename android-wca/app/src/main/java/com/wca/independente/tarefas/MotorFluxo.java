@@ -7,14 +7,20 @@ public final class MotorFluxo {
     private MotorFluxo() {}
     public enum Comparacao { IGUAL, CONTEM, INICIA }
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
-    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE, RESPOSTA_ENQUETE }
+    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE, RESPOSTA_ENQUETE, HORARIO }
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE }
 
     public static final class Acao {
         public final TipoAcao tipo;
         public final String conteudo;
         public final List<String> opcoes;
+        public final TarefaTexto tarefaTexto;
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes) {
+            this(tipo,conteudo,opcoes,null);
+        }
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto) {
+            this.tarefaTexto=tarefaTexto;
+            if (tarefaTexto!=null && (tipo!=TipoAcao.TEXTO || !tarefaTexto.mensagem.equals(conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
             this.tipo = Objects.requireNonNull(tipo);
             this.conteudo = Objects.requireNonNull(conteudo);
             if (conteudo.trim().isEmpty()) throw new IllegalArgumentException("Conteúdo vazio");
@@ -49,13 +55,18 @@ public final class MotorFluxo {
     }
     public static final class Fluxo {
         public final String id, conta, gatilho, inicio;
-        public final boolean ativo;
+        public final boolean ativo, incluirProprias, repetirGatilho;
         public final Origem origem;
         public final TipoEvento tipoGatilho;
         public final Comparacao comparacao;
         public final Map<String, Etapa> etapas;
         public Fluxo(String id, String conta, boolean ativo, Origem origem, TipoEvento tipoGatilho,
                      Comparacao comparacao, String gatilho, String inicio, List<Etapa> etapas) {
+            this(id,conta,ativo,origem,tipoGatilho,comparacao,gatilho,inicio,etapas,false,false);
+        }
+        public Fluxo(String id, String conta, boolean ativo, Origem origem, TipoEvento tipoGatilho,
+                     Comparacao comparacao, String gatilho, String inicio, List<Etapa> etapas, boolean incluirProprias, boolean repetirGatilho) {
+            this.incluirProprias=incluirProprias; this.repetirGatilho=repetirGatilho;
             this.id = Objects.requireNonNull(id); this.conta = Objects.requireNonNull(conta);
             this.ativo = ativo; this.origem = Objects.requireNonNull(origem); this.tipoGatilho = Objects.requireNonNull(tipoGatilho);
             this.comparacao = Objects.requireNonNull(comparacao); this.gatilho = Objects.requireNonNull(gatilho).trim();
@@ -74,9 +85,15 @@ public final class MotorFluxo {
         public final Origem origem;
         public final TipoEvento tipo;
         public final boolean enviadoPorMim;
+        public final long instante;
         public final List<String> escolhasEnquete;
         public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
                       boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal) {
+            this(conta,conversa,remetente,id,origem,tipo,enviadoPorMim,texto,escolhasEnquete,enqueteOriginal,System.currentTimeMillis());
+        }
+        public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
+                      boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal, long instante) {
+            this.instante=instante;
             this.conta=Objects.requireNonNull(conta); this.conversa=Objects.requireNonNull(conversa);
             this.remetente=Objects.requireNonNull(remetente); this.id=Objects.requireNonNull(id);
             this.origem=Objects.requireNonNull(origem); this.tipo=Objects.requireNonNull(tipo);
@@ -100,7 +117,7 @@ public final class MotorFluxo {
     }
     /** O chamador isola estado por conta + conversa + remetente e só confirma após tratar a entrega. */
     public static Optional<Decisao> avaliar(Fluxo fluxo, Evento evento, String etapaAtual, String enqueteAguardada) {
-        if (!fluxo.ativo || evento.enviadoPorMim || evento.id.trim().isEmpty() || evento.conta.trim().isEmpty()
+        if (!fluxo.ativo || (evento.enviadoPorMim && !fluxo.incluirProprias) || evento.id.trim().isEmpty() || evento.conta.trim().isEmpty()
             || evento.conversa.trim().isEmpty() || evento.remetente.trim().isEmpty()
             || !fluxo.conta.equals(evento.conta) || (fluxo.origem != Origem.AMBOS && fluxo.origem != evento.origem)) return Optional.empty();
         if (etapaAtual == null) {

@@ -20,7 +20,7 @@ object DespachanteFluxos {
     internal fun montar(c: Context,chat: String,acao: MotorFluxo.Acao): Pair<String,JSONObject> {
         val body=JSONObject().put("phone",chat)
         val route=when(acao.tipo) {
-            MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); "/send/message" }
+            MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada).put("duration",it.duracaoSegundos) }; "/send/message" }
             MotorFluxo.TipoAcao.ENQUETE -> { body.put("question",acao.conteudo).put("options",JSONArray(acao.opcoes)).put("max_answer",1); "/send/poll" }
             MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO -> {
                 val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); require(f.length() in 1..(25L*1024*1024))
@@ -32,6 +32,17 @@ object DespachanteFluxos {
         return route to body
     }
     fun enviar(c: Context,config: LeitorFluxos.Config,chat: String,acao: MotorFluxo.Acao): String {
+        val digitar=acao.tarefaTexto?.digitandoSegundos ?: 0
+        if (digitar>0) {
+            fun presenca(acaoPresenca: String) {
+                val r=ApiLocal.requisicao(c,"POST","/send/chat-presence",config.dispositivo,JSONObject().put("phone",chat).put("action",acaoPresenca).toString())
+                check(r.optString("code")=="SUCCESS") { "A API não confirmou o indicador de digitação." }
+            }
+            presenca("start")
+            try { Thread.sleep(digitar*1000L) } finally { runCatching { presenca("stop") } }
+        }
+        val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
+        check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Perfil alterado, desativado ou WCA pausado." }
         val (route,body)=montar(c,chat,acao)
         val result=ApiLocal.requisicao(c,"POST",route,config.dispositivo,body.toString())
         check(result.optString("code")=="SUCCESS") { "A API não confirmou o envio." }

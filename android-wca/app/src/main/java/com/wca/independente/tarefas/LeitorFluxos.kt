@@ -7,13 +7,26 @@ import java.security.MessageDigest
 
 /** Lê somente configurações já validadas pelo armazenamento privado. */
 object LeitorFluxos {
-    data class Config(val fluxo: MotorFluxo.Fluxo, val dispositivo: String, val revisao: String)
+    data class Config(val fluxo: MotorFluxo.Fluxo, val dispositivo: String, val revisao: String,
+                      val horarioAtivo: Boolean, val inicio: String, val fim: String, val dias: Set<Int>, val origens: Set<String>) {
+        fun textoSomente(): Boolean = fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.HORARIO) && fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO } }
+        fun origemPermite(e: MotorFluxo.Evento): Boolean = FiltroOrigens.permite(origens,e.conversa)
+        fun horarioPermite(instante: Long): Boolean = !horarioAtivo || JanelaHorario.permite(instante,java.time.ZoneId.systemDefault(),inicio,fim,dias)
+    }
     private fun canonical(v: Any?): String = when (v) {
         is JSONObject -> v.keys().asSequence().toList().sorted().joinToString(",", "{", "}") { JSONObject.quote(it)+":"+canonical(v.get(it)) }
         is JSONArray -> (0 until v.length()).joinToString(",", "[", "]") { canonical(v.get(it)) }
         is String -> JSONObject.quote(v)
         null, JSONObject.NULL -> "null"
         else -> v.toString()
+    }
+    fun lerTarefaTexto(a: JSONObject): TarefaTexto? {
+        if (!a.has("tarefaTexto")) return null
+        require(a.opt("tarefaTexto") is JSONObject && a.getString("tipo") == "TEXTO")
+        val t=a.getJSONObject("tarefaTexto");val alvos=t.getJSONArray("destinatarios")
+        require(t.opt("encaminhada") is Boolean && t.opt("duracao") is Int && t.opt("digitando") is Int)
+        val lista=(0 until alvos.length()).map { n -> require(alvos.opt(n) is String); alvos.getString(n) }
+        return TarefaTexto(TarefaTexto.Destino.valueOf(t.getString("destino")),lista,a.getString("conteudo"),t.getBoolean("encaminhada"),t.getInt("duracao"),t.getInt("digitando"),t.optString("categoria",""))
     }
     fun ler(c: Context): List<Config> {
         val arr=JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos")
@@ -23,14 +36,16 @@ object LeitorFluxos {
                 val e=nodes.getJSONObject(j); val aa=e.getJSONArray("acoes"); val oo=e.getJSONArray("opcoes")
                 val acoes=(0 until aa.length()).map { k ->
                     val a=aa.getJSONObject(k);val opts=a.getJSONArray("opcoes")
-                    MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(a.getString("tipo")),a.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) })
+                    MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(a.getString("tipo")),a.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(a))
                 }
                 val opcoes=(0 until oo.length()).map { k -> val o=oo.getJSONObject(k);MotorFluxo.Opcao(o.getString("resposta"),o.getString("destino"),o.optString("descricao","")) }
                 MotorFluxo.Etapa(e.getString("id"),acoes,opcoes,e.optBoolean("mostrarMenu",false))
             }
-            val fluxo=MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),MotorFluxo.TipoEvento.valueOf(f.getString("tipoGatilho")),MotorFluxo.Comparacao.valueOf(f.getString("comparacao")),f.getString("gatilho"),f.getString("inicio"),etapas)
+            val fluxo=MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),MotorFluxo.TipoEvento.valueOf(f.getString("tipoGatilho")),MotorFluxo.Comparacao.valueOf(f.getString("comparacao")),f.getString("gatilho"),f.getString("inicio"),etapas, f.optBoolean("incluirProprias",false), f.optBoolean("repetirGatilho",false))
             val hash=MessageDigest.getInstance("SHA-256").digest(canonical(f).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
-            Config(fluxo,f.getString("dispositivo"),hash)
+            val dias=f.optJSONArray("diasAtivos") ?: JSONArray()
+            val origens=f.optJSONArray("origensPermitidas") ?: JSONArray()
+            Config(fluxo,f.getString("dispositivo"),hash,f.optBoolean("horarioAtivo",false),f.optString("horarioInicio","00:00"),f.optString("horarioFim","00:00"),(0 until dias.length()).map { dias.getInt(it) }.toSet(),(0 until origens.length()).map { FiltroOrigens.normalizar(origens.getString(it)) }.toSet())
         }
     }
 }

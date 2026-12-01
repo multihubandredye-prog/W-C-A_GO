@@ -13,6 +13,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.wca.independente.ApiLocal
+import com.wca.independente.RegistroDispositivos
+import com.wca.independente.AvatarCache
 import com.wca.independente.DialogoWca
 import com.wca.independente.IdiomaWca
 import org.json.JSONArray
@@ -21,9 +23,13 @@ import java.util.concurrent.ExecutorService
 
 /** Editor local. A WebView não tem acesso direto à rede, arquivos ou URIs. */
 class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val worker: ExecutorService,
-                  private val escolher: (String, (Uri?) -> Unit) -> Unit) {
+                  private val escolher: (String, (Uri?) -> Unit) -> Unit,
+                  private val editorId: String? = null,
+                  private val abrirPerfil: (String) -> Unit = {},
+                  private val fecharEditor: (Boolean) -> Unit = {}) {
     private val main=Handler(Looper.getMainLooper())
     private val web=WebView(activity)
+    private val consultas=java.util.concurrent.Executors.newFixedThreadPool(2)
     @Volatile private var encerrada=false
     private var confirmacao: android.app.Dialog?=null
     private var resultadoConfirmacao: JsResult?=null
@@ -36,27 +42,59 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
                 runCatching { ArmazenamentoFluxos.listar(activity.applicationContext) }
                     .onSuccess { js("carregar(${JSONObject.quote(it)})") }
                     .onFailure { js("erroEditor(${JSONObject.quote(erro(it))})") }
+            }
+            atualizarContas()
+        }
+        @JavascriptInterface fun atualizarContas() {
+            consultas.execute {
                 runCatching {
                     val result=ApiLocal.listaDispositivos(ApiLocal.requisicao(activity.applicationContext,"GET","/devices"))
-                    val saida=JSONArray()
-                    for (i in 0 until result.length()) {
-                        val d=result.optJSONObject(i) ?: continue
-                        val conta=d.optString("jid").substringBefore('@').substringBefore(':')
-                        val id=d.optString("id")
-                        if (d.optString("state").equals("logged_in",true) && conta.matches(Regex("[0-9]{5,20}")) && id.isNotBlank()) {
-                            saida.put(JSONObject().put("conta",conta).put("dispositivo",id).put("nome",d.optString("display_name").ifBlank { conta }))
+                    val items=CatalogoTarefas.contas(result)
+                    val principal=RegistroDispositivos.principalNaApi(activity.applicationContext,result)?.optString("id").orEmpty()
+                    for (i in 0 until items.length()) {
+                        val item=items.getJSONObject(i);item.put("principal",item.optString("dispositivo")==principal && principal.isNotEmpty())
+                        val bitmap=AvatarCache.ler(activity.applicationContext,item.optString("conta"))
+                        if (bitmap!=null) {
+                            val out=java.io.ByteArrayOutputStream();bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,65,out)
+                            if(out.size()<=300_000)item.put("avatar","data:image/jpeg;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP))
                         }
                     }
-                    saida.toString()
+                    items.toString()
                 }.onSuccess { js("carregarContas(${JSONObject.quote(it)})") }
                     .onFailure { js("erroContas()") }
             }
         }
+        @JavascriptInterface fun abrirPerfil(id: String) {
+            if (editorId != null || id.length>80) return
+            main.post { if (!encerrada && !activity.isFinishing && !activity.isDestroyed) this@TelaTarefas.abrirPerfil(id) }
+        }
+        @JavascriptInterface fun fecharEditor(salvo: Boolean) {
+            if (editorId == null) return
+            main.post { if (!encerrada && !activity.isFinishing && !activity.isDestroyed) this@TelaTarefas.fecharEditor(salvo) }
+        }
+        @JavascriptInterface fun permissaoAlarme(): Boolean = AgendaAndroid.permitido(activity.applicationContext)
+        @JavascriptInterface fun abrirPermissaoAlarme() {
+            main.post { if (android.os.Build.VERSION.SDK_INT>=31) runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+activity.packageName))) } }
+        }
         @JavascriptInterface fun salvar(json: String) {
             if (json.length > 2_000_000) { js("salvo(false,${JSONObject.quote("Rascunhos muito grandes.")})"); return }
             worker.execute {
-                runCatching { ArmazenamentoFluxos.salvar(activity.applicationContext,json) }
-                    .onSuccess { js("salvo(true,${JSONObject.quote(IdiomaWca.t(activity,"Rascunho salvo."))})") }
+                runCatching {
+                    val arr=JSONObject(json).getJSONArray("fluxos")
+                    if((0 until arr.length()).any { arr.getJSONObject(it).optBoolean("ativo") && arr.getJSONObject(it).optString("tipoGatilho")=="HORARIO" })
+                        check(AgendaAndroid.permitido(activity.applicationContext)) { "Permita alarmes e lembretes exatos nas configurações do Android." }
+                    val anterior=JSONObject(ArmazenamentoFluxos.listar(activity.applicationContext)).getJSONArray("fluxos")
+                    val antigos=(0 until anterior.length()).map { anterior.getJSONObject(it) }.associateBy { it.getString("id") }
+                    for (i in 0 until arr.length()) {
+                        val f=arr.getJSONObject(i);if(!f.optBoolean("ativo") || f.optString("tipoGatilho")!="HORARIO" || f.optString("modoAgendamento","SEMANAL")!="UNICA")continue
+                        val antigo=antigos[f.getString("id")]
+                        val alterado=antigo==null || !antigo.optBoolean("ativo") || antigo.optString("tipoGatilho")!="HORARIO" || antigo.optString("modoAgendamento","SEMANAL")!="UNICA" || antigo.optString("dataAgendada")!=f.optString("dataAgendada") || antigo.optString("horaAgendada")!=f.optString("horaAgendada")
+                        if(alterado) check(AgendaAndroid.proxima(f,java.time.Instant.now(),java.time.ZoneId.systemDefault())!=null) { "Escolha data e horário futuros." }
+                    }
+                    ArmazenamentoFluxos.salvar(activity.applicationContext,json)
+                    AgendaAndroid.replanejar(activity.applicationContext)
+                }
+                    .onSuccess { js("salvo(true,${JSONObject.quote(IdiomaWca.t(activity,"Perfil salvo."))})") }
                     .onFailure { js("salvo(false,${JSONObject.quote(erro(it))})") }
             }
         }
@@ -65,6 +103,17 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
         }
         @JavascriptInterface fun limparAtendimentos() {
             GerenciadorFluxos.limparSessoes(activity.applicationContext) { ok -> js("atendimentosLimpos($ok)") }
+        }
+        @JavascriptInterface fun buscarCatalogo(dispositivo: String, tipo: String, requisicao: Int) {
+            if (dispositivo.isBlank() || dispositivo.length>150 || tipo !in setOf("contatos","grupos") || encerrada) return
+            consultas.execute {
+                val resultado=runCatching {
+                    val rota=if(tipo=="contatos") "/user/my/contacts?filter=chatted" else "/user/my/groups"
+                    CatalogoTarefas.interpretar(ApiLocal.requisicao(activity.applicationContext,"GET",rota,dispositivo),tipo).toString()
+                }
+                resultado.onSuccess { js("catalogoRecebido($requisicao,${JSONObject.quote(tipo)},${JSONObject.quote(it)},'')") }
+                    .onFailure { js("catalogoRecebido($requisicao,${JSONObject.quote(tipo)},'[]',${JSONObject.quote(erro(it))})") }
+            }
         }
         @JavascriptInterface fun escolherMidia(tipo: String) {
             val mime=when(tipo){"IMAGEM"->"image";"AUDIO"->"audio";"VIDEO"->"video";else->return}
@@ -82,17 +131,27 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
     }
     init {
         web.setBackgroundColor(Color.TRANSPARENT)
+        web.setOnTouchListener { v,event ->
+            if (event.actionMasked==android.view.MotionEvent.ACTION_DOWN || event.actionMasked==android.view.MotionEvent.ACTION_MOVE)
+                v.parent?.requestDisallowInterceptTouchEvent(true)
+            else if (event.actionMasked==android.view.MotionEvent.ACTION_UP || event.actionMasked==android.view.MotionEvent.ACTION_CANCEL)
+                v.parent?.requestDisallowInterceptTouchEvent(false)
+            false
+        }
         web.settings.javaScriptEnabled=true; web.settings.allowFileAccess=false; web.settings.allowContentAccess=false
         web.settings.blockNetworkLoads=true; web.settings.domStorageEnabled=false
         web.webChromeClient=object: WebChromeClient() {
             override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult): Boolean {
                 if (encerrada || confirmacao != null || activity.isFinishing || activity.isDestroyed) { result.cancel(); return true }
                 resultadoConfirmacao=result
-                val d=DialogoWca.Builder(activity).setTitle("Confirmação").setMessage(message.orEmpty())
-                    .setNegativeButton("CANCELAR") { _, _ -> resultadoConfirmacao=null; result.cancel() }
-                    .setPositiveButton("CONFIRMAR") { _, _ -> resultadoConfirmacao=null; result.confirm() }.create()
-                d.setOnCancelListener { resultadoConfirmacao=null; result.cancel() }
-                d.setOnDismissListener { confirmacao=null; main.post { resultadoConfirmacao?.cancel(); resultadoConfirmacao=null } }
+                val d=android.app.AlertDialog.Builder(activity)
+                    .setTitle(IdiomaWca.t(activity,"Confirmação"))
+                    .setMessage(message.orEmpty())
+                    .setNegativeButton(IdiomaWca.t(activity,"CANCELAR")) { _, _ -> resultadoConfirmacao=null; result.cancel() }
+                    .setPositiveButton(IdiomaWca.t(activity,"CONFIRMAR")) { _, _ -> resultadoConfirmacao=null; result.confirm() }
+                    .create()
+                d.setOnCancelListener { if(resultadoConfirmacao===result) { resultadoConfirmacao=null; result.cancel() } }
+                d.setOnDismissListener { confirmacao=null; if(resultadoConfirmacao===result) { resultadoConfirmacao=null; result.cancel() } }
                 confirmacao=d; d.show(); return true
             }
         }
@@ -101,8 +160,15 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
         }
         web.addJavascriptInterface(bridge,"FluxosBridge")
         parent.addView(web,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
-        val html=activity.assets.open("tarefas-editor.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val original=activity.assets.open("tarefas-editor.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val prefix=if(editorId==null) "null" else JSONObject.quote(editorId)
+        val html=original.replace("<script>","<script>window.editorInicial=$prefix;</script><script>")
         web.loadDataWithBaseURL("https://tarefas.wca.invalid/",IdiomaWca.html(activity,html),"text/html","UTF-8",null)
     }
-    fun encerrar() { encerrada=true; resultadoConfirmacao?.cancel();resultadoConfirmacao=null;confirmacao?.dismiss();confirmacao=null; web.removeJavascriptInterface("FluxosBridge"); (web.parent as? ViewGroup)?.removeView(web); web.destroy() }
+    fun atualizar() { js("if(window.FluxosBridge)window.FluxosBridge.carregar()") }
+    fun voltar(fechar: () -> Unit) {
+        if (encerrada) return
+        web.evaluateJavascript("voltarEditor()") { resultado -> if (!encerrada && resultado == "false") fechar() }
+    }
+    fun encerrar() { encerrada=true; consultas.shutdownNow(); resultadoConfirmacao?.cancel();resultadoConfirmacao=null;confirmacao?.dismiss();confirmacao=null; web.removeJavascriptInterface("FluxosBridge"); (web.parent as? ViewGroup)?.removeView(web); web.destroy() }
 }

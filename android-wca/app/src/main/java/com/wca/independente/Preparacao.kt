@@ -140,7 +140,7 @@ object Preparacao {
         check(parent.isDirectory || parent.mkdirs()) { "Não foi possível preparar a pasta do núcleo." }
         val installed = File(parent, coreIndependente.name)
         if (binarioIndependenteValido(installed)) return@synchronized installed
-        progress("Baixando núcleo independente da API…")
+        progress("Baixando núcleo da API…")
         val dir = File(parent, ".download-${System.nanoTime()}")
         check(dir.mkdir()) { "Não foi possível criar pasta temporária." }
         try {
@@ -182,7 +182,7 @@ object Preparacao {
             check(isValid(dest)) { "Pacote existente não passou na verificação; nenhum arquivo foi substituído." }
             nucleoIndependente(context, dest, progress)
             check(context.getSharedPreferences("api_local", Context.MODE_PRIVATE).edit().putLong("prepared_release_id", r.id).commit())
-            return@synchronized "Arquivos preparados e núcleo independente verificado (${r.tag})."
+            return@synchronized "Arquivos preparados e núcleo da API verificado (${r.tag})."
         }
         val tmp = File(parent, ".download-${r.id}-${System.nanoTime()}")
         check(tmp.mkdir()) { "Não foi possível criar a pasta temporária." }

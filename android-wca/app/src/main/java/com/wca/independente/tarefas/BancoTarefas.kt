@@ -6,12 +6,68 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Diário privado: uma ação marcada como iniciada nunca é repetida após resultado incerto. */
-class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimentos-wca.db",null,1) {
+class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimentos-wca.db",null,4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE eventos (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, evento TEXT NOT NULL, recebido INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor,evento))")
+        criarEnviadas(db)
+        criarReservas(db)
+        criarOcorrencias(db)
         db.execSQL("CREATE TABLE sessoes (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, fluxo TEXT NOT NULL, revisao TEXT NOT NULL, etapa TEXT NOT NULL, enquete TEXT NOT NULL, estado TEXT NOT NULL, atualizado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor))")
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { error("Migração de atendimentos não implementada; dados preservados.") }
+    private fun criarEnviadas(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE enviadas (conta TEXT NOT NULL, conversa TEXT NOT NULL, mensagem TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,mensagem))")
+    }
+    private fun criarReservas(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE reservas_envio (conta TEXT NOT NULL, conversa TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(conta,conversa))")
+    }
+    private fun criarOcorrencias(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE agenda_ocorrencias (perfil TEXT NOT NULL, revisao TEXT NOT NULL, instante INTEGER NOT NULL, estado TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(perfil,revisao,instante))")
+    }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        require(oldVersion in 1..3 && newVersion == 4) { "Migração não suportada; dados preservados." }
+        if (oldVersion == 1) criarEnviadas(db)
+        if (oldVersion <= 2) criarReservas(db)
+        if (oldVersion <= 3) criarOcorrencias(db)
+    }
+    /** Reserva durável anterior a qualquer envio; duplicatas ou retomadas incertas não são executadas. */
+    fun reservarOcorrencia(perfil: String, revisao: String, instante: Long): Boolean {
+        require(perfil.isNotBlank() && revisao.isNotBlank() && instante>0)
+        val valores=ContentValues().apply { put("perfil",perfil);put("revisao",revisao);put("instante",instante);put("estado","EXECUTANDO");put("criado",System.currentTimeMillis()) }
+        return writableDatabase.insertWithOnConflict("agenda_ocorrencias",null,valores,SQLiteDatabase.CONFLICT_IGNORE)!=-1L
+    }
+    fun finalizarOcorrencia(perfil: String, revisao: String, instante: Long, sucesso: Boolean) {
+        val valores=ContentValues().apply { put("estado",if(sucesso) "CONCLUIDO" else "BLOQUEADO") }
+        check(writableDatabase.update("agenda_ocorrencias",valores,"perfil=? AND revisao=? AND instante=? AND estado='EXECUTANDO'",arrayOf(perfil,revisao,instante.toString()))==1)
+    }
+    fun estadoOcorrencia(perfil: String, revisao: String, instante: Long): String? {
+        return readableDatabase.rawQuery("SELECT estado FROM agenda_ocorrencias WHERE perfil=? AND revisao=? AND instante=?",arrayOf(perfil,revisao,instante.toString())).use { if(it.moveToFirst()) it.getString(0) else null }
+    }
+    /** A reserva é persistida ANTES do envio. Resultado incerto bloqueia novos gatilhos próprios nesse chat. */
+    fun reservarEnvio(db: SQLiteDatabase, conta: String, conversa: String) {
+        val v=ContentValues().apply { put("conta",conta);put("conversa",conversa);put("criado",System.currentTimeMillis()) }
+        check(db.insertWithOnConflict("reservas_envio",null,v,SQLiteDatabase.CONFLICT_IGNORE)!=-1L) { "Envio anterior neste destino sem confirmação." }
+    }
+    fun confirmarEnvio(db: SQLiteDatabase, conta: String, conversa: String, id: String) {
+        require(id.isNotBlank()) { "Envio sem identificador confirmado." }
+        db.beginTransaction()
+        try {
+            val v=ContentValues().apply { put("conta",conta);put("conversa",conversa);put("mensagem",id);put("criado",System.currentTimeMillis()) }
+            check(db.insertWithOnConflict("enviadas",null,v,SQLiteDatabase.CONFLICT_IGNORE)!=-1L) { "Identificador de envio repetido." }
+            check(db.delete("reservas_envio","conta=? AND conversa=?",arrayOf(conta,conversa))==1)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+    fun guardarEnviada(db: SQLiteDatabase,e: MotorFluxo.Evento,id: String) {
+        require(id.isNotBlank()) { "Envio sem identificador confirmado." }
+        val v=ContentValues().apply { put("conta",e.conta);put("conversa",e.conversa);put("mensagem",id);put("criado",System.currentTimeMillis()) }
+        check(db.insertWithOnConflict("enviadas",null,v,SQLiteDatabase.CONFLICT_IGNORE)!=-1L) { "Identificador de envio repetido." }
+    }
+    fun ehEnviada(db: SQLiteDatabase,e: MotorFluxo.Evento): Boolean {
+        db.rawQuery("SELECT 1 FROM enviadas WHERE conta=? AND conversa=? AND mensagem=?",arrayOf(e.conta,e.conversa,e.id)).use { if(it.moveToFirst())return true }
+        db.rawQuery("SELECT 1 FROM reservas_envio WHERE conta=? AND conversa=?",arrayOf(e.conta,e.conversa)).use { if(it.moveToFirst())return true }
+        // Falha ou interrupção antes de se conhecer o ID: não arriscar eco em loop no mesmo chat.
+        db.rawQuery("SELECT 1 FROM sessoes WHERE conta=? AND conversa=? AND estado IN ('EXECUTANDO','BLOQUEADO') LIMIT 1",arrayOf(e.conta,e.conversa)).use { return it.moveToFirst() }
+    }
     data class Sessao(val fluxo: String,val revisao: String,val etapa: String,val enquete: String,val estado: String,val atualizado: Long)
     fun sessao(db: SQLiteDatabase,e: MotorFluxo.Evento): Sessao? {
         db.rawQuery("SELECT fluxo,revisao,etapa,enquete,estado,atualizado FROM sessoes WHERE conta=? AND conversa=? AND autor=?", arrayOf(e.conta,e.conversa,e.remetente)).use { c ->
@@ -27,7 +83,10 @@ class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimen
         db.insertWithOnConflict("sessoes",null,v,SQLiteDatabase.CONFLICT_REPLACE).also { check(it!=-1L) }
     }
     fun remover(db: SQLiteDatabase,e: MotorFluxo.Evento) { db.delete("sessoes","conta=? AND conversa=? AND autor=?",arrayOf(e.conta,e.conversa,e.remetente)) }
-    fun recuperarInterrompidos() { writableDatabase.execSQL("UPDATE sessoes SET estado='BLOQUEADO' WHERE estado='EXECUTANDO'") }
+    fun recuperarInterrompidos() {
+        val db=writableDatabase;db.beginTransaction()
+        try { db.execSQL("UPDATE sessoes SET estado='BLOQUEADO' WHERE estado='EXECUTANDO'");db.execSQL("UPDATE agenda_ocorrencias SET estado='BLOQUEADO' WHERE estado='EXECUTANDO'");db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
     fun bloquear(e: MotorFluxo.Evento) { writableDatabase.execSQL("UPDATE sessoes SET estado='BLOQUEADO', atualizado=? WHERE conta=? AND conversa=? AND autor=?", arrayOf(System.currentTimeMillis(),e.conta,e.conversa,e.remetente)) }
     fun totalBloqueadas(): Long = android.database.DatabaseUtils.longForQuery(readableDatabase,"SELECT count(*) FROM sessoes WHERE estado='BLOQUEADO'",null)
     /** Exclusivamente sob confirmação do usuário; não afeta eventos, histórico ou mensagens. */

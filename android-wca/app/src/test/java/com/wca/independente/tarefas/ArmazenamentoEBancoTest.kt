@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 @Config(sdk=[28])
 class ArmazenamentoEBancoTest {
     private lateinit var c: Context
-    @Before fun preparar() { c=RuntimeEnvironment.getApplication(); c.deleteDatabase("atendimentos-wca.db"); c.filesDir.resolve("tarefas").deleteRecursively() }
+    @Before fun preparar() { val field=GerenciadorFluxos::class.java.getDeclaredField("banco");field.isAccessible=true;(field.get(null) as? BancoTarefas)?.close();field.set(null,null); c=RuntimeEnvironment.getApplication(); c.deleteDatabase("atendimentos-wca.db"); c.filesDir.resolve("tarefas").deleteRecursively() }
     private fun evento(id: String,chat: String="123@s.whatsapp.net",autor: String="123@s.whatsapp.net") = MotorFluxo.Evento("5511999999999",chat,autor,id,MotorFluxo.Origem.INDIVIDUAL,MotorFluxo.TipoEvento.TEXTO,false,"oi", emptyList(),"")
     private fun dados()=JSONObject().put("versao",1).put("fluxos", JSONArray().put(JSONObject().put("id","f1").put("nome","Atendimento").put("conta","5511999999999").put("dispositivo","id-1").put("origem","AMBOS").put("tipoGatilho","TEXTO").put("comparacao","IGUAL").put("gatilho","oi").put("inicio","inicio").put("ativo",false).put("etapas",JSONArray().put(JSONObject().put("id","inicio").put("acoes",JSONArray().put(JSONObject().put("tipo","TEXTO").put("conteudo","Bem-vindo").put("opcoes",JSONArray()))).put("opcoes",JSONArray())))))
     @Test fun salvaELerPreservaArquivoSeEntradaInvalida() {
@@ -38,7 +38,7 @@ class ArmazenamentoEBancoTest {
         banco.zerarSessoes();assertNull(banco.sessao(db,a));assertFalse(banco.registrarEvento(db,a,12));banco.close()
     }
     @Test fun fluxoComTransporteSimuladoDeduplicaEVotoPrecisaSerDaEnqueteCorreta() {
-        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true)
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true).put("incluirProprias",true)
         val first=f.getJSONArray("etapas").getJSONObject(0)
         first.getJSONArray("acoes").put(JSONObject().put("tipo","ENQUETE").put("conteudo","Qual?").put("opcoes",JSONArray().put("A").put("B")))
         first.getJSONArray("opcoes").put(JSONObject().put("resposta","A").put("destino","fim"))
@@ -49,16 +49,11 @@ class ArmazenamentoEBancoTest {
             override fun verificar(c:Context,config:LeitorFluxos.Config) {}
             override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String {
                 assertEquals("123@s.whatsapp.net",chat);envios.add(acao.tipo)
-                return if(acao.tipo==MotorFluxo.TipoAcao.ENQUETE) "poll-123" else "msg-enviada"
+                return if(acao.tipo==MotorFluxo.TipoAcao.ENQUETE) "poll-123" else "msg-enviada-${envios.size}"
             }
         }
         GerenciadorFluxos.processar(c,evento("1"),falso,0)
-        GerenciadorFluxos.processar(c,evento("1"),falso,0)
-        assertEquals(listOf(MotorFluxo.TipoAcao.TEXTO,MotorFluxo.TipoAcao.ENQUETE),envios)
-        fun voto(id:String,origem:String)=MotorFluxo.Evento("5511999999999","123@s.whatsapp.net","123@s.whatsapp.net",id,MotorFluxo.Origem.INDIVIDUAL,MotorFluxo.TipoEvento.RESPOSTA_ENQUETE,false,"",listOf("A"),origem)
-        GerenciadorFluxos.processar(c,voto("2","outra"),falso,0);assertEquals(2,envios.size)
-        GerenciadorFluxos.processar(c,voto("3","poll-123"),falso,0);assertEquals(3,envios.size)
-        assertEquals(MotorFluxo.TipoAcao.TEXTO,envios.last())
+        assertTrue(envios.isEmpty()) // perfil legado com enquete permanece salvo, mas não executa
         // Um menu textual é montado a partir das opções e encaminha para a próxima etapa.
         first.getJSONArray("acoes").remove(1); first.put("mostrarMenu",true)
         first.getJSONArray("opcoes").getJSONObject(0).put("descricao","Suporte")
@@ -66,7 +61,7 @@ class ArmazenamentoEBancoTest {
         val conteudos=mutableListOf<String>()
         val menu=object: GerenciadorFluxos.Transporte {
             override fun verificar(c:Context,config:LeitorFluxos.Config) {}
-            override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { conteudos.add(acao.conteudo);return "enviada" }
+            override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { conteudos.add(acao.conteudo);return "enviada-${conteudos.size}" }
         }
         GerenciadorFluxos.processar(c,evento("menu-1"),menu,0)
         assertEquals(listOf("Bem-vindo","A — Suporte"),conteudos)
@@ -111,4 +106,166 @@ class ArmazenamentoEBancoTest {
         val poll=DespachanteFluxos.montar(c,chat,MotorFluxo.Acao(MotorFluxo.TipoAcao.ENQUETE,"Pergunta",listOf("A","B")))
         assertEquals("/send/poll",poll.first);assertEquals(1,poll.second.getInt("max_answer"));assertEquals("B",poll.second.getJSONArray("options").getString(1))
     }
+    @Test fun tarefaTextoConfiguradaPreparaOpcoesEDestinosERecusaDadosInvalidos() {
+        val j=dados();val a=j.getJSONArray("fluxos").getJSONObject(0).getJSONArray("etapas").getJSONObject(0).getJSONArray("acoes").getJSONObject(0)
+        val t=JSONObject().put("destino","USUARIOS").put("destinatarios",JSONArray().put("5581999999999").put("123456789@lid")).put("encaminhada",true).put("duracao",86400).put("digitando",2)
+        a.put("tarefaTexto",t);ArmazenamentoFluxos.salvar(c,j.toString())
+        val acao=LeitorFluxos.ler(c)[0].fluxo.etapas["inicio"]!!.acoes[0]
+        assertEquals(listOf("5581999999999@s.whatsapp.net","123456789@lid"),acao.tarefaTexto.resolver(null))
+        val body=DespachanteFluxos.montar(c,"5581999999999@s.whatsapp.net",acao).second
+        assertTrue(body.getBoolean("is_forwarded"));assertEquals(86400,body.getInt("duration"))
+        t.put("destino","GRUPOS");try { ArmazenamentoFluxos.salvar(c,j.toString());fail("aceitou destinatário de usuário para grupo") } catch (_:IllegalArgumentException) {}
+    }
+    @Test fun reservaPersistenteBloqueiaEcoAntesDaConfirmacaoEEmFalha() {
+        val b=BancoTarefas(c);val db=b.writableDatabase
+        val e=MotorFluxo.Evento("5511999999999","123456789@g.us","5511999999999@s.whatsapp.net","id-enviado",MotorFluxo.Origem.GRUPO,MotorFluxo.TipoEvento.TEXTO,true,"oi",emptyList(),"")
+        b.reservarEnvio(db,e.conta,e.conversa);assertTrue(b.ehEnviada(db,e))
+        b.recuperarInterrompidos();assertTrue(b.ehEnviada(db,e))
+        try { b.reservarEnvio(db,e.conta,e.conversa);fail("reserva sobreposta") } catch (_:IllegalStateException) {}
+        b.confirmarEnvio(db,e.conta,e.conversa,e.id);assertTrue(b.ehEnviada(db,e))
+        val manual=MotorFluxo.Evento(e.conta,e.conversa,e.remetente,"outra",e.origem,e.tipo,true,"oi",emptyList(),"")
+        assertFalse(b.ehEnviada(db,manual));b.close()
+    }
+
+    @Test fun horarioSomenteRascunhoComDestinatariosExplicitos() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0)
+        f.put("tipoGatilho","HORARIO").put("horaAgendada","08:00").put("diasAgendamento",JSONArray().put(1))
+        val a=f.getJSONArray("etapas").getJSONObject(0).getJSONArray("acoes").getJSONObject(0)
+        a.put("tarefaTexto",JSONObject().put("destino","USUARIOS").put("destinatarios",JSONArray().put("5581999999999")).put("encaminhada",false).put("duracao",0).put("digitando",0))
+        ArmazenamentoFluxos.salvar(c,j.toString());assertEquals(MotorFluxo.TipoEvento.HORARIO,LeitorFluxos.ler(c)[0].fluxo.tipoGatilho)
+        f.put("ativo",true);ArmazenamentoFluxos.salvar(c,j.toString());assertTrue(LeitorFluxos.ler(c)[0].fluxo.ativo)
+        f.put("ativo",false);a.getJSONObject("tarefaTexto").put("destino","CONVERSA_DO_EVENTO").put("destinatarios",JSONArray())
+        try { ArmazenamentoFluxos.salvar(c,j.toString());fail("aceitou conversa de evento ausente") } catch (_:IllegalArgumentException) {}
+    }
+
+    @Test fun enviaTextoParaDestinosEscolhidosESuprimeEcoDeCadaDestino() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true).put("incluirProprias",true)
+        val a=f.getJSONArray("etapas").getJSONObject(0).getJSONArray("acoes").getJSONObject(0)
+        a.put("tarefaTexto",JSONObject().put("destino","USUARIOS").put("destinatarios",JSONArray().put("5581888888888").put("5581777777777"))
+            .put("encaminhada",true).put("duracao",0).put("digitando",0))
+        ArmazenamentoFluxos.salvar(c,j.toString())
+        val chats=mutableListOf<String>();val falso=object:GerenciadorFluxos.Transporte {
+            override fun verificar(c:Context,config:LeitorFluxos.Config) {}
+            override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { chats.add(chat);return "saida-${chats.size}" }
+        }
+        val entrada=evento("varios-entrada",chat="5581666666666@s.whatsapp.net",autor="5581666666666@s.whatsapp.net")
+        GerenciadorFluxos.processar(c,entrada,falso,0)
+        assertEquals(listOf("5581888888888@s.whatsapp.net","5581777777777@s.whatsapp.net"),chats)
+        for(i in 0..1) {
+            val eco=MotorFluxo.Evento(entrada.conta,chats[i],"5511999999999@s.whatsapp.net","saida-${i+1}",MotorFluxo.Origem.INDIVIDUAL,MotorFluxo.TipoEvento.TEXTO,true,"oi",emptyList(),"")
+            GerenciadorFluxos.processar(c,eco,falso,0)
+        }
+        assertEquals(2,chats.size)
+    }
+    @Test fun migraBancoV1SemApagarSessoesOuEventos() {
+        val raw=c.openOrCreateDatabase("antigo.db",0,null)
+        raw.execSQL("CREATE TABLE eventos (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, evento TEXT NOT NULL, recebido INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor,evento))")
+        raw.execSQL("CREATE TABLE sessoes (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, fluxo TEXT NOT NULL, revisao TEXT NOT NULL, etapa TEXT NOT NULL, enquete TEXT NOT NULL, estado TEXT NOT NULL, atualizado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor))")
+        raw.execSQL("INSERT INTO eventos VALUES ('a','b','c','m',1)")
+        raw.execSQL("INSERT INTO sessoes VALUES ('a','b','c','f','rev','inicio','','AGUARDANDO',1)")
+        raw.version=1;raw.close()
+        c.deleteDatabase("atendimentos-wca.db")
+        c.getDatabasePath("antigo.db").renameTo(c.getDatabasePath("atendimentos-wca.db"))
+        val b=BancoTarefas(c);val db=b.writableDatabase
+        assertEquals(4,db.version)
+        assertEquals(1,android.database.DatabaseUtils.longForQuery(db,"SELECT count(*) FROM eventos",null))
+        assertEquals(1,android.database.DatabaseUtils.longForQuery(db,"SELECT count(*) FROM sessoes",null))
+        b.reservarEnvio(db,"a","b");b.confirmarEnvio(db,"a","b","m2");b.close()
+    }
+
+    @Test fun somentePerfilAtivoControlaEnvioMesmoComPausaAntiga() {
+        c.getSharedPreferences("tarefas_preview48",Context.MODE_PRIVATE).edit().putBoolean("autorizada",false).commit()
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",false);ArmazenamentoFluxos.salvar(c,j.toString())
+        val envios=mutableListOf<String>();val fake=object:GerenciadorFluxos.Transporte {
+            override fun verificar(c:Context,config:LeitorFluxos.Config) {}
+            override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { envios.add(acao.conteudo);return "msg" }
+        }
+        GerenciadorFluxos.processar(c,evento("inativo"),fake,0);assertTrue(envios.isEmpty())
+        f.put("ativo",true);ArmazenamentoFluxos.salvar(c,j.toString())
+        GerenciadorFluxos.processar(c,evento("ativo"),fake,0);assertEquals(listOf("Bem-vindo"),envios)
+    }
+
+    @Test fun catalogoLidaComNomesTiposVaziosEErroSemInventarLid() {
+        val contatos=JSONObject().put("code","SUCCESS").put("results",JSONObject().put("data",JSONArray()
+            .put(JSONObject().put("jid","5581999999999@s.whatsapp.net").put("name","Alice"))
+            .put(JSONObject().put("jid","123456789@lid").put("name",""))
+            .put(JSONObject().put("jid","0@s.whatsapp.net").put("name","Inválido"))))
+        val lista=CatalogoTarefas.interpretar(contatos,"contatos")
+        assertEquals(2,lista.length());assertEquals("Alice",lista.getJSONObject(0).getString("nome"))
+        val grupo=JSONObject().put("code","SUCCESS").put("results",JSONObject().put("data",JSONArray().put(JSONObject().put("JID","1234567890@g.us").put("Name","Grupo"))))
+        assertEquals("1234567890@g.us",CatalogoTarefas.interpretar(grupo,"grupos").getJSONObject(0).getString("jid"))
+        assertEquals(0,CatalogoTarefas.interpretar(JSONObject().put("code","SUCCESS").put("results",JSONObject().put("data",JSONObject.NULL)),"grupos").length())
+        try { CatalogoTarefas.interpretar(JSONObject().put("code","ERROR"),"contatos");fail("aceitou erro") } catch (_:IllegalStateException) {}
+    }
+    @Test fun modoDeConversasSelecionadasNaoAceitaListaVazia() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0).put("modoOrigem","SELECIONADAS").put("origensPermitidas",JSONArray())
+        try { ArmazenamentoFluxos.salvar(c,j.toString());fail("seleção vazia virou todas") } catch (_:IllegalArgumentException) {}
+        f.getJSONArray("origensPermitidas").put("5581999999999@s.whatsapp.net");ArmazenamentoFluxos.salvar(c,j.toString())
+        assertEquals(1,LeitorFluxos.ler(c)[0].origens.size)
+    }
+
+    @Test fun listaContasConectadasPermiteAtualizacaoSemMisturarDesconectadas() {
+        val arr=JSONArray().put(JSONObject().put("id","a").put("jid","5581999999999:1@s.whatsapp.net").put("state","logged_in").put("display_name","Minha conta"))
+            .put(JSONObject().put("id","b").put("jid","5581888888888@s.whatsapp.net").put("state","disconnected"))
+        val r=CatalogoTarefas.contas(arr);assertEquals(1,r.length());assertEquals("5581999999999",r.getJSONObject(0).getString("conta"));assertEquals("a",r.getJSONObject(0).getString("dispositivo"))
+        arr.getJSONObject(1).put("state","logged_in");assertEquals(2,CatalogoTarefas.contas(arr).length())
+    }
+    @Test fun perfilLegadoNaoTextualNaoExecutaNemPerdeDados() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true).put("tipoGatilho","IMAGEM").put("gatilho","")
+        ArmazenamentoFluxos.salvar(c,j.toString());val config=LeitorFluxos.ler(c)[0];assertFalse(config.textoSomente())
+        val chamadas=mutableListOf<String>();val falso=object:GerenciadorFluxos.Transporte {
+            override fun verificar(c:Context,config:LeitorFluxos.Config) {}
+            override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { chamadas.add(chat);return "1" }
+        }
+        val e=MotorFluxo.Evento("5511999999999","5581999999999@s.whatsapp.net","5581999999999@s.whatsapp.net","legacy",MotorFluxo.Origem.INDIVIDUAL,MotorFluxo.TipoEvento.IMAGEM,false,"",emptyList(),"")
+        GerenciadorFluxos.processar(c,e,falso,0);assertTrue(chamadas.isEmpty());assertEquals("IMAGEM",JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos").getJSONObject(0).getString("tipoGatilho"))
+    }
+
+    @Test fun agendaReservaDuravelNaoRepeteEProtegeResultadoIncerto() {
+        val b=BancoTarefas(c);assertTrue(b.reservarOcorrencia("p1","rev1",1000));assertFalse(b.reservarOcorrencia("p1","rev1",1000))
+        assertTrue(b.reservarOcorrencia("p1","rev1",2000));b.finalizarOcorrencia("p1","rev1",2000,true)
+        b.recuperarInterrompidos();assertEquals("BLOQUEADO",b.estadoOcorrencia("p1","rev1",1000));assertEquals("CONCLUIDO",b.estadoOcorrencia("p1","rev1",2000))
+        b.close();val reaberto=BancoTarefas(c);assertFalse(reaberto.reservarOcorrencia("p1","rev1",1000));assertTrue(reaberto.reservarOcorrencia("p1","rev2",1000));reaberto.close()
+    }
+    @Test fun migraBancoV3ParaV4SemApagarDados() {
+        val db=c.openOrCreateDatabase("atendimentos-wca.db",0,null)
+        db.execSQL("CREATE TABLE eventos (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, evento TEXT NOT NULL, recebido INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor,evento))")
+        db.execSQL("INSERT INTO eventos VALUES ('a','b','c','m',1)")
+        db.execSQL("CREATE TABLE sessoes (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, fluxo TEXT NOT NULL, revisao TEXT NOT NULL, etapa TEXT NOT NULL, enquete TEXT NOT NULL, estado TEXT NOT NULL, atualizado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor))")
+        db.execSQL("CREATE TABLE enviadas (conta TEXT NOT NULL, conversa TEXT NOT NULL, mensagem TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,mensagem))")
+        db.execSQL("CREATE TABLE reservas_envio (conta TEXT NOT NULL, conversa TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(conta,conversa))")
+        db.version=3;db.close()
+        val b=BancoTarefas(c);assertEquals(4,b.readableDatabase.version);assertEquals(1,android.database.DatabaseUtils.longForQuery(b.readableDatabase,"SELECT count(*) FROM eventos",null));assertTrue(b.reservarOcorrencia("perfil","rev",1));b.close()
+    }
+
+    @Test fun agendaExecutaUmaVezEBloqueiaOcorrenciaRepetida() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);val z=java.time.ZonedDateTime.now().withSecond(0).withNano(0)
+        f.put("ativo",true).put("tipoGatilho","HORARIO").put("gatilho","").put("modoAgendamento","UNICA").put("dataAgendada",z.toLocalDate().toString()).put("horaAgendada",z.toLocalTime().toString()).put("diasAgendamento",JSONArray())
+        val a=f.getJSONArray("etapas").getJSONObject(0).getJSONArray("acoes").getJSONObject(0)
+        a.put("tarefaTexto",JSONObject().put("destino","USUARIOS").put("categoria","USUARIOS").put("destinatarios",JSONArray().put("5581999999999")).put("encaminhada",true).put("duracao",0).put("digitando",0))
+        ArmazenamentoFluxos.salvar(c,j.toString());val cfg=LeitorFluxos.ler(c)[0];val instante=z.toInstant().toEpochMilli();val chamadas=mutableListOf<String>()
+        val fake=object:GerenciadorFluxos.Transporte { override fun verificar(c:Context,config:LeitorFluxos.Config) {} ;override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { chamadas.add(chat);return "msg-agendada" } }
+        GerenciadorFluxos.processarAgendado(c,"f1",cfg.revisao,instante,fake,0);GerenciadorFluxos.processarAgendado(c,"f1",cfg.revisao,instante,fake,0)
+        assertEquals(listOf("5581999999999@s.whatsapp.net"),chamadas)
+        f.put("ativo",false);ArmazenamentoFluxos.salvar(c,j.toString());GerenciadorFluxos.processarAgendado(c,"f1",cfg.revisao,instante,fake,0);assertEquals(1,chamadas.size)
+    }
+    @Test fun agendaCalculaUnicaSemanalEIgnoraPassado() {
+        val f=JSONObject().put("modoAgendamento","UNICA").put("dataAgendada","2026-09-16").put("horaAgendada","08:00").put("diasAgendamento",JSONArray())
+        val z=java.time.ZoneId.of("America/Sao_Paulo")
+        assertEquals(java.time.Instant.parse("2026-09-16T11:00:00Z"),AgendaAndroid.proxima(f,java.time.Instant.parse("2026-09-16T10:00:00Z"),z))
+        assertNull(AgendaAndroid.proxima(f,java.time.Instant.parse("2026-09-16T11:00:00Z"),z))
+        f.put("modoAgendamento","SEMANAL").put("diasAgendamento",JSONArray().put(3));assertEquals(java.time.Instant.parse("2026-09-23T11:00:00Z"),AgendaAndroid.proxima(f,java.time.Instant.parse("2026-09-16T11:00:00Z"),z))
+    }
+
+    @Test fun agendaReplanejaAoReiniciarECancelaPerfilInativo() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);val z=java.time.ZonedDateTime.now().plusMinutes(5).withSecond(0).withNano(0)
+        f.put("ativo",true).put("tipoGatilho","HORARIO").put("gatilho","").put("modoAgendamento","UNICA").put("dataAgendada",z.toLocalDate().toString()).put("horaAgendada",z.toLocalTime().toString()).put("diasAgendamento",JSONArray())
+        val a=f.getJSONArray("etapas").getJSONObject(0).getJSONArray("acoes").getJSONObject(0)
+        a.put("tarefaTexto",JSONObject().put("destino","USUARIOS").put("categoria","USUARIOS").put("destinatarios",JSONArray().put("5581999999999")).put("encaminhada",false).put("duracao",0).put("digitando",0))
+        ArmazenamentoFluxos.salvar(c,j.toString());val alarm=c.getSystemService(android.app.AlarmManager::class.java)
+        val shadow=org.robolectric.Shadows.shadowOf(alarm);AgendaAndroid.replanejar(c);assertEquals(1,shadow.scheduledAlarms.size)
+        AgendaAndroid.replanejar(c);assertEquals(1,shadow.scheduledAlarms.size)
+        f.put("ativo",false);ArmazenamentoFluxos.salvar(c,j.toString());AgendaAndroid.replanejar(c);assertEquals(0,shadow.scheduledAlarms.size)
+    }
+
 }
