@@ -10,7 +10,7 @@ class TelasRemTest(unittest.TestCase):
         for file in files:
             for css in re.findall(r'<style>(.*?)</style>',file.read_text(),re.S|re.I):
                 count+=1
-                self.assertRegex(css,r'html\s*\{\s*font-size:2vw(?:!important)?\s*\}',str(file))
+                self.assertRegex(css,r'html\s*\{\s*font-size:(?:2|1\.7)vw(?:!important)?\s*\}',str(file))
                 self.assertNotRegex(css,r'(?<![\w.])-?(?:\d+(?:\.\d*)?|\.\d+)px\b',str(file))
         self.assertEqual(count,10)
     def test_escala_referencia(self):

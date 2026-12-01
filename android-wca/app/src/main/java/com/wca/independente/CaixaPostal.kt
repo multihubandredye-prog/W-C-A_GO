@@ -3,6 +3,9 @@ package com.wca.independente
 import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
+import android.media.MediaPlayer
+import java.io.File
+import java.io.FileInputStream
 import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
@@ -21,8 +24,10 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
     private fun ui(f: () -> Unit) = handler.post { if (!activity.isDestroyed && !activity.isFinishing) f() }
     fun abrir() {
         val web = WebView(activity)
+        var audioPlayer: MediaPlayer? = null
+        fun liberarPlayer() { val anterior=audioPlayer; audioPlayer=null; runCatching { anterior?.reset() }; runCatching { anterior?.release() } }
         val dialog = object : Dialog(activity) {
-            override fun dismiss() { super.dismiss(); web.removeJavascriptInterface("Postal"); web.destroy() }
+            override fun dismiss() { liberarPlayer(); super.dismiss(); web.removeJavascriptInterface("Postal"); web.destroy() }
         }
         var generation = 0
         val idPermitidos = java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet())
@@ -32,6 +37,39 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
         web.webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?) = true }
         web.addJavascriptInterface(object {
             @JavascriptInterface fun fechar() { ui { if (dialog.isShowing) dialog.dismiss() } }
+            @JavascriptInterface fun pararAudio() { ui {
+                if (dialog.isShowing) { liberarPlayer(); web.evaluateJavascript("audioState(false,${JSONObject.quote("Reprodução interrompida.")})", null) }
+            } }
+            @JavascriptInterface fun testarAudio(caminho: String) { ui {
+                if (!dialog.isShowing) return@ui
+                liberarPlayer()
+                val player = MediaPlayer()
+                try {
+                    require(caminho.length in 1..4096 && !caminho.contains('\u0000')) { "Caminho inválido." }
+                    val raiz = File("/storage/emulated/0").canonicalFile
+                    val arquivo = File(caminho).canonicalFile
+                    require(arquivo.path.startsWith(raiz.path + File.separator)) { "Escolha um arquivo do armazenamento compartilhado." }
+                    require(arquivo.extension.lowercase() in setOf("mp3", "opus", "ogg", "wav", "m4a", "aac", "flac")) { "Formato de áudio não aceito." }
+                    require(arquivo.isFile && arquivo.canRead() && arquivo.length() in 1..20_000_000) { "Arquivo indisponível, vazio ou maior que 20 MB." }
+                    audioPlayer=player
+                    player.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    FileInputStream(arquivo).use { player.setDataSource(it.fd) }
+                    player.setOnPreparedListener { p ->
+                        if (dialog.isShowing && audioPlayer === p) { p.start(); web.evaluateJavascript("audioState(true,${JSONObject.quote("Reproduzindo no aparelho. Isso não é uma chamada.")})", null) }
+                    }
+                    player.setOnCompletionListener { p ->
+                        if (audioPlayer === p) { liberarPlayer(); if (dialog.isShowing) web.evaluateJavascript("audioState(false,${JSONObject.quote("Reprodução concluída.")})", null) }
+                    }
+                    player.setOnErrorListener { p, _, _ ->
+                        if (audioPlayer === p) { liberarPlayer(); if (dialog.isShowing) web.evaluateJavascript("audioState(false,${JSONObject.quote("Não foi possível reproduzir este áudio no aparelho.")})", null) }; true
+                    }
+                    player.prepareAsync()
+                } catch (e: Exception) {
+                    if (audioPlayer === player) liberarPlayer() else runCatching { player.release() }
+                    val msg=e.message?.take(180) ?: "Não foi possível abrir o áudio."
+                    if (dialog.isShowing) web.evaluateJavascript("audioState(false,${JSONObject.quote(msg)})", null)
+                }
+            } }
             @JavascriptInterface fun dispositivos() {
                 val seq = synchronized(this@CaixaPostal) { ++generation }
                 worker.execute {
