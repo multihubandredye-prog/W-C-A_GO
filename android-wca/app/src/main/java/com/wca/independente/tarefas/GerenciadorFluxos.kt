@@ -39,7 +39,6 @@ object GerenciadorFluxos {
     }
     @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L) {
         if (e.tipo != MotorFluxo.TipoEvento.TEXTO) return // nesta versão apenas gatilhos de texto
-        if (e.enviadoPorMim) return // fail closed: mensagens próprias estão desabilitadas nesta prévia
         val configs=LeitorFluxos.ler(c); val dbh=banco(c); val db=dbh.writableDatabase
         var cfg: LeitorFluxos.Config?=null; var decisao: MotorFluxo.Decisao?=null
         db.beginTransaction()

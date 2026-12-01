@@ -625,5 +625,13 @@
   "Data": "Date",
   "A API precisa estar ativa. Alarmes atrasados mais de 5 minutos não são enviados.": "The API must be active. Alarms more than 5 minutes late are skipped.",
   "Permita alarmes exatos para ativar este perfil.": "Allow exact alarms to activate this profile.",
-  "PERMITIR ALARMES": "ALLOW ALARMS"
+  "PERMITIR ALARMES": "ALLOW ALARMS",
+  "Gatilho": "Trigger",
+  "Explicação": "Explanation",
+  " Incluir mensagens enviadas por mim": " Include messages sent by me",
+  "Mensagens enviadas por você também poderão acionar este perfil. Verifique o gatilho e os destinatários antes de continuar.": "Your sent messages can also trigger this profile. Check the trigger and recipients before continuing.",
+  "Permite que suas mensagens manuais também acionem o perfil. Mensagens enviadas pelo WCA são bloqueadas para reduzir loops.": "Allows your manual messages to trigger the profile. Messages sent by WCA are blocked to reduce loops.",
+  "Cria uma conversa com etapas e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Creates a conversation with steps and response options. When disabled, sends only the initial tasks.",
+  "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "When the trigger arrives during an ongoing conversation, restarts the initial response.",
+  "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limits operation to the selected days and time range."
 }

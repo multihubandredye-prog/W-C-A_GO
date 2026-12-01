@@ -625,5 +625,13 @@
   "Data": "Data",
   "A API precisa estar ativa. Alarmes atrasados mais de 5 minutos não são enviados.": "A API precisa estar ativa. Alarmes atrasados mais de 5 minutos não são enviados.",
   "Permita alarmes exatos para ativar este perfil.": "Permita alarmes exatos para ativar este perfil.",
-  "PERMITIR ALARMES": "PERMITIR ALARMES"
+  "PERMITIR ALARMES": "PERMITIR ALARMES",
+  "Gatilho": "Gatilho",
+  "Explicação": "Explicação",
+  " Incluir mensagens enviadas por mim": " Incluir mensagens enviadas por mim",
+  "Mensagens enviadas por você também poderão acionar este perfil. Verifique o gatilho e os destinatários antes de continuar.": "Mensagens enviadas por você também poderão acionar este perfil. Verifique o gatilho e os destinatários antes de continuar.",
+  "Permite que suas mensagens manuais também acionem o perfil. Mensagens enviadas pelo WCA são bloqueadas para reduzir loops.": "Permite que suas mensagens manuais também acionem o perfil. Mensagens enviadas pelo WCA são bloqueadas para reduzir loops.",
+  "Cria uma conversa com etapas e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Cria uma conversa com etapas e opções de resposta. Desativado, envia apenas as tarefas iniciais.",
+  "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.",
+  "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Restringe o funcionamento aos dias e à faixa de horário escolhidos."
 }

@@ -5,7 +5,7 @@ class SegurancaTarefasTest(unittest.TestCase):
   ger=(ROOT/"java/com/wca/independente/tarefas/GerenciadorFluxos.kt").read_text()
   self.assertIn("private const val EXECUCAO_LIBERADA = true",ger)
   self.assertNotIn('getBoolean("autorizada",false)',ger)
-  self.assertIn("if (e.enviadoPorMim) return",ger)
+  self.assertIn("if (e.enviadoPorMim && dbh.ehEnviada(db,e))",ger)
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   self.assertIn("ativo:false",editor)
   self.assertIn("Ativar este perfil",editor)

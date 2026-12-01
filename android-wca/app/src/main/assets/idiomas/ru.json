@@ -625,5 +625,13 @@
   "Data": "Дата",
   "A API precisa estar ativa. Alarmes atrasados mais de 5 minutos não são enviados.": "API должен быть активен. Сигналы с опозданием более 5 минут пропускаются.",
   "Permita alarmes exatos para ativar este perfil.": "Разрешите точные сигналы для активации профиля.",
-  "PERMITIR ALARMES": "РАЗРЕШИТЬ СИГНАЛЫ"
+  "PERMITIR ALARMES": "РАЗРЕШИТЬ СИГНАЛЫ",
+  "Gatilho": "Триггер",
+  "Explicação": "Пояснение",
+  " Incluir mensagens enviadas por mim": " Учитывать мои исходящие сообщения",
+  "Mensagens enviadas por você também poderão acionar este perfil. Verifique o gatilho e os destinatários antes de continuar.": "Ваши исходящие сообщения также могут запускать профиль. Проверьте триггер и получателей.",
+  "Permite que suas mensagens manuais também acionem o perfil. Mensagens enviadas pelo WCA são bloqueadas para reduzir loops.": "Ваши сообщения могут запускать профиль. Сообщения WCA блокируются для предотвращения циклов.",
+  "Cria uma conversa com etapas e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Создаёт диалог с этапами и ответами. Если выключено, выполняются только начальные задачи.",
+  "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "При повторном триггере во время диалога начальный ответ запускается снова.",
+  "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Ограничивает работу выбранными днями и временем."
 }

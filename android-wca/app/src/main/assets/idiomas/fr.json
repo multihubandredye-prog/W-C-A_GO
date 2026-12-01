@@ -625,5 +625,13 @@
   "Data": "Date",
   "A API precisa estar ativa. Alarmes atrasados mais de 5 minutos não são enviados.": "L’API doit être active. Les alarmes en retard de plus de 5 minutes sont ignorées.",
   "Permita alarmes exatos para ativar este perfil.": "Autorisez les alarmes exactes pour activer ce profil.",
-  "PERMITIR ALARMES": "AUTORISER LES ALARMES"
+  "PERMITIR ALARMES": "AUTORISER LES ALARMES",
+  "Gatilho": "Déclencheur",
+  "Explicação": "Explication",
+  " Incluir mensagens enviadas por mim": " Inclure mes messages envoyés",
+  "Mensagens enviadas por você também poderão acionar este perfil. Verifique o gatilho e os destinatários antes de continuar.": "Vos messages envoyés pourront aussi déclencher ce profil. Vérifiez le déclencheur et les destinataires avant de continuer.",
+  "Permite que suas mensagens manuais também acionem o perfil. Mensagens enviadas pelo WCA são bloqueadas para reduzir loops.": "Permet à vos messages manuels de déclencher le profil. Les messages envoyés par WCA sont bloqués pour limiter les boucles.",
+  "Cria uma conversa com etapas e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Crée une conversation avec étapes et réponses. Désactivé, envoie seulement les tâches initiales.",
+  "Quando o gatilho chegar novamente durante o atendimento, reinicia a resposta inicial.": "Si le déclencheur arrive pendant la conversation, la réponse initiale est relancée.",
+  "Restringe o funcionamento aos dias e à faixa de horário escolhidos.": "Limite le fonctionnement aux jours et horaires choisis."
 }

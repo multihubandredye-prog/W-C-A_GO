@@ -268,4 +268,15 @@ class ArmazenamentoEBancoTest {
         f.put("ativo",false);ArmazenamentoFluxos.salvar(c,j.toString());AgendaAndroid.replanejar(c);assertEquals(0,shadow.scheduledAlarms.size)
     }
 
+    @Test fun mensagensPropriasOptInEBloqueioDeEcoMesmoComJidAlternativo() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true).put("incluirProprias",false);ArmazenamentoFluxos.salvar(c,j.toString())
+        val envios=mutableListOf<String>();val fake=object:GerenciadorFluxos.Transporte { override fun verificar(c:Context,config:LeitorFluxos.Config) {} ;override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String { envios.add(chat);return "saida-1" } }
+        fun propria(id:String,chat:String="123@s.whatsapp.net")=MotorFluxo.Evento("5511999999999",chat,"5511999999999@s.whatsapp.net",id,MotorFluxo.Origem.INDIVIDUAL,MotorFluxo.TipoEvento.TEXTO,true,"oi",emptyList(),"")
+        GerenciadorFluxos.processar(c,propria("manual-desativada"),fake,0);assertTrue(envios.isEmpty())
+        f.put("incluirProprias",true);ArmazenamentoFluxos.salvar(c,j.toString());GerenciadorFluxos.processar(c,propria("manual-ativa"),fake,0);assertEquals(1,envios.size)
+        GerenciadorFluxos.processar(c,propria("saida-1","456789@lid"),fake,0);assertEquals(1,envios.size)
+        val banco=BancoTarefas(c);banco.reservarEnvio(banco.writableDatabase,"5511999999999","123@s.whatsapp.net")
+        GerenciadorFluxos.processar(c,propria("incerta","789123@lid"),fake,0);assertEquals(1,envios.size);banco.close()
+    }
+
 }

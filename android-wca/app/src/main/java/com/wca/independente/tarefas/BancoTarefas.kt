@@ -63,8 +63,8 @@ class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimen
         check(db.insertWithOnConflict("enviadas",null,v,SQLiteDatabase.CONFLICT_IGNORE)!=-1L) { "Identificador de envio repetido." }
     }
     fun ehEnviada(db: SQLiteDatabase,e: MotorFluxo.Evento): Boolean {
-        db.rawQuery("SELECT 1 FROM enviadas WHERE conta=? AND conversa=? AND mensagem=?",arrayOf(e.conta,e.conversa,e.id)).use { if(it.moveToFirst())return true }
-        db.rawQuery("SELECT 1 FROM reservas_envio WHERE conta=? AND conversa=?",arrayOf(e.conta,e.conversa)).use { if(it.moveToFirst())return true }
+        db.rawQuery("SELECT 1 FROM enviadas WHERE conta=? AND mensagem=?",arrayOf(e.conta,e.id)).use { if(it.moveToFirst())return true }
+        db.rawQuery("SELECT 1 FROM reservas_envio WHERE conta=?",arrayOf(e.conta)).use { if(it.moveToFirst())return true }
         // Falha ou interrupção antes de se conhecer o ID: não arriscar eco em loop no mesmo chat.
         db.rawQuery("SELECT 1 FROM sessoes WHERE conta=? AND conversa=? AND estado IN ('EXECUTANDO','BLOQUEADO') LIMIT 1",arrayOf(e.conta,e.conversa)).use { return it.moveToFirst() }
     }
