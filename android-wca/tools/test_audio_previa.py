@@ -12,5 +12,5 @@ class AudioPreviaTest(unittest.TestCase):
         self.assertNotIn('ApiLocal.requisicao',preview)
     def test_integracao_preserva_segurança_basica(self):
         s=(BASE/'java/com/wca/independente/CaixaPostal.kt').read_text()
-        for part in ('/call/auto-policy','"PUT"','WHATSAPP_AUTO_REJECT_CALL','AtomicFile(file)','file.readText()==original','ApiLocal.reiniciar','20_000_000','id in idPermitidos.get()'):
+        for part in ('/call/auto-policy','"PUT"','WHATSAPP_AUTO_REJECT_CALL','AtomicFile(file)','file.readText()==original','reiniciar { update','20_000_000','id in idPermitidos.get()'):
             self.assertIn(part,s)

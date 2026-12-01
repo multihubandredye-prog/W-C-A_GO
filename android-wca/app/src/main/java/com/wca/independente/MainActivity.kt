@@ -552,11 +552,11 @@ class MainActivity : Activity() {
             }.show()
     }
     private fun editarConfiguracao() {
-        ConfiguracoesApi(this, worker) {
+        ConfiguracoesApi(this, worker) { report ->
             if (getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false))
                 "A API está desabilitada; habilite-a para aplicar as configurações."
             else {
-                val result = runCatching { ApiLocal.reiniciar(applicationContext) { } }
+                val result = runCatching { ApiLocal.reiniciar(applicationContext, report) }
                     .getOrElse { "A API não foi reiniciada: ${it.message.orEmpty()}" }
                 ui { setApiStatus(result); if (::conexoes.isInitialized && tabConexoes) conexoes.atualizar(true) }
                 result

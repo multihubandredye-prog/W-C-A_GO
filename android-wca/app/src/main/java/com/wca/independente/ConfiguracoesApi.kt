@@ -19,7 +19,7 @@ import java.io.File
 import java.util.concurrent.ExecutorService
 
 /** Formulário restrito: conserva campos e comentários não apresentados no arquivo. */
-class ConfiguracoesApi(private val activity: Activity, private val worker: ExecutorService, private val restart: () -> String) {
+class ConfiguracoesApi(private val activity: Activity, private val worker: ExecutorService, private val restart: ((String) -> Unit) -> String) {
     private data class Campo(val key: String, val titulo: String, val grupo: String, val tipo: String, val ajuda: String, val opcoes: String = "")
     private val fields = listOf(
         Campo("APP_OS", "Nome do dispositivo conectado", "Aplicação", "texto", "Nome exibido pelo WhatsApp para o aparelho conectado."),
@@ -89,7 +89,7 @@ class ConfiguracoesApi(private val activity: Activity, private val worker: Execu
         web.addJavascriptInterface(object {
             @JavascriptInterface fun fechar() { if (!salvando.get()) ui { if (!salvando.get()) dialog.dismiss() } }
             @JavascriptInterface fun caixaPostal() { ui {
-                if (dialog.isShowing && !salvando.get()) CaixaPostal(activity, worker).abrir()
+                if (dialog.isShowing && !salvando.get()) CaixaPostal(activity, worker, restart).abrir()
             } }
             @JavascriptInterface fun salvar(json: String, restartNow: Boolean) {
                 if (json.length > 32768 || !salvando.compareAndSet(false, true)) return
@@ -147,7 +147,7 @@ class ConfiguracoesApi(private val activity: Activity, private val worker: Execu
                         check(file.readText() == text) { "Não foi possível confirmar a gravação." }
                         if (restartNow) {
                             ui { if (dialog.isShowing) { progresso = ProgressoReinicio(activity); progresso?.mostrar() } }
-                            "Configurações salvas. ${restart()}"
+                            "Configurações salvas. ${restart { update -> ui { progresso?.etapa(update) } }}"
                         } else "Configurações salvas. Reinicie a API para aplicá-las."
                     }
                     salvando.set(false)

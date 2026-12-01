@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.util.concurrent.ExecutorService
 
 /** Caixa postal independente; alterações são gravadas somente após validação. */
-class CaixaPostal(private val activity: Activity, private val worker: ExecutorService) {
+class CaixaPostal(private val activity: Activity, private val worker: ExecutorService, private val reiniciar: ((String) -> Unit) -> String) {
     private val handler = Handler(Looper.getMainLooper())
     private fun ui(f: () -> Unit) = handler.post { if (!activity.isDestroyed && !activity.isFinishing) f() }
     fun abrir() {
@@ -31,6 +31,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
         }
         var generation = 0
         val saving = java.util.concurrent.atomic.AtomicBoolean(false)
+        var progresso: ProgressoReinicio? = null
         val idPermitidos = java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet())
         web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
         web.setBackgroundColor(Color.TRANSPARENT); web.settings.javaScriptEnabled = true
@@ -109,6 +110,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
             }
             @JavascriptInterface fun salvar(json: String, restart: Boolean) {
                 if(json.length > 600_000 || !saving.compareAndSet(false,true)) return
+                if (restart) ui { if (dialog.isShowing) { progresso = ProgressoReinicio(activity, "SALVANDO E REINICIANDO", "Preparando configurações…"); progresso?.mostrar() } }
                 worker.execute {
                     var etapa = "Nenhuma alteração foi gravada."
                     val result=runCatching {
@@ -128,6 +130,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                             val privateRoot=activity.filesDir.canonicalPath + File.separator
                             require(source.path.startsWith(shared) || source.path.startsWith(privateRoot)) { "Origem de áudio não permitida." }
                             require(source.isFile && source.canRead() && source.length() in 1..20_000_000) { "Áudio inacessível, vazio ou maior que 20 MB. Use SELECIONAR ÁUDIO." }
+                            ui { progresso?.etapa("Preparando áudio para a caixa postal…") }
                             val dir=File(activity.filesDir,"audio-call"); check(dir.isDirectory || dir.mkdirs())
                             val target=File(dir,"auto-call.mp3"); val tmp=File.createTempFile(".convertendo-", ".mp3",dir)
                             try {
@@ -136,6 +139,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                                 val p=ProcessBuilder("/system/bin/linker64",ff.absolutePath,"ffmpeg","-nostdin","-v","error","-protocol_whitelist","file,pipe","-i",source.absolutePath,"-map","0:a:0","-vn","-map_metadata","-1","-ac","1","-ar","16000","-c:a","libmp3lame","-b:a","64k","-fs","20000001","-f","mp3","-y",tmp.absolutePath).redirectErrorStream(true).redirectOutput(File("/dev/null")).start()
                                 if(!p.waitFor(120,java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); error("Conversão de áudio demorou demais.") }
                                 check(p.exitValue()==0 && tmp.length() in 1..20_000_000) { "Não foi possível converter o áudio. Confira o formato e o FFmpeg." }
+                                ui { progresso?.etapa("Salvando regras do WhatsApp…") }
                                 val saved=ApiLocal.requisicao(activity.applicationContext,"PUT","/call/auto-policy",id,policy.toString())
                                 check(saved.optString("code")=="SUCCESS") { "A API não confirmou as regras." }
                                 etapa="As regras foram salvas, mas o áudio ou a configuração não foram confirmados."
@@ -144,6 +148,7 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                                 targetAudio=target.absolutePath
                             } finally { tmp.delete() }
                         }
+                        ui { progresso?.etapa("Salvando configurações da API…") }
                         check(file.readText()==original) { "A configuração mudou; reabra a caixa postal e tente novamente." }
                         var text=original
                         fun put(k:String,v:String) { val pattern=Regex("(?m)^[ \t]*"+Regex.escape(k)+"[ \t]*=[^\r\n]*"); check(pattern.findAll(text).count()<=1); text=if(pattern.containsMatchIn(text)) pattern.replace(text) { "$k=$v" } else text.trimEnd()+"\n$k=$v\n" }
@@ -152,11 +157,11 @@ class CaixaPostal(private val activity: Activity, private val worker: ExecutorSe
                         try { out.write(text.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) } catch(e:Exception) { atomic.failWrite(out); throw e }
                         check(file.readText()==text) { "Gravação da configuração não confirmada." }
                         etapa="Configuração salva, mas o reinício não foi confirmado."
-                        if(restart) { val status=ApiLocal.reiniciar(activity.applicationContext) {}; check(status.startsWith("API ONLINE")) { status }; "Configurações salvas e API reiniciada. Teste ligando de outro número." }
+                        if(restart) { val status=reiniciar { update -> ui { progresso?.etapa(update) } }; check(status.startsWith("API ONLINE")) { status }; "Configurações salvas e API reiniciada. Teste ligando de outro número." }
                         else "Configurações salvas. Reinicie a API para aplicar."
                     }
                     saving.set(false)
-                    ui { if(dialog.isShowing) { val msg=result.fold({it},{etapa+" "+(it.message ?: "Erro desconhecido.")}); web.evaluateJavascript("salvamentoConcluido(${result.isSuccess},${JSONObject.quote(msg)})",null) } }
+                    ui { progresso?.fechar(); progresso = null; if(dialog.isShowing) { val msg=result.fold({it},{etapa+" "+(it.message ?: "Erro desconhecido.")}); web.evaluateJavascript("salvamentoConcluido(${result.isSuccess},${JSONObject.quote(msg)})",null) } }
                 }
             }
             @JavascriptInterface fun dispositivos() {
