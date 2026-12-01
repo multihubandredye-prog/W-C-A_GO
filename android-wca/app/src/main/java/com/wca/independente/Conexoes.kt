@@ -117,11 +117,11 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         setPadding(dp(12), dp(10), dp(10), dp(10)); background = surface(0xff030e13.toInt(), if (label == "CONECTADO") 0xff8bc51a.toInt() else 0xff244450.toInt(), 16)
                     }
                     val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-                    val nameRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+                    val nameRow = LinhaComSelo(activity)
                     nameRow.addView(text(shownName, 16f).apply {
                         setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,0,dp(8),0)
                         maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                     nameRow.addView(TextView(activity).apply {
                         text = if (label == "CONECTADO") "● ONLINE" else label; textSize = 10f; setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(if (label == "CONECTADO") 0xffb5fb2a.toInt() else 0xffb3c1c8.toInt()); setPadding(dp(7),dp(3),dp(7),dp(3))
@@ -130,9 +130,9 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                     content.addView(nameRow)
                     val numero = jid.substringBefore('@').substringBefore(':').filter(Char::isDigit)
                     if (numero.isNotBlank()) {
-                        val numberRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0,dp(3),0,0) }
+                        val numberRow = LinhaComSelo(activity).apply { setPadding(0,dp(3),0,0) }
                         numberRow.addView(text(numero, 13f, 0xff708796.toInt()).apply { setPadding(0,0,dp(6),0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
-                            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                         // Sem identidade principal confirmada não inventamos um papel.
                         if (telefonePrincipal.isNotBlank()) {
                             val principal = numero == telefonePrincipal
