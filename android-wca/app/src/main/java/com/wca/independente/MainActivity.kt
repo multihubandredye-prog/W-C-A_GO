@@ -320,7 +320,7 @@ class MainActivity : Activity() {
                 if (podeInstalarPrimeira() && phone.length in 12..13) {
                     val nome = primeiroNome.text.toString().trim()
                     if (!ApiLocal.nomeSessaoValido(nome)) {
-                        erroNomeSessao.visibility = View.VISIBLE; primeiroNome.requestFocus(); return@setOnClickListener
+                        erroNomeSessao.visibility = View.VISIBLE; return@setOnClickListener
                     }
                     primeiroBotao.isEnabled = false
                     conexoes.iniciarPrimeiraConexao(phone, nome, { podeInstalarPrimeira() }) { texto -> primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = texto }

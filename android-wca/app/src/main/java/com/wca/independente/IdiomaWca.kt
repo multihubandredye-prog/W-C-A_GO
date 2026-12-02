@@ -29,7 +29,8 @@ object IdiomaWca {
     fun t(c: Context, original: String): String = catalogo(c).optString(original, original)
     /** Traduz apenas textos estáticos já presentes no carregamento, sem tocar conteúdo do usuário. */
     fun html(c: Context, html: String): String {
-        val pagina = TemaWca.aplicarHtml(c, html)
+        val teclado = c.assets.open("teclado-formularios.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val pagina = TemaWca.aplicarHtml(c, html).replace("</head>", "<script>" + teclado + "</script></head>", ignoreCase = true)
         if (idioma(c) == "pt") return pagina
         val dados = catalogo(c).toString().replace("</", "<\\/")
         val js = """<script>(function(){const dic=$dados;

@@ -42,7 +42,7 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/wca_acessibilidade" />
         </service>
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
