@@ -929,5 +929,9 @@
   "Imagem inválida": "Immagine non valida",
   "VER MAPA": "VEDI MAPPA",
   "Usar a mesma legenda em todas as imagens": "Usa la stessa didascalia per tutte le immagini",
-  "Legenda para todas as imagens": "Didascalia per tutte le immagini"
+  "Legenda para todas as imagens": "Didascalia per tutte le immagini",
+  "Remover bloco": "Rimuovere blocco",
+  "As opções que apontam para este bloco também serão removidas.": "Anche le opzioni che puntano a questo blocco saranno rimosse.",
+  "Remover resposta": "Rimuovere risposta",
+  "Esta resposta será removida.": "Questa risposta sarà rimossa."
 }

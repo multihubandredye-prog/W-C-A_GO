@@ -929,5 +929,9 @@
   "Imagem inválida": "Недопустимое изображение",
   "VER MAPA": "СМОТРЕТЬ КАРТУ",
   "Usar a mesma legenda em todas as imagens": "Использовать одну подпись для всех изображений",
-  "Legenda para todas as imagens": "Подпись для всех изображений"
+  "Legenda para todas as imagens": "Подпись для всех изображений",
+  "Remover bloco": "Удалить блок",
+  "As opções que apontam para este bloco também serão removidas.": "Варианты, ведущие к этому блоку, также будут удалены.",
+  "Remover resposta": "Удалить ответ",
+  "Esta resposta será removida.": "Этот ответ будет удалён."
 }

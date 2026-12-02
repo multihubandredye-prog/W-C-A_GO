@@ -929,5 +929,9 @@
   "Imagem inválida": "Invalid image",
   "VER MAPA": "VIEW MAP",
   "Usar a mesma legenda em todas as imagens": "Use the same caption for all images",
-  "Legenda para todas as imagens": "Caption for all images"
+  "Legenda para todas as imagens": "Caption for all images",
+  "Remover bloco": "Remove block",
+  "As opções que apontam para este bloco também serão removidas.": "Options pointing to this block will also be removed.",
+  "Remover resposta": "Remove answer",
+  "Esta resposta será removida.": "This answer will be removed."
 }

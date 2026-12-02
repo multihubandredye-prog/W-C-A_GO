@@ -257,7 +257,7 @@
   "R$ 35,00": "35,00 R$",
   "R$ 400,00": "400,00 R$",
   "REINICIAR": "RÉINITIALISER",
-  "REMOVER": "RETIRER",
+  "REMOVER": "SUPPRIMER",
   "RENOVAR PREMIUM": "RENOUVELER PREMIUM",
   "RESETAR": "RÉINITIALISER",
   "Recusada automaticamente": "Refusé automatiquement",
@@ -929,5 +929,9 @@
   "Imagem inválida": "Image invalide",
   "VER MAPA": "VOIR LA CARTE",
   "Usar a mesma legenda em todas as imagens": "Utiliser la même légende pour toutes les images",
-  "Legenda para todas as imagens": "Légende pour toutes les images"
+  "Legenda para todas as imagens": "Légende pour toutes les images",
+  "Remover bloco": "Supprimer le bloc",
+  "As opções que apontam para este bloco também serão removidas.": "Les options qui pointent vers ce bloc seront également supprimées.",
+  "Remover resposta": "Supprimer la réponse",
+  "Esta resposta será removida.": "Cette réponse sera supprimée."
 }

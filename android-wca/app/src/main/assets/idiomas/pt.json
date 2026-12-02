@@ -929,5 +929,9 @@
   "Imagem inválida": "Imagem inválida",
   "VER MAPA": "VER MAPA",
   "Usar a mesma legenda em todas as imagens": "Usar a mesma legenda em todas as imagens",
-  "Legenda para todas as imagens": "Legenda para todas as imagens"
+  "Legenda para todas as imagens": "Legenda para todas as imagens",
+  "Remover bloco": "Remover bloco",
+  "As opções que apontam para este bloco também serão removidas.": "As opções que apontam para este bloco também serão removidas.",
+  "Remover resposta": "Remover resposta",
+  "Esta resposta será removida.": "Esta resposta será removida."
 }
