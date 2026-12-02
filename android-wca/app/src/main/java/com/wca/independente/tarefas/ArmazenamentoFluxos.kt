@@ -100,7 +100,30 @@ object ArmazenamentoFluxos {
             require(!f.has("repetirGatilho") || f.opt("repetirGatilho") is Boolean)
             val origem = MotorFluxo.Origem.valueOf(texto(f, "origem", 20))
             val tipo = MotorFluxo.TipoEvento.valueOf(texto(f, "tipoGatilho", 30))
-            if(tipo==MotorFluxo.TipoEvento.BOAS_VINDAS) { val h=f.opt("horasInatividade"); require(h is Int && h in 1..720) { "Informe inatividade de 1 a 720 horas." } }
+            val multi=f.has("gatilhos")
+            require(!multi || tipo!=MotorFluxo.TipoEvento.HORARIO) { "Horário marcado não combina com outros gatilhos." }
+            val gatilhos=if(!multi) emptyList() else {
+                val arr=array(f,"gatilhos",8);require(arr.length() in 1..8) { "Escolha ao menos um gatilho." }
+                val op=texto(f,"operadorGatilhos",2);require(op in setOf("E","OU")) { "Operador de gatilhos inválido." }
+                (0 until arr.length()).map { k ->
+                    val g=arr.getJSONObject(k)
+                    val fg=g.optJSONArray("formatos") ?: JSONArray();require(fg.length()<=10)
+                    val lista=(0 until fg.length()).map { n -> require(fg.opt(n) is String); fg.getString(n) }
+                    require(!g.has("comparacao") || g.opt("comparacao") is String);require(!g.has("texto") || g.opt("texto") is String)
+                    MotorFluxo.Gatilho(MotorFluxo.TipoEvento.valueOf(texto(g,"tipo",30)),MotorFluxo.Comparacao.valueOf(g.optString("comparacao","IGUAL")),g.optString("texto",""),lista)
+                }.also { gs ->
+                    if(op=="E") {
+                        val conteudo=gs.mapNotNull { when(it.tipo) { MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS -> null; else -> it.tipo } }.toSet()
+                        require(conteudo.size<=1) { "Esta combinação com E nunca dispara: uma mensagem não pode ser de dois tipos ao mesmo tempo." }
+                        for(kind in conteudo) {
+                            val listas=gs.filter { it.tipo==kind }.map { it.formatos.toSet() }.filter { it.isNotEmpty() }
+                            if(listas.size>1) require(listas.reduce { acc,s -> acc.intersect(s) }.isNotEmpty()) { "Os formatos escolhidos não combinam com E." }
+                        }
+                    }
+                    if(gs.any { it.tipo==MotorFluxo.TipoEvento.BOAS_VINDAS }) { val h=f.opt("horasInatividade"); require(h is Int && h in 1..720) { "Informe inatividade de 1 a 720 horas." } }
+                }
+            }
+            if(!multi && tipo==MotorFluxo.TipoEvento.BOAS_VINDAS) { val h=f.opt("horasInatividade"); require(h is Int && h in 1..720) { "Informe inatividade de 1 a 720 horas." } }
             if(tipo==MotorFluxo.TipoEvento.HORARIO) {
                 val modo=f.optString("modoAgendamento","SEMANAL");require(modo in setOf("SEMANAL","UNICA"))
                 if(modo=="UNICA") { val data=java.time.LocalDate.parse(texto(f,"dataAgendada",10));val hora=java.time.LocalTime.parse(texto(f,"horaAgendada",5));val offsets=java.time.ZoneId.systemDefault().rules.getValidOffsets(data.atTime(hora));require(offsets.isNotEmpty()) { "Horário inexistente neste fuso." } }
@@ -110,6 +133,7 @@ object ArmazenamentoFluxos {
             }
             val comp = MotorFluxo.Comparacao.valueOf(texto(f, "comparacao", 20))
             val gatilho = texto(f, "gatilho", 1000, false); val inicio = texto(f, "inicio", 80)
+            if(multi) require(tipo==MotorFluxo.TipoEvento.QUALQUER && gatilho.isEmpty()) { "Gatilhos inválidos." }
             val etapasJson = array(f, "etapas", 200); val etapas = ArrayList<MotorFluxo.Etapa>()
             for (j in 0 until etapasJson.length()) {
                 val e = etapasJson.getJSONObject(j); val acoesJson = array(e, "acoes", 30)
@@ -151,7 +175,8 @@ object ArmazenamentoFluxos {
             }
             require(!f.has("atendimento") || f.opt("atendimento") is Boolean)
             if(f.has("atendimento") && !f.getBoolean("atendimento")) require(etapas.size==1 && etapas[0].opcoes.isEmpty()) { "Atendimento desativado não pode conter opções ou etapas adicionais." }
-            val fluxo=MotorFluxo.Fluxo(id,conta,f.getBoolean("ativo"),origem,tipo,comp,gatilho,inicio,etapas)
+            val fluxo=if(multi) MotorFluxo.Fluxo(id,conta,f.getBoolean("ativo"),origem,inicio,etapas,gatilhos,MotorFluxo.Operador.valueOf(f.getString("operadorGatilhos")),f.optBoolean("incluirProprias",false),f.optBoolean("repetirGatilho",false))
+            else MotorFluxo.Fluxo(id,conta,f.getBoolean("ativo"),origem,tipo,comp,gatilho,inicio,etapas)
             if(tipo==MotorFluxo.TipoEvento.HORARIO) {
                 val inicial=fluxo.etapas[inicio]!!
                 require(etapas.size==1 && inicial.opcoes.isEmpty() && inicial.acoes.isNotEmpty()) { "Agendamento requer tarefas sem atendimento." }

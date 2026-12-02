@@ -8,4 +8,4 @@ class AvisosRemovidosTest(unittest.TestCase):
   self.assertNotIn('Tradução em andamento: algumas telas ainda aparecem em português.',ajustes)
   self.assertNotIn('perfil-descricao',editor)
   self.assertIn('PERFIS_CONFLITANTES',motor)
-  self.assertIn('vigente.fluxo.repetirGatilho && permiteBoas(vigente)',motor)
+  self.assertIn('if(vigente.fluxo.repetirGatilho) MotorFluxo.avaliar(vigente.fluxo,e,null,null,permiteBoas(vigente))',motor)

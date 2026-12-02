@@ -9,7 +9,12 @@ import java.security.MessageDigest
 object LeitorFluxos {
     data class Config(val fluxo: MotorFluxo.Fluxo, val dispositivo: String, val revisao: String,
                       val horarioAtivo: Boolean, val inicio: String, val fim: String, val dias: Set<Int>, val origens: Set<String>, val horasInatividade: Int = 24) {
-        fun textoSomente(): Boolean = fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.HORARIO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS) && fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.tarefaTexto!=null && it.imagem!=null) } }
+        fun textoSomente(): Boolean {
+            val acoesOk = fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.tarefaTexto!=null && it.imagem!=null) } }
+            if (fluxo.tipoGatilho==MotorFluxo.TipoEvento.HORARIO) return acoesOk
+            if (fluxo.ehMulti()) return fluxo.gatilhos.all { it.tipo in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE) } && acoesOk
+            return fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE) && acoesOk
+        }
         fun origemPermite(e: MotorFluxo.Evento): Boolean = FiltroOrigens.permite(origens,e.conversa)
         fun horarioPermite(instante: Long): Boolean = !horarioAtivo || JanelaHorario.permite(instante,java.time.ZoneId.systemDefault(),inicio,fim,dias)
     }
@@ -63,7 +68,14 @@ object LeitorFluxos {
                 val opcoes=(0 until oo.length()).map { k -> val o=oo.getJSONObject(k);MotorFluxo.Opcao(o.getString("resposta"),o.getString("destino"),o.optString("descricao","")) }
                 MotorFluxo.Etapa(e.getString("id"),acoes,opcoes,e.optBoolean("mostrarMenu",false),posicaoExpandida)
             }
-            val fluxo=MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),MotorFluxo.TipoEvento.valueOf(f.getString("tipoGatilho")),MotorFluxo.Comparacao.valueOf(f.getString("comparacao")),f.getString("gatilho"),f.getString("inicio"),etapas, f.optBoolean("incluirProprias",false), f.optBoolean("repetirGatilho",false))
+            val listaGatilhos=f.optJSONArray("gatilhos")
+            val fluxo=if (listaGatilhos!=null) {
+                val gs=(0 until listaGatilhos.length()).map { k ->
+                    val g=listaGatilhos.getJSONObject(k);val formatos=g.optJSONArray("formatos") ?: JSONArray()
+                    MotorFluxo.Gatilho(MotorFluxo.TipoEvento.valueOf(g.getString("tipo")),MotorFluxo.Comparacao.valueOf(g.optString("comparacao","IGUAL")),g.optString("texto",""),(0 until formatos.length()).map { formatos.getString(it) })
+                }
+                MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),f.getString("inicio"),etapas,gs,MotorFluxo.Operador.valueOf(f.optString("operadorGatilhos","OU")),f.optBoolean("incluirProprias",false),f.optBoolean("repetirGatilho",false))
+            } else MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),MotorFluxo.TipoEvento.valueOf(f.getString("tipoGatilho")),MotorFluxo.Comparacao.valueOf(f.getString("comparacao")),f.getString("gatilho"),f.getString("inicio"),etapas, f.optBoolean("incluirProprias",false), f.optBoolean("repetirGatilho",false))
             val hash=MessageDigest.getInstance("SHA-256").digest(canonical(f).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
             val dias=f.optJSONArray("diasAtivos") ?: JSONArray()
             val origens=f.optJSONArray("origensPermitidas") ?: JSONArray()

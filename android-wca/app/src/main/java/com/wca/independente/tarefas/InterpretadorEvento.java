@@ -4,11 +4,21 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /** Conversão conservadora do webhook já autenticado; não faz envios nem grava estado. */
 public final class InterpretadorEvento {
     private InterpretadorEvento() {}
+    /** A API troca o tipo por QuoteMessage em respostas; o tipo real é recuperado pelas chaves de mídia. */
+    private static MotorFluxo.TipoEvento tipoResposta(JSONObject p) {
+        if (p.has("VideoNote") || p.has("Video")) return MotorFluxo.TipoEvento.VIDEO;
+        if (p.has("Image")) return MotorFluxo.TipoEvento.IMAGEM;
+        if (p.has("Audio")) return MotorFluxo.TipoEvento.AUDIO;
+        if (p.has("Document")) return MotorFluxo.TipoEvento.DOCUMENTO;
+        if (p.has("Sticker")) return MotorFluxo.TipoEvento.FIGURINHA;
+        return MotorFluxo.TipoEvento.TEXTO;
+    }
     public static Optional<MotorFluxo.Evento> ler(JSONObject body) {
         if (body == null) return Optional.empty();
         JSONObject p=body.optJSONObject("Payload");
@@ -21,10 +31,13 @@ public final class InterpretadorEvento {
         if ("message.poll_vote".equals(evento) && "PollResponseMessage".equals(tipo)) t=MotorFluxo.TipoEvento.RESPOSTA_ENQUETE;
         else if ("message".equals(evento)) {
             switch (tipo) {
-                case "Message": t=MotorFluxo.TipoEvento.TEXTO; break;
+                case "Message": case "LinkMessage": t=MotorFluxo.TipoEvento.TEXTO; break;
+                case "QuoteMessage": t=tipoResposta(p); break;
                 case "ImageMessage": t=MotorFluxo.TipoEvento.IMAGEM; break;
                 case "AudioMessage": t=MotorFluxo.TipoEvento.AUDIO; break;
-                case "VideoMessage": t=MotorFluxo.TipoEvento.VIDEO; break;
+                case "VideoMessage": case "VideoNoteMessage": t=MotorFluxo.TipoEvento.VIDEO; break;
+                case "DocumentMessage": t=MotorFluxo.TipoEvento.DOCUMENTO; break;
+                case "StickerMessage": t=MotorFluxo.TipoEvento.FIGURINHA; break;
                 case "PollMessage": t=MotorFluxo.TipoEvento.ENQUETE; break;
                 default: return Optional.empty();
             }
@@ -42,9 +55,32 @@ public final class InterpretadorEvento {
             if (original.trim().isEmpty() || arr==null || arr.length()==0 || arr.length()>20) return Optional.empty();
             for (int i=0;i<arr.length();i++) { Object v=arr.opt(i); if (!(v instanceof String) || ((String)v).trim().isEmpty()) return Optional.empty(); votos.add((String)v); }
         }
+        // A extensão informa o filtro de formato; valor desconhecido ou não confiável jamais aciona.
+        // Imagens JPEG reais chegam como .jpeg; .jpg indica a suposição da API quando o tipo é vazio.
+        String extensao=""; boolean confiavel=false;
+        String bruto=p.optString("Extension", "").trim().toLowerCase(Locale.ROOT);
+        if (bruto.matches("\\.[a-z0-9]{1,10}")) {
+            String c=MotorFluxo.canonico(bruto);
+            switch (t) {
+                case IMAGEM:
+                    if (!bruto.equals(".jpg") && MotorFluxo.FORMATOS_IMAGEM.contains(c)) { extensao=c; confiavel=true; }
+                    break;
+                case VIDEO:
+                    if (MotorFluxo.FORMATOS_VIDEO.contains(c)) { extensao=c; confiavel=true; }
+                    break;
+                case AUDIO:
+                    if (!c.equals(".enc") && MotorFluxo.FORMATOS_AUDIO.contains(c)) { extensao=c; confiavel=true; }
+                    break;
+                case DOCUMENTO: extensao=c; confiavel=true; break;
+                case FIGURINHA:
+                    if (c.equals(".webp")) { extensao=c; confiavel=true; }
+                    break;
+                default: break;
+            }
+        }
         long instante; try { instante=java.time.Instant.parse(p.optString("Timestamp", "")).toEpochMilli(); } catch(Exception ex) { return Optional.empty(); }
         return Optional.of(new MotorFluxo.Evento(conta, chat, autor, id,
             grupo ? MotorFluxo.Origem.GRUPO : MotorFluxo.Origem.INDIVIDUAL, t, p.optBoolean("IsFromMe"),
-            p.optString("Body", ""), votos, original, instante));
+            p.optString("Body", ""), votos, original, instante, extensao, confiavel));
     }
 }

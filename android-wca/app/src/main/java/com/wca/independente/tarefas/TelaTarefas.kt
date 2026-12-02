@@ -179,7 +179,7 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
         parent.addView(web,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
         val original=activity.assets.open("tarefas-editor.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
         val prefix=if(editorId==null) "null" else JSONObject.quote(editorId)
-        val html=original.replace("<script>","<script>window.editorInicial=$prefix;</script><script>")
+        val html=original.replace("<script>","<script>window.editorInicial=$prefix;window.wcaAnimacoes=${IdiomaWca.animacoes(activity)};</script><script>")
         web.loadDataWithBaseURL("https://tarefas.wca.invalid/",IdiomaWca.html(activity,html),"text/html","UTF-8",null)
     }
     fun atualizar() { js("if(window.FluxosBridge)window.FluxosBridge.carregar()") }

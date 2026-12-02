@@ -11,6 +11,21 @@ public class TesteInterpretadorEvento {
   p.remove("IsFromMe");ok(InterpretadorEvento.ler(b).isEmpty());p.put("IsFromMe",true);ok(InterpretadorEvento.ler(b).orElseThrow().enviadoPorMim);p.put("IsFromMe",false);
   p.put("IsGroup",true);ok(InterpretadorEvento.ler(b).isEmpty());p.put("ChatID","123@g.us");ok(InterpretadorEvento.ler(b).isPresent());
   b.put("Event","message.reaction");ok(InterpretadorEvento.ler(b).isEmpty());
+  JSONObject m=new JSONObject().put("Timestamp","2026-09-16T12:00:00Z").put("IsFromMe",false).put("IsGroup",false).put("ChatID","123@s.whatsapp.net").put("From","123@s.whatsapp.net");
+  JSONObject w=new JSONObject().put("Event","message").put("DeviceID","5511999999999@s.whatsapp.net").put("Payload",m);
+  m.put("Type","LinkMessage").put("ID","l1").put("Body","veja isto");ok(InterpretadorEvento.ler(w).orElseThrow().tipo==MotorFluxo.TipoEvento.TEXTO);
+  m.put("Type","VideoNoteMessage").put("ID","v2").put("Extension",".mp4");MotorFluxo.Evento vn=InterpretadorEvento.ler(w).orElseThrow();ok(vn.tipo==MotorFluxo.TipoEvento.VIDEO&&vn.extensaoConfiavel&&vn.extensao.equals(".mp4"));
+  m.put("Type","DocumentMessage").put("ID","d1").put("Extension",".PDF");MotorFluxo.Evento doc=InterpretadorEvento.ler(w).orElseThrow();ok(doc.tipo==MotorFluxo.TipoEvento.DOCUMENTO&&doc.extensaoConfiavel&&doc.extensao.equals(".pdf"));
+  m.put("Extension","");ok(InterpretadorEvento.ler(w).orElseThrow().extensaoConfiavel==false);
+  m.put("Type","StickerMessage").put("ID","s1").put("Extension",".webp");ok(InterpretadorEvento.ler(w).orElseThrow().tipo==MotorFluxo.TipoEvento.FIGURINHA);
+  m.put("Type","ImageMessage").put("ID","i1").put("Extension",".jpg");ok(InterpretadorEvento.ler(w).orElseThrow().extensaoConfiavel==false);
+  m.put("Extension",".jpeg");MotorFluxo.Evento jpg=InterpretadorEvento.ler(w).orElseThrow();ok(jpg.extensaoConfiavel&&jpg.extensao.equals(".jpg"));
+  m.put("Extension",".png");ok(InterpretadorEvento.ler(w).orElseThrow().extensaoConfiavel);
+  m.put("Type","AudioMessage").put("ID","a1").put("Extension",".enc");ok(InterpretadorEvento.ler(w).orElseThrow().extensaoConfiavel==false);
+  m.put("Extension",".ogg");ok(InterpretadorEvento.ler(w).orElseThrow().extensaoConfiavel);
+  m.put("Type","QuoteMessage").put("ID","q1").put("Body","resposta").put("Image",new JSONObject().put("URL","u"));m.remove("Extension");ok(InterpretadorEvento.ler(w).orElseThrow().tipo==MotorFluxo.TipoEvento.IMAGEM);
+  m.remove("Image");ok(InterpretadorEvento.ler(w).orElseThrow().tipo==MotorFluxo.TipoEvento.TEXTO);
+  m.put("Type","ContactMessage").put("ID","c1");ok(InterpretadorEvento.ler(w).isEmpty());
   System.out.println("Webhook: votos, identidade da enquete e validação de origem OK");
  }
 }

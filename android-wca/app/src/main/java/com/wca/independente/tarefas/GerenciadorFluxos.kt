@@ -40,7 +40,7 @@ object GerenciadorFluxos {
     }
     @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L,diagnostico: (String)->Unit = {}) {
         fun informar(codigo:String) { runCatching { diagnostico(codigo) } }
-        if (e.tipo !in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.ENQUETE)) { informar("EVENTO_NAO_APLICAVEL");return }
+        if (e.tipo !in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE)) { informar("EVENTO_NAO_APLICAVEL");return }
         val configs=LeitorFluxos.ler(c); val dbh=banco(c); val db=dbh.writableDatabase
         var cfg: LeitorFluxos.Config?=null; var decisao: MotorFluxo.Decisao?=null
         db.beginTransaction()
@@ -50,7 +50,7 @@ object GerenciadorFluxos {
             db.delete("enviadas","criado < ?",arrayOf((now-24*60*60_000L).toString()))
             if (!dbh.registrarEvento(db,e,now)) { db.setTransactionSuccessful();informar("DUPLICADO"); return }
             val ultimaAtividade=dbh.registrarAtividade(db,e)
-            fun permiteBoas(f: LeitorFluxos.Config): Boolean = f.fluxo.tipoGatilho!=MotorFluxo.TipoEvento.BOAS_VINDAS || ultimaAtividade==null || (e.instante>ultimaAtividade && e.instante-ultimaAtividade>=f.horasInatividade*3_600_000L)
+            fun permiteBoas(f: LeitorFluxos.Config): Boolean = !f.fluxo.temBoasVindas() || ultimaAtividade==null || (e.instante>ultimaAtividade && e.instante-ultimaAtividade>=f.horasInatividade*3_600_000L)
             if (e.enviadoPorMim) { val motivo=dbh.motivoEco(db,e);if(motivo!=null) { db.setTransactionSuccessful();informar(motivo); return } }
             var session=dbh.sessao(db,e)
             if (session!=null && session.estado=="AGUARDANDO" && now-session.atualizado>24*60*60_000L) { dbh.remover(db,e);session=null }
@@ -70,10 +70,10 @@ object GerenciadorFluxos {
             if (session!=null) {
                 val vigente=cfg!!
                 if(!vigente.horarioPermite(e.instante) || !vigente.origemPermite(e)) { db.setTransactionSuccessful();informar("ORIGEM_OU_HORARIO");return }
-                decisao=if(vigente.fluxo.repetirGatilho && permiteBoas(vigente)) MotorFluxo.avaliar(vigente.fluxo,e,null,null).orElse(null) else null
+                decisao=if(vigente.fluxo.repetirGatilho) MotorFluxo.avaliar(vigente.fluxo,e,null,null,permiteBoas(vigente)).orElse(null) else null
                 if(decisao==null) decisao=MotorFluxo.avaliar(vigente.fluxo,e,session.etapa,session.enquete).orElse(null)
             } else {
-                val matches=configs.filter { it.textoSomente() && it.horarioPermite(e.instante) && it.origemPermite(e) && permiteBoas(it) }.mapNotNull { f -> MotorFluxo.avaliar(f.fluxo,e,null,null).orElse(null)?.let { f to it } }
+                val matches=configs.filter { it.textoSomente() && it.horarioPermite(e.instante) && it.origemPermite(e) }.mapNotNull { f -> MotorFluxo.avaliar(f.fluxo,e,null,null,permiteBoas(f)).orElse(null)?.let { f to it } }
                 if (matches.size==1) { cfg=matches[0].first;decisao=matches[0].second } else if(matches.size>1) { db.setTransactionSuccessful();informar("PERFIS_CONFLITANTES");return }
             }
             val config=cfg;val next=decisao

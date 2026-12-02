@@ -5,6 +5,9 @@ public class TesteMotorFluxo {
  static Evento ev(String conta, Origem origem, TipoEvento tipo, boolean proprio, String texto, String... votos) {
   return new Evento(conta,"chat","autor","msg1",origem,tipo,proprio,texto,Arrays.asList(votos),"enquete-1");
  }
+ static Evento evx(String conta, TipoEvento tipo, String texto, String extensao, boolean confiavel) {
+  return new Evento(conta,"chat","autor","msg1",Origem.INDIVIDUAL,tipo,false,texto,List.of(),"",System.currentTimeMillis(),extensao,confiavel);
+ }
  static void ok(boolean b) { if(!b) throw new AssertionError(); }
  public static void main(String[] args) {
   Acao img=new Acao(TipoAcao.IMAGEM,"arquivo-privado",List.of()), texto=new Acao(TipoAcao.TEXTO,"Olá",List.of());
@@ -42,6 +45,35 @@ public class TesteMotorFluxo {
   Decisao terceiro=MotorFluxo.avaliar(perfilArvore,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"3"),segundo.etapa,null).orElseThrow();
   ok(terceiro.encerrado&&terceiro.acoes.size()==2&&terceiro.acoes.get(1).tipo==TipoAcao.IMAGEM);
   ok(MotorFluxo.avaliar(perfilArvore,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"4"),segundo.etapa,null).orElseThrow().etapa.equals("bloco"));
+  Etapa unica=new Etapa("unica",List.of(texto),List.of());
+  Fluxo ou=new Fluxo("ou","conta",true,Origem.INDIVIDUAL,"unica",List.of(unica),
+   List.of(new Gatilho(TipoEvento.TEXTO,Comparacao.CONTEM,"pedido",List.of()),new Gatilho(TipoEvento.DOCUMENTO,Comparacao.IGUAL,"",List.of(".pdf"))),Operador.OU,false,false);
+  ok(ou.ehMulti()&&!ou.temBoasVindas());
+  ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.TEXTO,"meu pedido","",false),null,null).isPresent());
+  ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.DOCUMENTO,"",".pdf",true),null,null).isPresent());
+  ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.DOCUMENTO,"",".PDF",true),null,null).isPresent());
+  ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.DOCUMENTO,"",".doc",true),null,null).isEmpty());
+  ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.DOCUMENTO,"",".pdf",false),null,null).isEmpty());
+  ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.TEXTO,"olá","",false),null,null).isEmpty());
+  Fluxo e=new Fluxo("e","conta",true,Origem.INDIVIDUAL,"unica",List.of(unica),
+   List.of(new Gatilho(TipoEvento.IMAGEM,Comparacao.IGUAL,"",List.of()),new Gatilho(TipoEvento.BOAS_VINDAS,Comparacao.IGUAL,"",List.of())),Operador.E,false,false);
+  ok(e.temBoasVindas());
+  ok(MotorFluxo.avaliar(e,evx("conta",TipoEvento.IMAGEM,"",".png",true),null,null,true).isPresent());
+  ok(MotorFluxo.avaliar(e,evx("conta",TipoEvento.IMAGEM,"",".png",true),null,null,false).isEmpty());
+  ok(MotorFluxo.avaliar(e,evx("conta",TipoEvento.TEXTO,"oi","",false),null,null,true).isEmpty());
+  Fluxo formato=new Fluxo("fmt","conta",true,Origem.INDIVIDUAL,"unica",List.of(unica),
+   List.of(new Gatilho(TipoEvento.IMAGEM,Comparacao.IGUAL,"",List.of(".jpg",".png"))),Operador.OU,false,false);
+  ok(MotorFluxo.avaliar(formato,evx("conta",TipoEvento.IMAGEM,"",".jpeg",true),null,null).isPresent());
+  ok(MotorFluxo.avaliar(formato,evx("conta",TipoEvento.IMAGEM,"",".jpg",false),null,null).isEmpty());
+  ok(MotorFluxo.avaliar(formato,evx("conta",TipoEvento.IMAGEM,"","",false),null,null).isEmpty());
+  Fluxo qualquer=new Fluxo("qq","conta",true,Origem.INDIVIDUAL,"unica",List.of(unica),
+   List.of(new Gatilho(TipoEvento.QUALQUER,Comparacao.IGUAL,"",List.of())),Operador.OU,false,false);
+  ok(MotorFluxo.avaliar(qualquer,evx("conta",TipoEvento.DOCUMENTO,"","",false),null,null).isPresent());
+  ok(MotorFluxo.avaliar(qualquer,evx("conta",TipoEvento.FIGURINHA,"",".webp",true),null,null).isPresent());
+  ok(MotorFluxo.avaliar(qualquer,evx("conta",TipoEvento.RESPOSTA_ENQUETE,"","",false),null,null).isEmpty());
+  boolean rejeitado=false;try {new Gatilho(TipoEvento.IMAGEM,Comparacao.IGUAL,"",List.of(".pdf"));}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  rejeitado=false;try {new Gatilho(TipoEvento.TEXTO,Comparacao.IGUAL,"",List.of());}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  rejeitado=false;try {new Gatilho(TipoEvento.HORARIO,Comparacao.IGUAL,"",List.of());}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
   System.out.println("Motor: gatilho, escopo, múltiplas mídias, níveis e enquete OK");
  }
 }

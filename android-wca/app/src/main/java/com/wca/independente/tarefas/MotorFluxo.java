@@ -7,8 +7,23 @@ public final class MotorFluxo {
     private MotorFluxo() {}
     public enum Comparacao { IGUAL, CONTEM, INICIA }
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
-    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE, RESPOSTA_ENQUETE, HORARIO, QUALQUER, BOAS_VINDAS }
+    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPOSTA_ENQUETE, HORARIO, QUALQUER, BOAS_VINDAS }
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE }
+    public enum Operador { E, OU }
+
+    /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
+    public static final Set<String> FORMATOS_IMAGEM = Set.of(".jpg", ".png", ".webp", ".gif");
+    public static final Set<String> FORMATOS_AUDIO = Set.of(".ogg", ".opus", ".mp3", ".mpeg", ".m4a", ".aac", ".amr", ".wav");
+    public static final Set<String> FORMATOS_VIDEO = Set.of(".mp4", ".3gp", ".mov", ".mkv", ".avi", ".webm");
+
+    /** Normaliza uma extensão para comparação (.jpeg vira .jpg). Não valida nem decide confiança. */
+    public static String canonico(String extensao) {
+        String e = extensao == null ? "" : extensao.trim().toLowerCase(Locale.ROOT);
+        if (e.equals(".jpeg")) return ".jpg";
+        if (e.equals(".3gpp")) return ".3gp";
+        if (e.equals(".quicktime")) return ".mov";
+        return e;
+    }
 
     public static final class Acao {
         public final TipoAcao tipo;
@@ -60,6 +75,51 @@ public final class MotorFluxo {
             if (this.resposta.isEmpty() || destino.isEmpty()) throw new IllegalArgumentException("Opção inválida");
         }
     }
+    /** Uma condição de disparo escolhida no catálogo. Formatos vazios aceitam qualquer formato do tipo. */
+    public static final class Gatilho {
+        public final TipoEvento tipo;
+        public final Comparacao comparacao;
+        public final String texto;
+        public final List<String> formatos;
+        public Gatilho(TipoEvento tipo, Comparacao comparacao, String texto, List<String> formatos) {
+            this.tipo = Objects.requireNonNull(tipo);
+            this.comparacao = Objects.requireNonNull(comparacao);
+            this.texto = Objects.requireNonNull(texto).trim();
+            List<String> fs = new ArrayList<>();
+            for (String f : Objects.requireNonNull(formatos)) {
+                String c = canonico(Objects.requireNonNull(f));
+                if (!c.matches("\\.[a-z0-9]{1,10}")) throw new IllegalArgumentException("Formato inválido");
+                if (!fs.contains(c)) fs.add(c);
+            }
+            if (fs.size() > 10) throw new IllegalArgumentException("Formatos demais");
+            this.formatos = Collections.unmodifiableList(fs);
+            switch (tipo) {
+                case TEXTO:
+                    if (this.texto.isEmpty() || this.texto.length() > 1000) throw new IllegalArgumentException("Texto do gatilho inválido");
+                    if (!fs.isEmpty()) throw new IllegalArgumentException("Texto não usa formatos");
+                    break;
+                case IMAGEM:
+                    if (!this.texto.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
+                    if (!FORMATOS_IMAGEM.containsAll(fs)) throw new IllegalArgumentException("Formato de imagem desconhecido");
+                    break;
+                case AUDIO:
+                    if (!this.texto.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
+                    if (!FORMATOS_AUDIO.containsAll(fs)) throw new IllegalArgumentException("Formato de áudio desconhecido");
+                    break;
+                case VIDEO:
+                    if (!this.texto.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
+                    if (!FORMATOS_VIDEO.containsAll(fs)) throw new IllegalArgumentException("Formato de vídeo desconhecido");
+                    break;
+                case DOCUMENTO:
+                    if (!this.texto.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
+                    break;
+                case QUALQUER: case BOAS_VINDAS: case FIGURINHA: case ENQUETE:
+                    if (!this.texto.isEmpty() || !fs.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
+                    break;
+                default: throw new IllegalArgumentException("Gatilho não suportado");
+            }
+        }
+    }
     public static final class Etapa {
         public final String id;
         public final List<Acao> acoes;
@@ -85,6 +145,8 @@ public final class MotorFluxo {
         public final Origem origem;
         public final TipoEvento tipoGatilho;
         public final Comparacao comparacao;
+        public final List<Gatilho> gatilhos;
+        public final Operador operador;
         public final Map<String, Etapa> etapas;
         public Fluxo(String id, String conta, boolean ativo, Origem origem, TipoEvento tipoGatilho,
                      Comparacao comparacao, String gatilho, String inicio, List<Etapa> etapas) {
@@ -92,7 +154,20 @@ public final class MotorFluxo {
         }
         public Fluxo(String id, String conta, boolean ativo, Origem origem, TipoEvento tipoGatilho,
                      Comparacao comparacao, String gatilho, String inicio, List<Etapa> etapas, boolean incluirProprias, boolean repetirGatilho) {
+            this(id,conta,ativo,origem,tipoGatilho,comparacao,gatilho,inicio,etapas,incluirProprias,repetirGatilho,List.of(),Operador.OU);
+        }
+        /** Perfil com gatilhos do catálogo, combinados por E/OU. Agendamento continua no modo legado. */
+        public Fluxo(String id, String conta, boolean ativo, Origem origem, String inicio, List<Etapa> etapas,
+                     List<Gatilho> gatilhos, Operador operador, boolean incluirProprias, boolean repetirGatilho) {
+            this(id,conta,ativo,origem,TipoEvento.QUALQUER,Comparacao.IGUAL,"",inicio,etapas,incluirProprias,repetirGatilho,gatilhos,operador);
+        }
+        private Fluxo(String id, String conta, boolean ativo, Origem origem, TipoEvento tipoGatilho,
+                      Comparacao comparacao, String gatilho, String inicio, List<Etapa> etapas, boolean incluirProprias, boolean repetirGatilho,
+                      List<Gatilho> gatilhos, Operador operador) {
             this.incluirProprias=incluirProprias; this.repetirGatilho=repetirGatilho;
+            this.gatilhos = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(gatilhos)));
+            this.operador = Objects.requireNonNull(operador);
+            if (!this.gatilhos.isEmpty() && (this.gatilhos.size() > 8 || tipoGatilho != TipoEvento.QUALQUER)) throw new IllegalArgumentException("Gatilhos inválidos");
             this.id = Objects.requireNonNull(id); this.conta = Objects.requireNonNull(conta);
             this.ativo = ativo; this.origem = Objects.requireNonNull(origem); this.tipoGatilho = Objects.requireNonNull(tipoGatilho);
             this.comparacao = Objects.requireNonNull(comparacao); this.gatilho = Objects.requireNonNull(gatilho).trim();
@@ -106,12 +181,17 @@ public final class MotorFluxo {
             for (Etapa e : mapa.values()) for (Opcao o : e.opcoes) if (!mapa.containsKey(o.destino)) throw new IllegalArgumentException("Destino inexistente");
             this.etapas = Collections.unmodifiableMap(mapa);
         }
+        public boolean ehMulti() { return !gatilhos.isEmpty(); }
+        public boolean temBoasVindas() {
+            if (!gatilhos.isEmpty()) return gatilhos.stream().anyMatch(g -> g.tipo == TipoEvento.BOAS_VINDAS);
+            return tipoGatilho == TipoEvento.BOAS_VINDAS;
+        }
     }
     public static final class Evento {
-        public final String conta, conversa, remetente, id, texto, enqueteOriginal;
+        public final String conta, conversa, remetente, id, texto, enqueteOriginal, extensao;
         public final Origem origem;
         public final TipoEvento tipo;
-        public final boolean enviadoPorMim;
+        public final boolean enviadoPorMim, extensaoConfiavel;
         public final long instante;
         public final List<String> escolhasEnquete;
         public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
@@ -120,6 +200,11 @@ public final class MotorFluxo {
         }
         public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
                       boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal, long instante) {
+            this(conta,conversa,remetente,id,origem,tipo,enviadoPorMim,texto,escolhasEnquete,enqueteOriginal,instante,"",false);
+        }
+        public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
+                      boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal, long instante,
+                      String extensao, boolean extensaoConfiavel) {
             this.instante=instante;
             this.conta=Objects.requireNonNull(conta); this.conversa=Objects.requireNonNull(conversa);
             this.remetente=Objects.requireNonNull(remetente); this.id=Objects.requireNonNull(id);
@@ -127,6 +212,7 @@ public final class MotorFluxo {
             this.enviadoPorMim=enviadoPorMim; this.texto=Objects.requireNonNull(texto);
             this.enqueteOriginal=Objects.requireNonNull(enqueteOriginal);
             this.escolhasEnquete=Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(escolhasEnquete)));
+            this.extensao=Objects.requireNonNull(extensao); this.extensaoConfiavel=extensaoConfiavel;
         }
     }
     public static final class Decisao {
@@ -143,14 +229,42 @@ public final class MotorFluxo {
         if (b.isEmpty()) return false;
         switch (modo) { case IGUAL: return a.equals(b); case CONTEM: return a.contains(b); case INICIA: return a.startsWith(b); default: return false; }
     }
-    /** O chamador isola estado por conta + conversa + remetente e só confirma após tratar a entrega. */
+    private static final EnumSet<TipoEvento> MENSAGENS = EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO,TipoEvento.FIGURINHA,TipoEvento.ENQUETE);
+    private static boolean confere(Gatilho g, Evento evento, boolean boasVindasPermitidas) {
+        switch (g.tipo) {
+            case QUALQUER: return MENSAGENS.contains(evento.tipo);
+            case BOAS_VINDAS: return boasVindasPermitidas && MENSAGENS.contains(evento.tipo);
+            case TEXTO: return evento.tipo == TipoEvento.TEXTO && compara(evento.texto, g.texto, g.comparacao);
+            case IMAGEM: case AUDIO: case VIDEO: case DOCUMENTO:
+                if (evento.tipo != g.tipo) return false;
+                if (g.formatos.isEmpty()) return true;
+                // Extensão desconhecida ou não confiável jamais aciona um filtro de formato.
+                return evento.extensaoConfiavel && g.formatos.contains(canonico(evento.extensao));
+            case FIGURINHA: case ENQUETE: return evento.tipo == g.tipo;
+            default: return false;
+        }
+    }
     public static Optional<Decisao> avaliar(Fluxo fluxo, Evento evento, String etapaAtual, String enqueteAguardada) {
+        return avaliar(fluxo, evento, etapaAtual, enqueteAguardada, true);
+    }
+    /** O chamador isola estado por conta + conversa + remetente e só confirma após tratar a entrega. */
+    public static Optional<Decisao> avaliar(Fluxo fluxo, Evento evento, String etapaAtual, String enqueteAguardada, boolean boasVindasPermitidas) {
         if (!fluxo.ativo || (evento.enviadoPorMim && !fluxo.incluirProprias) || evento.id.trim().isEmpty() || evento.conta.trim().isEmpty()
             || evento.conversa.trim().isEmpty() || evento.remetente.trim().isEmpty()
             || !fluxo.conta.equals(evento.conta) || (fluxo.origem != Origem.AMBOS && fluxo.origem != evento.origem)) return Optional.empty();
         if (etapaAtual == null) {
+            if (fluxo.ehMulti()) {
+                boolean resultado = fluxo.operador == Operador.E;
+                for (Gatilho g : fluxo.gatilhos) {
+                    boolean m = confere(g, evento, boasVindasPermitidas);
+                    resultado = fluxo.operador == Operador.E ? resultado && m : resultado || m;
+                }
+                if (!resultado) return Optional.empty();
+                return Optional.of(new Decisao(fluxo.etapas.get(fluxo.inicio)));
+            }
+            if (fluxo.tipoGatilho == TipoEvento.BOAS_VINDAS && !boasVindasPermitidas) return Optional.empty();
             if (fluxo.tipoGatilho == TipoEvento.QUALQUER || fluxo.tipoGatilho == TipoEvento.BOAS_VINDAS) {
-                if (!EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.ENQUETE).contains(evento.tipo)) return Optional.empty();
+                if (!MENSAGENS.contains(evento.tipo)) return Optional.empty();
             } else if (evento.tipo != fluxo.tipoGatilho) return Optional.empty();
             if (!fluxo.gatilho.isEmpty()) {
                 boolean corresponde = evento.tipo == TipoEvento.RESPOSTA_ENQUETE
