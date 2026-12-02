@@ -1015,5 +1015,6 @@
  "Conectando…": "Connecting…",
  "tarefa": "task",
  "tarefas": "tasks",
- "Na faixa de horário, ative o A cada ou adicione um gatilho.": "In the time window, turn on Repeat every or add a trigger."
+ "Na faixa de horário, ative o A cada ou adicione um gatilho.": "In the time window, turn on Repeat every or add a trigger.",
+ "Agendamento sem conversa de origem: escolha os destinatários.": "Scheduled sending has no source conversation: choose recipients."
 }

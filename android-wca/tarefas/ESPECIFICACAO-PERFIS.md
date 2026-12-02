@@ -119,3 +119,6 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 
 ### Prévia dev99 — ramos profundos com trilhos finos
 - A partir do 2º nível de respostas aninhadas, as caixas viram trilhos coloridos finos (~6px por nível em vez de ~90px) e os campos empilham em coluna única: 20 níveis continuam legíveis e digitáveis. O 1º nível mantém as caixas.
+
+### Prévia dev100 — agendamento aponta a tarefa sem destinatários
+- Com A cada ligado, a tarefa do bloco inicial que ainda aponta para "Conversa que acionou o perfil" mostra o aviso "Agendamento sem conversa de origem: escolha os destinatários."; ao salvar, o erro aparece junto ao campo de destino em vez do rodapé.

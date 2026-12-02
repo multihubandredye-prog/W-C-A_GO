@@ -1015,5 +1015,6 @@
  "Conectando…": "Connessione…",
  "tarefa": "attività",
  "tarefas": "attività",
- "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Nella fascia oraria, attiva Ripeti ogni oppure aggiungi un trigger."
+ "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Nella fascia oraria, attiva Ripeti ogni oppure aggiungi un trigger.",
+ "Agendamento sem conversa de origem: escolha os destinatários.": "L’invio pianificato non ha conversazione di origine: scegli i destinatari."
 }

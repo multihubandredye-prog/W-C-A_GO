@@ -65,4 +65,12 @@ chk=w.document.querySelector('.repeat-row input[type=checkbox]');
 chk.checked=false;chk.dispatchEvent(new w.Event('change',{bubbles:true}));
 assert(!('intervaloFaixaMin' in w.eval('atual')));
 assert(!resumo().includes('a cada'));
+// A cada sem destinatários avisa na tarefa e o erro aponta o campo
+w.eval("atual.intervaloFaixaMin=30;atual.etapas[0].acoes[0].tarefaTexto.destino='CONVERSA_DO_EVENTO';atual.etapas[0].acoes[0].tarefaTexto.destinatarios=[];render()");
+assert([...w.document.querySelectorAll('.notice')].some(x=>x.textContent.includes('escolha os destinatários')));
+w.salvar();
+assert.match(w.document.querySelector('.erro-campo').textContent,/escolha os destinatários/);
+assert.equal(w.document.querySelector('#status').textContent,'');
+w.eval("atual.etapas[0].acoes[0].tarefaTexto.destino='USUARIOS';atual.etapas[0].acoes[0].tarefaTexto.destinatarios=['5581999999999'];render();salvar()");
+assert(w.eval('!!gravando'));
 d.window.close();console.log('Faixa: resumo vivo, A cada horas/minutos, validação e aviso OK');

@@ -53,6 +53,12 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_agendamento_aponta_tarefa_sem_destinatarios(self):
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ("vincular(a,'destino',select(","e.id===f.inicio&&f.horarioAtivo&&ivFaixaOk","Agendamento sem conversa de origem: escolha os destinatários."):
+   self.assertIn(v,editor)
+  pt=json.loads((ROOT/"assets/idiomas/pt.json").read_text())
+  self.assertIn('Agendamento sem conversa de origem: escolha os destinatários.',pt)
  def test_ramos_profundos_com_trilhos_finos(self):
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   for v in (".branch-wrap .branch-wrap{margin:",".branch-wrap .branch-wrap .branch-node{",".branch-wrap .branch-wrap .rule-card{",".branch-wrap .branch-wrap .choice{margin:"):

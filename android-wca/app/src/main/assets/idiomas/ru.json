@@ -1015,5 +1015,6 @@
  "Conectando…": "Подключение…",
  "tarefa": "задача",
  "tarefas": "задачи",
- "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Во временном диапазоне включите «Повторять каждые» или добавьте триггер."
+ "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Во временном диапазоне включите «Повторять каждые» или добавьте триггер.",
+ "Agendamento sem conversa de origem: escolha os destinatários.": "У запланированной отправки нет исходного чата: выберите получателей."
 }
