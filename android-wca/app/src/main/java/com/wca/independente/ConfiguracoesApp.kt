@@ -59,7 +59,6 @@ object ConfiguracoesApp {
             } })
         }
         box.addView(radio)
-        box.addView(TextView(activity).apply { text=t("Tradução em andamento: algumas telas ainda aparecem em português.");textSize=12f;setTextColor(p.secundario);setPadding(0,dp(5),0,dp(5)) })
         box.addView(CheckBox(activity).apply { text=t("Animação ao abrir e fechar janelas");textSize=14f;setTextColor(p.texto);buttonTintList=ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked),intArrayOf()),intArrayOf(p.acento,p.secundario));isChecked=IdiomaWca.animacoes(activity);setOnCheckedChangeListener { _,on -> IdiomaWca.definirAnimacoes(activity,on) } })
         box.addView(TextView(activity).apply { text=t("As bordas animadas não são alteradas.");textSize=12f;setTextColor(p.secundario);setPadding(0,dp(4),0,dp(6)) })
         box.addView(Button(activity).apply { text=t("FECHAR");setTextColor(p.texto);background=shape(p.interno,p.borda);setOnClickListener { dialog.dismiss() } })
