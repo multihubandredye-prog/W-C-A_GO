@@ -38,7 +38,7 @@ class CartaoEstadoInstalacao(context: Context) : LinearLayout(context) {
             }
             row.addView(mark, LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
             val column = LinearLayout(context).apply { orientation = VERTICAL }
-            column.addView(TextView(context).apply { text = label; textSize = 11f; letterSpacing = .07f; setTextColor(0xff8ba7ae.toInt()) })
+            column.addView(TextView(context).apply { text = IdiomaWca.t(context, label); textSize = 11f; letterSpacing = .07f; setTextColor(0xff8ba7ae.toInt()) })
             val value = TextView(context).apply { textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(0xffe3f1ed.toInt()); setPadding(0, dp(4), 0, 0) }
             column.addView(value)
             row.addView(column, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
@@ -58,8 +58,8 @@ class CartaoEstadoInstalacao(context: Context) : LinearLayout(context) {
         connectionCol.addView(detalhe)
     }
     fun atualizar(api: String, state: String, phone: String, online: Boolean) {
-        apiValor.text = api
-        conexaoValor.text = state
+        apiValor.text = IdiomaWca.t(context, api)
+        conexaoValor.text = IdiomaWca.t(context, state)
         telefone.text = phone; telefone.visibility = if (phone.isBlank()) GONE else VISIBLE
         apiValor.setTextColor(if (online) 0xffb5fb2a.toInt() else 0xffffc078.toInt())
         val conectado = state.equals("CONECTADO", true)

@@ -178,7 +178,7 @@ class MainActivity : Activity() {
         val headerDensity = resources.displayMetrics.density
         val header = FrameLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(0, (6*headerDensity).toInt(), 0, (6*headerDensity).toInt()) }
         header.addView(TextView(this).apply {
-            text = "WHATS CONNECT API"; textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER
+            text = IdiomaWca.t(this@MainActivity, "WHATS CONNECT API"); textSize = 19f; letterSpacing = .12f; gravity = android.view.Gravity.CENTER
             setTextColor(0xffb5fb2a.toInt()); maxLines = 1
             setAutoSizeTextTypeUniformWithConfiguration(12, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             setPadding((56*headerDensity).toInt(), 0, (56*headerDensity).toInt(), 0)
@@ -425,7 +425,7 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams((10*d).toInt(), (10*d).toInt()).apply { marginEnd = (10*d).toInt() }
         }
         val words = TextView(this).apply {
-            text = "API ONLINE\nWHATSAPP: $whatsapp"; textSize = 12f; setTextColor(0xffd0e8e0.toInt()); setTypeface(null, android.graphics.Typeface.BOLD)
+            text = "API ${IdiomaWca.t(this@MainActivity, "ONLINE")}\nWHATSAPP: ${IdiomaWca.t(this@MainActivity, whatsapp)}"; textSize = 12f; setTextColor(0xffd0e8e0.toInt()); setTypeface(null, android.graphics.Typeface.BOLD)
         }
         aviso.addView(dot); aviso.addView(words)
         val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END)

@@ -373,7 +373,7 @@
   "Solicitando QR Code…": "Demande de code QR…",
   "Solicitando código ao WhatsApp…": "Demander du code à WhatsApp…",
   "Suporte técnico": "Assistance technique",
-  "TELEGRAM": "TÉLÉGRAMME",
+  "TELEGRAM": "TELEGRAM",
   "TENTAR NOVAMENTE": "ESSAYEZ À NOUVEAU",
   "Tamanho": "Taille",
   "Tamanho em KB": "Taille en Ko",
@@ -854,5 +854,18 @@
   "■ PARAR": "■ ARRÊTER",
   "● Ainda não visualizado pelo desenvolvedor": "● Pas encore prévisualisé par le développeur",
   "● Respondido pelo desenvolvedor": "● Réponse du développeur",
-  "● Visualizado pelo desenvolvedor": "● Consulté par le développeur"
+  "● Visualizado pelo desenvolvedor": "● Consulté par le développeur",
+  "WHATS CONNECT API": "API WHATS CONNECT",
+  "CONEXÃO PRINCIPAL": "CONNEXION PRINCIPALE",
+  "CONECTADO": "CONNECTÉ",
+  "CONECTANDO": "CONNEXION EN COURS",
+  "DESCONECTADO": "DÉCONNECTÉ",
+  "NÃO VERIFICADO": "NON VÉRIFIÉ",
+  "ONLINE": "EN LIGNE",
+  "OFFLINE": "HORS LIGNE",
+  "Online": "En ligne",
+  "Indisponível": "Indisponible",
+  "Reiniciando": "Redémarrage",
+  "PRIMÁRIO": "PRINCIPALE",
+  "AUXILIAR": "SECONDAIRE"
 }

@@ -125,7 +125,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                     }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                     nameRow.addView(TextView(activity).apply {
-                        text = if (label == "CONECTADO") "● ONLINE" else label; textSize = 10f; setTypeface(null, android.graphics.Typeface.BOLD)
+                        text = if (label == "CONECTADO") "● " + IdiomaWca.t(activity, "ONLINE") else IdiomaWca.t(activity, label); textSize = 10f; setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(if (label == "CONECTADO") 0xffb5fb2a.toInt() else 0xffb3c1c8.toInt()); setPadding(dp(7),dp(3),dp(7),dp(3))
                         background = surface(0xff172813.toInt(), 0xff31451f.toInt())
                     })
@@ -139,7 +139,7 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         if (telefonePrincipal.isNotBlank()) {
                             val principal = numero == telefonePrincipal
                             numberRow.addView(TextView(activity).apply {
-                                text = if (principal) "PRIMÁRIO" else "AUXILIAR"; textSize = 9f; letterSpacing = .04f
+                                text = IdiomaWca.t(activity, if (principal) "PRIMÁRIO" else "AUXILIAR"); textSize = 9f; letterSpacing = .04f
                                 setTypeface(null, android.graphics.Typeface.BOLD)
                                 setTextColor(if (principal) 0xffffd949.toInt() else 0xff73cfe5.toInt())
                                 setPadding(dp(7),dp(3),dp(7),dp(3))

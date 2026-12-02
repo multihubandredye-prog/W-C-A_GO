@@ -854,5 +854,18 @@
   "■ PARAR": "■ PARAR",
   "● Ainda não visualizado pelo desenvolvedor": "● Ainda não visualizado pelo desenvolvedor",
   "● Respondido pelo desenvolvedor": "● Respondido pelo desenvolvedor",
-  "● Visualizado pelo desenvolvedor": "● Visualizado pelo desenvolvedor"
+  "● Visualizado pelo desenvolvedor": "● Visualizado pelo desenvolvedor",
+  "WHATS CONNECT API": "WHATS CONNECT API",
+  "CONEXÃO PRINCIPAL": "CONEXÃO PRINCIPAL",
+  "CONECTADO": "CONECTADO",
+  "CONECTANDO": "CONECTANDO",
+  "DESCONECTADO": "DESCONECTADO",
+  "NÃO VERIFICADO": "NÃO VERIFICADO",
+  "ONLINE": "ONLINE",
+  "OFFLINE": "OFFLINE",
+  "Online": "Online",
+  "Indisponível": "Indisponível",
+  "Reiniciando": "Reiniciando",
+  "PRIMÁRIO": "PRIMÁRIO",
+  "AUXILIAR": "AUXILIAR"
 }

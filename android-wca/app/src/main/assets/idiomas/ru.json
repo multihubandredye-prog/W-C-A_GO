@@ -341,7 +341,7 @@
   "Solicitando QR Code…": "Запрос QR-кода…",
   "Solicitando código ao WhatsApp…": "Запрос кода из WhatsApp…",
   "Suporte técnico": "Техническая поддержка",
-  "TELEGRAM": "ТЕЛЕГРАММА",
+  "TELEGRAM": "TELEGRAM",
   "TENTAR NOVAMENTE": "ПОПРОБУЙТЕ ЕЩЕ РАЗ",
   "Tamanho": "Размер",
   "Tamanho em KB": "Размер в КБ",
@@ -854,5 +854,18 @@
   "■ PARAR": "■ СТОП",
   "● Ainda não visualizado pelo desenvolvedor": "● Еще не просмотрено разработчиком.",
   "● Respondido pelo desenvolvedor": "● Ответил разработчик.",
-  "● Visualizado pelo desenvolvedor": "● Просмотрено разработчиком."
+  "● Visualizado pelo desenvolvedor": "● Просмотрено разработчиком.",
+  "WHATS CONNECT API": "API ВАТС КОННЕКТ",
+  "CONEXÃO PRINCIPAL": "ОСНОВНОЕ ПОДКЛЮЧЕНИЕ",
+  "CONECTADO": "ПОДКЛЮЧЕНО",
+  "CONECTANDO": "ПОДКЛЮЧЕНИЕ",
+  "DESCONECTADO": "ОТКЛЮЧЕНО",
+  "NÃO VERIFICADO": "НЕ ПРОВЕРЕНО",
+  "ONLINE": "В СЕТИ",
+  "OFFLINE": "НЕ В СЕТИ",
+  "Online": "В сети",
+  "Indisponível": "Недоступно",
+  "Reiniciando": "Перезапуск",
+  "PRIMÁRIO": "ОСНОВНОЕ",
+  "AUXILIAR": "ДОПОЛНИТЕЛЬНОЕ"
 }
