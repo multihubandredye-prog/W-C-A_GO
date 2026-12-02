@@ -108,3 +108,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 
 ### Prévia dev96 — prévia do perfil na lista
 - Cada cartão da lista mostra, entre o nome e o estado, uma prévia compacta no formato gatilhos → tarefas (ex.: "Texto específico = oi · Faixa de horário 09:00–18:00 → 2 tarefas"). Múltiplos gatilhos usam "/" (OU) ou "+" (E); texto longo é cortado com reticências.
+
+### Prévia dev97 — criar sem pré-seleção e faixa sozinha com A cada
+- O catálogo de criação abre sem nada marcado; CRIAR PERFIL fica desabilitado até haver seleção (só substituir pré-seleciona o atual).
+- Faixa de horário como único gatilho liga o A cada (60 min) sozinha no criar/substituir/adicionar e ao remover o último gatilho; sem A cada e sem gatilho, o aviso orienta a ativar a repetição.

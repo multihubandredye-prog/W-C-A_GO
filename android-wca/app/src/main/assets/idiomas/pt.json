@@ -1014,5 +1014,6 @@
  "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.",
  "Conectando…": "Conectando…",
  "tarefa": "tarefa",
- "tarefas": "tarefas"
+ "tarefas": "tarefas",
+ "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Na faixa de horário, ative o A cada ou adicione um gatilho."
 }

@@ -1,4 +1,4 @@
-import pathlib, unittest
+import json, pathlib, unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]/"app/src/main"
 class SegurancaTarefasTest(unittest.TestCase):
  def test_execucao_requer_ativacao_do_usuario(self):
@@ -53,6 +53,12 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_faixa_sozinha_ativa_repeticao(self):
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ("if(modo==='substituir'){(atual.gatilhos","primario.disabled=!catalogo.selecionados.size","f.intervaloFaixaMin=60","Na faixa de horário, ative o A cada ou adicione um gatilho."):
+   self.assertIn(v,editor)
+  pt=json.loads((ROOT/"assets/idiomas/pt.json").read_text())
+  self.assertIn('Na faixa de horário, ative o A cada ou adicione um gatilho.',pt)
  def test_previa_do_perfil_na_lista(self):
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   for v in ('previaPerfil','profile-preview','→',"tr(n===1?'tarefa':'tarefas')"):

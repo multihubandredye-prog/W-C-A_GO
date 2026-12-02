@@ -1014,5 +1014,6 @@
  "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Время конца окна. После полуночи считается день начала.",
  "Conectando…": "Подключение…",
  "tarefa": "задача",
- "tarefas": "задачи"
+ "tarefas": "задачи",
+ "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Во временном диапазоне включите «Повторять каждые» или добавьте триггер."
 }

@@ -1014,5 +1014,6 @@
  "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Ora di fine della fascia. Dopo la mezzanotte, vale il giorno di inizio.",
  "Conectando…": "Connessione…",
  "tarefa": "attività",
- "tarefas": "attività"
+ "tarefas": "attività",
+ "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Nella fascia oraria, attiva Ripeti ogni oppure aggiungi un trigger."
 }

@@ -4,7 +4,7 @@ const d=new JSDOM(html,{runScripts:'dangerously',beforeParse(w){w.scrollTo=()=>{
 const b=s=>[...w.document.querySelectorAll('button')].find(x=>x.textContent===s);
 // cabeçalho espaçado por CSS, resumo com quebra de linha e fileiras de campo
 for(const regra of ['.trigger-head strong{display:flex','.trigger-head .stage-toggle{gap:','.trigger-head .stage-toggle>span.muted{flex:','white-space:normal','.field-row{display:flex','.unit-toggle{','.account-row[disabled]'])assert(html.includes(regra),regra);
-w.iniciar();b('CRIAR PERFIL').click();
+w.iniciar();[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Texto específico').click();b('CRIAR PERFIL').click();
 b('+ ADICIONAR GATILHO').click();
 [...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Faixa de horário').click();
 const resumo=()=>w.document.querySelector('.resumo-faixa').textContent;
