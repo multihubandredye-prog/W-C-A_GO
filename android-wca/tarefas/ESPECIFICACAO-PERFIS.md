@@ -116,3 +116,6 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev98 — resumo da faixa alinhado e perfil novo já ativo
 - O resumo da faixa ocupa linha própria abaixo do rótulo, com a seta alinhada à direita (antes ficava ao lado e quebrava desalinhado).
 - Perfil criado do zero nasce ativo: ao salvar, já entra funcionando, sem precisar ativar na lista.
+
+### Prévia dev99 — ramos profundos com trilhos finos
+- A partir do 2º nível de respostas aninhadas, as caixas viram trilhos coloridos finos (~6px por nível em vez de ~90px) e os campos empilham em coluna única: 20 níveis continuam legíveis e digitáveis. O 1º nível mantém as caixas.

@@ -53,6 +53,10 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_ramos_profundos_com_trilhos_finos(self):
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in (".branch-wrap .branch-wrap{margin:",".branch-wrap .branch-wrap .branch-node{",".branch-wrap .branch-wrap .rule-card{",".branch-wrap .branch-wrap .choice{margin:"):
+   self.assertIn(v,editor)
  def test_resumo_faixa_em_linha_propria_e_novo_ativo(self):
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   for v in ("span.resumo-faixa{flex:1 1 100%;order:3}",".stage-chevron{margin-left:auto}","inicio:etapa.id,ativo:true"):

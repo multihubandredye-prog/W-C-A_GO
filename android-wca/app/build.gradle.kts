@@ -11,7 +11,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 90
-        versionName = "1.0-dev98-preview"
+        versionName = "1.0-dev99-preview"
     }
     signingConfigs {
         create("wcaRelease") {
