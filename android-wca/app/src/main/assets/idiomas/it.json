@@ -933,5 +933,22 @@
   "Remover bloco": "Rimuovere blocco",
   "As opções que apontam para este bloco também serão removidas.": "Anche le opzioni che puntano a questo blocco saranno rimosse.",
   "Remover resposta": "Rimuovere risposta",
-  "Esta resposta será removida.": "Questa risposta sarà rimossa."
+  "Esta resposta será removida.": "Questa risposta sarà rimossa.",
+  "Regra ": "Regola ",
+  "Remover regra": "Rimuovere regola",
+  "As respostas e caminhos desta regra serão removidos.": "Le risposte e i percorsi di questa regola saranno rimossi.",
+  "Respostas deste caminho": "Risposte di questo percorso",
+  "Tarefas deste caminho": "Attività di questo percorso",
+  "Ao receber esta resposta": "Alla ricezione di questa risposta",
+  "Ir para um bloco": "Vai a un blocco",
+  "Executar tarefas": "Esegui attività",
+  "Mostrar mais respostas": "Mostra altre risposte",
+  "Adicionar resposta": "Aggiungi risposta",
+  "+ REGRA": "+ REGOLA",
+  "Limite de 50 respostas neste menu.": "Massimo 50 risposte in questo menu.",
+  "Limite de caminhos atingido.": "Limite di percorsi raggiunto.",
+  "Alterar o caminho? As tarefas e respostas deste caminho serão removidas.": "Cambiare percorso? Le attività e le risposte verranno rimosse.",
+  "Adicione ao menos uma tarefa neste caminho.": "Aggiungi almeno un’attività a questo percorso.",
+  "Adicione ao menos uma resposta neste caminho.": "Aggiungi almeno una risposta a questo percorso.",
+  "Mais respostas": "Altre risposte"
 }

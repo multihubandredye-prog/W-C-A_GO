@@ -933,5 +933,22 @@
   "Remover bloco": "Remover bloco",
   "As opções que apontam para este bloco também serão removidas.": "As opções que apontam para este bloco também serão removidas.",
   "Remover resposta": "Remover resposta",
-  "Esta resposta será removida.": "Esta resposta será removida."
+  "Esta resposta será removida.": "Esta resposta será removida.",
+  "Regra ": "Regra ",
+  "Remover regra": "Remover regra",
+  "As respostas e caminhos desta regra serão removidos.": "As respostas e caminhos desta regra serão removidos.",
+  "Respostas deste caminho": "Respostas deste caminho",
+  "Tarefas deste caminho": "Tarefas deste caminho",
+  "Ao receber esta resposta": "Ao receber esta resposta",
+  "Ir para um bloco": "Ir para um bloco",
+  "Executar tarefas": "Executar tarefas",
+  "Mostrar mais respostas": "Mostrar mais respostas",
+  "Adicionar resposta": "Adicionar resposta",
+  "+ REGRA": "+ REGRA",
+  "Limite de 50 respostas neste menu.": "Limite de 50 respostas neste menu.",
+  "Limite de caminhos atingido.": "Limite de caminhos atingido.",
+  "Alterar o caminho? As tarefas e respostas deste caminho serão removidas.": "Alterar o caminho? As tarefas e respostas deste caminho serão removidas.",
+  "Adicione ao menos uma tarefa neste caminho.": "Adicione ao menos uma tarefa neste caminho.",
+  "Adicione ao menos uma resposta neste caminho.": "Adicione ao menos uma resposta neste caminho.",
+  "Mais respostas": "Mais respostas"
 }

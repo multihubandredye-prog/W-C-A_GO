@@ -933,5 +933,22 @@
   "Remover bloco": "Удалить блок",
   "As opções que apontam para este bloco também serão removidas.": "Варианты, ведущие к этому блоку, также будут удалены.",
   "Remover resposta": "Удалить ответ",
-  "Esta resposta será removida.": "Этот ответ будет удалён."
+  "Esta resposta será removida.": "Этот ответ будет удалён.",
+  "Regra ": "Правило ",
+  "Remover regra": "Удалить правило",
+  "As respostas e caminhos desta regra serão removidos.": "Ответы и пути этого правила будут удалены.",
+  "Respostas deste caminho": "Ответы этого пути",
+  "Tarefas deste caminho": "Задачи этого пути",
+  "Ao receber esta resposta": "При получении этого ответа",
+  "Ir para um bloco": "Перейти к блоку",
+  "Executar tarefas": "Выполнить задачи",
+  "Mostrar mais respostas": "Показать другие ответы",
+  "Adicionar resposta": "Добавить ответ",
+  "+ REGRA": "+ ПРАВИЛО",
+  "Limite de 50 respostas neste menu.": "Не более 50 ответов в этом меню.",
+  "Limite de caminhos atingido.": "Достигнут предел путей.",
+  "Alterar o caminho? As tarefas e respostas deste caminho serão removidas.": "Изменить путь? Его задачи и ответы будут удалены.",
+  "Adicione ao menos uma tarefa neste caminho.": "Добавьте хотя бы одну задачу в этот путь.",
+  "Adicione ao menos uma resposta neste caminho.": "Добавьте хотя бы один ответ в этот путь.",
+  "Mais respostas": "Другие ответы"
 }

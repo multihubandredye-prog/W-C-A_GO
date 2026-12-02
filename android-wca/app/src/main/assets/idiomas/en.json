@@ -933,5 +933,22 @@
   "Remover bloco": "Remove block",
   "As opções que apontam para este bloco também serão removidas.": "Options pointing to this block will also be removed.",
   "Remover resposta": "Remove answer",
-  "Esta resposta será removida.": "This answer will be removed."
+  "Esta resposta será removida.": "This answer will be removed.",
+  "Regra ": "Rule ",
+  "Remover regra": "Remove rule",
+  "As respostas e caminhos desta regra serão removidos.": "The answers and paths in this rule will be removed.",
+  "Respostas deste caminho": "Answers in this path",
+  "Tarefas deste caminho": "Tasks in this path",
+  "Ao receber esta resposta": "When this answer is received",
+  "Ir para um bloco": "Go to a block",
+  "Executar tarefas": "Run tasks",
+  "Mostrar mais respostas": "Show more answers",
+  "Adicionar resposta": "Add answer",
+  "+ REGRA": "+ RULE",
+  "Limite de 50 respostas neste menu.": "Maximum of 50 answers in this menu.",
+  "Limite de caminhos atingido.": "Path limit reached.",
+  "Alterar o caminho? As tarefas e respostas deste caminho serão removidas.": "Change this path? Its tasks and answers will be removed.",
+  "Adicione ao menos uma tarefa neste caminho.": "Add at least one task to this path.",
+  "Adicione ao menos uma resposta neste caminho.": "Add at least one answer to this path.",
+  "Mais respostas": "More answers"
 }

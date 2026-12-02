@@ -31,6 +31,17 @@ public class TesteMotorFluxo {
   Fluxo desligado=new Fluxo("off","conta",false,Origem.AMBOS,TipoEvento.TEXTO,Comparacao.IGUAL,"oi","menu",List.of(menu,sub,fim));
   ok(MotorFluxo.avaliar(desligado,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"oi"),null,null).isEmpty());
   boolean invalid=false;try {new Fluxo("i","a",true,Origem.GRUPO,TipoEvento.TEXTO,Comparacao.IGUAL,"oi","menu",List.of(menu));}catch(IllegalArgumentException e){invalid=true;}ok(invalid);
+  Etapa arvoreRaiz=new Etapa("raiz",List.of(),List.of(new Opcao("A","bloco"),new Opcao("B","subregra")),true);
+  Etapa subregra=new Etapa("subregra",List.of(),List.of(new Opcao("3","tarefas-resposta"),new Opcao("4","bloco")),true);
+  Etapa tarefasResposta=new Etapa("tarefas-resposta",List.of(texto,img),List.of());
+  Fluxo perfilArvore=new Fluxo("arvore","conta",true,Origem.INDIVIDUAL,TipoEvento.TEXTO,Comparacao.IGUAL,"pp","raiz",List.of(arvoreRaiz,subregra,tarefasResposta,new Etapa("bloco",List.of(),List.of())));
+  Decisao primeiro=MotorFluxo.avaliar(perfilArvore,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"pp"),null,null).orElseThrow();
+  ok(primeiro.etapa.equals("raiz")&&primeiro.mostrarMenu);
+  Decisao segundo=MotorFluxo.avaliar(perfilArvore,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"B"),primeiro.etapa,null).orElseThrow();
+  ok(segundo.etapa.equals("subregra")&&segundo.mostrarMenu);
+  Decisao terceiro=MotorFluxo.avaliar(perfilArvore,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"3"),segundo.etapa,null).orElseThrow();
+  ok(terceiro.encerrado&&terceiro.acoes.size()==2&&terceiro.acoes.get(1).tipo==TipoAcao.IMAGEM);
+  ok(MotorFluxo.avaliar(perfilArvore,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"4"),segundo.etapa,null).orElseThrow().etapa.equals("bloco"));
   System.out.println("Motor: gatilho, escopo, múltiplas mídias, níveis e enquete OK");
  }
 }
