@@ -299,14 +299,28 @@ class MainActivity : Activity() {
                 .setMessage("Nome que o WhatsApp pode exibir em aparelhos conectados. Se deixar vazio, será usado WhatsConnectApi - Tasker.")
                 .setPositiveButton("ENTENDI", null).show() }
         })
-        primeiroNomeGrupo.addView(caixaNome); primeiroCampo.addView(primeiroNomeGrupo); panel.addView(primeiroCampo)
+        primeiroNomeGrupo.addView(caixaNome)
+        val erroNomeSessao = TextView(this).apply {
+            text = IdiomaWca.t(this@MainActivity, "Nome inválido. Evite aspas, barras e cifrão.")
+            textSize = 13f; setTextColor(if (TemaWca.paleta(this@MainActivity).claro) 0xffaa141e.toInt() else 0xffff7070.toInt()); visibility = View.GONE
+            setPadding(0, (4*d).toInt(), 0, 0)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        primeiroNomeGrupo.addView(erroNomeSessao)
+        primeiroNome.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { erroNomeSessao.visibility = View.GONE }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        primeiroCampo.addView(primeiroNomeGrupo); panel.addView(primeiroCampo)
         primeiroBotao = Button(this).apply {
             text = IdiomaWca.t(this@MainActivity, "INSTALAR AGORA"); visibility = View.GONE; setOnClickListener {
                 val phone = primeiroNumero.text.toString().filter { it.isDigit() }
                 if (podeInstalarPrimeira() && phone.length in 12..13) {
                     val nome = primeiroNome.text.toString().trim()
                     if (!ApiLocal.nomeSessaoValido(nome)) {
-                        primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = IdiomaWca.t(this@MainActivity, "Nome inválido. Evite aspas, barras e cifrão."); return@setOnClickListener
+                        erroNomeSessao.visibility = View.VISIBLE; primeiroNome.requestFocus(); return@setOnClickListener
                     }
                     primeiroBotao.isEnabled = false
                     conexoes.iniciarPrimeiraConexao(phone, nome, { podeInstalarPrimeira() }) { texto -> primeiroStatus.visibility = View.VISIBLE; primeiroStatus.text = texto }
