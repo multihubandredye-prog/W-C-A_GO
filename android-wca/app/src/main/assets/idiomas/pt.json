@@ -895,5 +895,16 @@
   "Enviar uma mensagem": "Enviar uma mensagem",
   "Responder à mensagem recebida": "Responder à mensagem recebida",
   "Responde citando a mensagem recebida na conversa que acionou este bloco.": "Responde citando a mensagem recebida na conversa que acionou este bloco.",
-  "A citação precisa de uma mensagem recebida na conversa de origem.": "A citação precisa de uma mensagem recebida na conversa de origem."
+  "A citação precisa de uma mensagem recebida na conversa de origem.": "A citação precisa de uma mensagem recebida na conversa de origem.",
+  "Enviar uma imagem": "Enviar uma imagem",
+  "Enviar imagem para": "Enviar imagem para",
+  "SELECIONAR IMAGEM": "SELECIONAR IMAGEM",
+  "ALTERAR IMAGEM": "ALTERAR IMAGEM",
+  "Imagem selecionada": "Imagem selecionada",
+  "Nenhuma imagem selecionada": "Nenhuma imagem selecionada",
+  "Selecione uma imagem.": "Selecione uma imagem.",
+  "Visualização única": "Visualização única",
+  "Comprimir imagem": "Comprimir imagem",
+  "Adicione uma legenda para usar a opção digitando.": "Adicione uma legenda para usar a opção digitando.",
+  "Agendamento requer tarefas de envio com destinatários definidos e sem menu.": "Agendamento requer tarefas de envio com destinatários definidos e sem menu."
 }

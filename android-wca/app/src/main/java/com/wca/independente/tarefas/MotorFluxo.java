@@ -16,6 +16,7 @@ public final class MotorFluxo {
         public final List<String> opcoes;
         public final TarefaTexto tarefaTexto;
         public final String respostaId;
+        public final Imagem imagem;
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes) {
             this(tipo,conteudo,opcoes,null);
         }
@@ -23,16 +24,31 @@ public final class MotorFluxo {
             this(tipo,conteudo,opcoes,tarefaTexto,"");
         }
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId) {
+            this(tipo,conteudo,opcoes,tarefaTexto,respostaId,null);
+        }
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem) {
+            this.imagem=imagem;
+            if (imagem!=null && (tipo!=TipoAcao.IMAGEM || tarefaTexto==null || tarefaTexto.citarMensagem)) throw new IllegalArgumentException("Imagem inválida");
+            if (imagem!=null && tarefaTexto.digitandoSegundos>0 && imagem.legenda.trim().isEmpty()) throw new IllegalArgumentException("Digitação exige legenda");
             this.respostaId=Objects.requireNonNull(respostaId);
             if (!respostaId.isEmpty() && (tarefaTexto==null || !tarefaTexto.citarMensagem || respostaId.length()>200)) throw new IllegalArgumentException("Citação inválida");
             this.tarefaTexto=tarefaTexto;
-            if (tarefaTexto!=null && (tipo!=TipoAcao.TEXTO || !tarefaTexto.mensagem.equals(conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
+            if (tarefaTexto!=null && (!((tipo==TipoAcao.TEXTO) || (tipo==TipoAcao.IMAGEM && imagem!=null)) || !tarefaTexto.mensagem.equals(conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
             this.tipo = Objects.requireNonNull(tipo);
             this.conteudo = Objects.requireNonNull(conteudo);
             if (conteudo.trim().isEmpty()) throw new IllegalArgumentException("Conteúdo vazio");
             this.opcoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(opcoes)));
             if (tipo == TipoAcao.ENQUETE && (this.opcoes.size() < 2 || this.opcoes.stream().anyMatch(x -> x == null || x.trim().isEmpty())))
                 throw new IllegalArgumentException("Enquete precisa de pelo menos duas opções");
+        }
+    }
+    public static final class Imagem {
+        public final String legenda;
+        public final boolean visualizacaoUnica, comprimir;
+        public Imagem(String legenda, boolean visualizacaoUnica, boolean comprimir) {
+            this.legenda=Objects.requireNonNull(legenda);
+            if (legenda.length()>5000) throw new IllegalArgumentException("Legenda muito longa");
+            this.visualizacaoUnica=visualizacaoUnica; this.comprimir=comprimir;
         }
     }
     public static final class Opcao {

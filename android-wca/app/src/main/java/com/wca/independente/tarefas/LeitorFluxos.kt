@@ -9,7 +9,7 @@ import java.security.MessageDigest
 object LeitorFluxos {
     data class Config(val fluxo: MotorFluxo.Fluxo, val dispositivo: String, val revisao: String,
                       val horarioAtivo: Boolean, val inicio: String, val fim: String, val dias: Set<Int>, val origens: Set<String>, val horasInatividade: Int = 24) {
-        fun textoSomente(): Boolean = fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.HORARIO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS) && fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO } }
+        fun textoSomente(): Boolean = fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.HORARIO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS) && fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.tarefaTexto!=null && it.imagem!=null) } }
         fun origemPermite(e: MotorFluxo.Evento): Boolean = FiltroOrigens.permite(origens,e.conversa)
         fun horarioPermite(instante: Long): Boolean = !horarioAtivo || JanelaHorario.permite(instante,java.time.ZoneId.systemDefault(),inicio,fim,dias)
     }
@@ -22,12 +22,19 @@ object LeitorFluxos {
     }
     fun lerTarefaTexto(a: JSONObject): TarefaTexto? {
         if (!a.has("tarefaTexto")) return null
-        require(a.opt("tarefaTexto") is JSONObject && a.getString("tipo") == "TEXTO")
+        require(a.opt("tarefaTexto") is JSONObject && a.getString("tipo") in setOf("TEXTO","IMAGEM"))
         val t=a.getJSONObject("tarefaTexto");val alvos=t.getJSONArray("destinatarios")
         require(t.opt("encaminhada") is Boolean && t.opt("duracao") is Int && t.opt("digitando") is Int)
         require(!t.has("citarMensagem") || t.opt("citarMensagem") is Boolean)
         val lista=(0 until alvos.length()).map { n -> require(alvos.opt(n) is String); alvos.getString(n) }
         return TarefaTexto(TarefaTexto.Destino.valueOf(t.getString("destino")),lista,a.getString("conteudo"),t.getBoolean("encaminhada"),t.getInt("duracao"),t.getInt("digitando"),t.optString("categoria",""),t.optBoolean("citarMensagem",false))
+    }
+    fun lerImagem(a: JSONObject): MotorFluxo.Imagem? {
+        if (!a.has("tarefaImagem")) return null
+        require(a.getString("tipo")=="IMAGEM" && a.opt("tarefaImagem") is JSONObject)
+        val im=a.getJSONObject("tarefaImagem")
+        require(im.opt("legenda") is String && im.opt("visualizacaoUnica") is Boolean && im.opt("comprimir") is Boolean)
+        return MotorFluxo.Imagem(im.getString("legenda"),im.getBoolean("visualizacaoUnica"),im.getBoolean("comprimir"))
     }
     fun ler(c: Context): List<Config> {
         val arr=JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos")
@@ -37,7 +44,7 @@ object LeitorFluxos {
                 val e=nodes.getJSONObject(j); val aa=e.getJSONArray("acoes"); val oo=e.getJSONArray("opcoes")
                 val acoes=(0 until aa.length()).map { k ->
                     val a=aa.getJSONObject(k);val opts=a.getJSONArray("opcoes")
-                    MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(a.getString("tipo")),a.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(a))
+                    MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(a.getString("tipo")),a.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(a),"",lerImagem(a))
                 }
                 val opcoes=(0 until oo.length()).map { k -> val o=oo.getJSONObject(k);MotorFluxo.Opcao(o.getString("resposta"),o.getString("destino"),o.optString("descricao","")) }
                 MotorFluxo.Etapa(e.getString("id"),acoes,opcoes,e.optBoolean("mostrarMenu",false))

@@ -895,5 +895,16 @@
   "Enviar uma mensagem": "Отправить сообщение",
   "Responder à mensagem recebida": "Ответить на полученное сообщение",
   "Responde citando a mensagem recebida na conversa que acionou este bloco.": "Отвечает с цитатой полученного сообщения в разговоре, запустившем этот блок.",
-  "A citação precisa de uma mensagem recebida na conversa de origem.": "Для цитирования нужно сообщение, полученное в исходном разговоре."
+  "A citação precisa de uma mensagem recebida na conversa de origem.": "Для цитирования нужно сообщение, полученное в исходном разговоре.",
+  "Enviar uma imagem": "Отправить изображение",
+  "Enviar imagem para": "Отправить изображение",
+  "SELECIONAR IMAGEM": "ВЫБРАТЬ ИЗОБРАЖЕНИЕ",
+  "ALTERAR IMAGEM": "ИЗМЕНИТЬ ИЗОБРАЖЕНИЕ",
+  "Imagem selecionada": "Изображение выбрано",
+  "Nenhuma imagem selecionada": "Изображение не выбрано",
+  "Selecione uma imagem.": "Выберите изображение.",
+  "Visualização única": "Однократный просмотр",
+  "Comprimir imagem": "Сжать изображение",
+  "Adicione uma legenda para usar a opção digitando.": "Добавьте подпись, чтобы использовать индикатор набора.",
+  "Agendamento requer tarefas de envio com destinatários definidos e sem menu.": "Для расписания нужны задачи отправки с указанными получателями и без меню."
 }

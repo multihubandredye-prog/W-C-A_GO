@@ -895,5 +895,16 @@
   "Enviar uma mensagem": "Invia un messaggio",
   "Responder à mensagem recebida": "Rispondi al messaggio ricevuto",
   "Responde citando a mensagem recebida na conversa que acionou este bloco.": "Risponde citando il messaggio ricevuto nella conversazione che ha attivato questo blocco.",
-  "A citação precisa de uma mensagem recebida na conversa de origem.": "La citazione richiede un messaggio ricevuto nella conversazione originale."
+  "A citação precisa de uma mensagem recebida na conversa de origem.": "La citazione richiede un messaggio ricevuto nella conversazione originale.",
+  "Enviar uma imagem": "Invia un’immagine",
+  "Enviar imagem para": "Invia immagine a",
+  "SELECIONAR IMAGEM": "SELEZIONA IMMAGINE",
+  "ALTERAR IMAGEM": "CAMBIA IMMAGINE",
+  "Imagem selecionada": "Immagine selezionata",
+  "Nenhuma imagem selecionada": "Nessuna immagine selezionata",
+  "Selecione uma imagem.": "Seleziona un’immagine.",
+  "Visualização única": "Visualizzazione unica",
+  "Comprimir imagem": "Comprimi immagine",
+  "Adicione uma legenda para usar a opção digitando.": "Aggiungi una didascalia per usare l’opzione di digitazione.",
+  "Agendamento requer tarefas de envio com destinatários definidos e sem menu.": "La pianificazione richiede attività di invio con destinatari definiti e senza menu."
 }

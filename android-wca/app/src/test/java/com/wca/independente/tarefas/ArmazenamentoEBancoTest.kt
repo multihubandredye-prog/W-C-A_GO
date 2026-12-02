@@ -137,6 +137,25 @@ class ArmazenamentoEBancoTest {
         t.put("destino","USUARIOS").put("destinatarios",JSONArray().put("5581999999999"))
         try { ArmazenamentoFluxos.salvar(c,j.toString());fail("aceitou citação fora da conversa") } catch (_:IllegalArgumentException) {}
     }
+    @Test fun imagemPreparaContratoEEnviaParaDestinoEscolhido() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true)
+        val dir=c.filesDir.resolve("tarefas/midias");dir.mkdirs();val token="b".repeat(32);val bytes=byteArrayOf(1,2,3);dir.resolve(token).writeBytes(bytes)
+        val a=f.getJSONArray("etapas").getJSONObject(0).getJSONArray("acoes").getJSONObject(0)
+        a.put("tipo","IMAGEM").put("conteudo",token).put("tarefaTexto",JSONObject().put("destino","GRUPOS").put("destinatarios",JSONArray().put("123456789@g.us")).put("encaminhada",true).put("duracao",86400).put("digitando",0))
+            .put("tarefaImagem",JSONObject().put("legenda","Olá").put("visualizacaoUnica",true).put("comprimir",true))
+        ArmazenamentoFluxos.salvar(c,j.toString());assertTrue(LeitorFluxos.ler(c)[0].textoSomente())
+        var enviados=0
+        val fake=object:GerenciadorFluxos.Transporte {
+            override fun verificar(c:Context,config:LeitorFluxos.Config) {}
+            override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String {
+                assertEquals("123456789@g.us",chat);val (rota,body)=DespachanteFluxos.montar(c,chat,acao);assertEquals("/send/json/image",rota)
+                assertArrayEquals(bytes,android.util.Base64.decode(body.getString("image_path"),android.util.Base64.NO_WRAP));assertEquals("Olá",body.getString("caption"));assertTrue(body.getBoolean("view_once"));assertTrue(body.getBoolean("compress"));assertTrue(body.getBoolean("is_forwarded"));assertEquals(86400,body.getInt("duration"));enviados++;return "imagem-enviada"
+            }
+        }
+        GerenciadorFluxos.processar(c,evento("imagem-entrada",chat="5581888888888@s.whatsapp.net",autor="5581888888888@s.whatsapp.net"),fake,0);assertEquals(1,enviados)
+        a.getJSONObject("tarefaImagem").put("legenda","");a.getJSONObject("tarefaTexto").put("digitando",3)
+        try { ArmazenamentoFluxos.salvar(c,j.toString());fail("digitando sem legenda") } catch (_:IllegalArgumentException) {}
+    }
     @Test fun reservaPersistenteBloqueiaEcoAntesDaConfirmacaoEEmFalha() {
         val b=BancoTarefas(c);val db=b.writableDatabase
         val e=MotorFluxo.Evento("5511999999999","123456789@g.us","5511999999999@s.whatsapp.net","id-enviado",MotorFluxo.Origem.GRUPO,MotorFluxo.TipoEvento.TEXTO,true,"oi",emptyList(),"")

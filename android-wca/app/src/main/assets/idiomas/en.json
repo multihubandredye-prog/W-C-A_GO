@@ -895,5 +895,16 @@
   "Enviar uma mensagem": "Send a message",
   "Responder à mensagem recebida": "Reply to the received message",
   "Responde citando a mensagem recebida na conversa que acionou este bloco.": "Replies quoting the message received in the conversation that triggered this block.",
-  "A citação precisa de uma mensagem recebida na conversa de origem.": "Quoting requires a message received in the original conversation."
+  "A citação precisa de uma mensagem recebida na conversa de origem.": "Quoting requires a message received in the original conversation.",
+  "Enviar uma imagem": "Send an image",
+  "Enviar imagem para": "Send image to",
+  "SELECIONAR IMAGEM": "SELECT IMAGE",
+  "ALTERAR IMAGEM": "CHANGE IMAGE",
+  "Imagem selecionada": "Image selected",
+  "Nenhuma imagem selecionada": "No image selected",
+  "Selecione uma imagem.": "Select an image.",
+  "Visualização única": "View once",
+  "Comprimir imagem": "Compress image",
+  "Adicione uma legenda para usar a opção digitando.": "Add a caption to use the typing option.",
+  "Agendamento requer tarefas de envio com destinatários definidos e sem menu.": "Scheduled profiles require sending tasks with specified recipients and no menu."
 }

@@ -125,7 +125,7 @@ object ArmazenamentoFluxos {
                     if (tipoAcao in setOf(MotorFluxo.TipoAcao.IMAGEM, MotorFluxo.TipoAcao.AUDIO, MotorFluxo.TipoAcao.VIDEO)) {
                         require(token.matches(conteudo) && File(midias(c), conteudo).isFile) { "Mídia privada não encontrada." }
                     }
-                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(a)))
+                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(a), "", LeitorFluxos.lerImagem(a)))
                 }
                 for (k in 0 until opcoesJson.length()) {
                     val o=opcoesJson.getJSONObject(k); opcoes.add(MotorFluxo.Opcao(texto(o,"resposta",200), texto(o,"destino",80), if (o.has("descricao")) texto(o,"descricao",200,false) else ""))
@@ -142,7 +142,7 @@ object ArmazenamentoFluxos {
             if(tipo==MotorFluxo.TipoEvento.HORARIO) {
                 val inicial=fluxo.etapas[inicio]!!
                 require(etapas.size==1 && inicial.opcoes.isEmpty() && inicial.acoes.isNotEmpty()) { "Agendamento requer tarefas sem atendimento." }
-                require(inicial.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de texto com destinatários definidos." }
+                require(inicial.acoes.all { (it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.imagem!=null)) && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de envio com destinatários definidos." }
             }
         }
     }
@@ -152,6 +152,7 @@ object ArmazenamentoFluxos {
         require(uri.scheme == "content" && mimeEsperado in setOf("image", "audio", "video"))
         val mime = c.contentResolver.getType(uri).orEmpty().lowercase(java.util.Locale.ROOT)
         require(mime.startsWith("$mimeEsperado/")) { "Tipo de arquivo não corresponde à ação." }
+        if (mimeEsperado=="image") require(mime in setOf("image/jpeg", "image/png")) { "Selecione uma imagem PNG ou JPEG." }
         val dir=midias(c); check(dir.isDirectory || dir.mkdirs())
         val id=UUID.randomUUID().toString().replace("-", ""); val destino=File(dir,id); val temporario=File(dir,".$id.tmp")
         try {

@@ -25,7 +25,13 @@ object DespachanteFluxos {
             MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO -> {
                 val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); require(f.length() in 1..(25L*1024*1024))
                 val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";else->"video" }
-                body.put("${campo}_path",Base64.encodeToString(f.readBytes(),Base64.NO_WRAP)); "/send/json/$campo"
+                body.put("${campo}_path",Base64.encodeToString(f.readBytes(),Base64.NO_WRAP))
+                acao.imagem?.let { im ->
+                    if(im.legenda.isNotBlank()) body.put("caption",im.legenda)
+                    body.put("view_once",im.visualizacaoUnica).put("compress",im.comprimir)
+                    acao.tarefaTexto?.let { t -> body.put("duration",t.duracaoSegundos).put("is_forwarded",t.encaminhada) }
+                }
+                "/send/json/$campo"
             }
             else -> error("Ação não suportada.")
         }

@@ -132,7 +132,7 @@ object GerenciadorFluxos {
             check(etapa.opcoes.isEmpty() && etapa.acoes.isNotEmpty())
             for(acao in etapa.acoes) {
                 val tarefa=acao.tarefaTexto ?: error("Destinatário ausente")
-                check(acao.tipo==MotorFluxo.TipoAcao.TEXTO && tarefa.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO)
+                check((acao.tipo==MotorFluxo.TipoAcao.TEXTO || (acao.tipo==MotorFluxo.TipoAcao.IMAGEM && acao.imagem!=null)) && tarefa.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO)
                 for(destino in tarefa.resolver(null)) {
                     val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==id && it.fluxo.ativo && it.textoSomente() && it.revisao==rev }
                     check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false))
