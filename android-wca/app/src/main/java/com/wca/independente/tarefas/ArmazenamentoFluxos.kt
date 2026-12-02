@@ -130,6 +130,8 @@ object ArmazenamentoFluxos {
                 val hora=texto(f,"horaAgendada",5);require(hora.matches(Regex("[0-2][0-9]:[0-5][0-9]")));java.time.LocalTime.parse(hora)
                 val dias=array(f,"diasAgendamento",7);val vistos=HashSet<Int>()
                 for(n in 0 until dias.length()) { val x=dias.opt(n);require(x is Int && x in 1..7 && vistos.add(x)) }
+                val intervalo=f.opt("intervaloAgendamento");require(intervalo==null || intervalo is Int && intervalo in 1..720) { "Informe repetição de 1 a 720 minutos." }
+                if(intervalo is Int) { val fim=f.optString("horaFimAgendamento","");require(fim.matches(Regex("[0-2][0-9]:[0-5][0-9]")) && fim.length<=5) { "Informe o término da repetição." };require(java.time.LocalTime.parse(fim).isAfter(java.time.LocalTime.parse(hora))) { "O término precisa ser depois do início." } }
             }
             val comp = MotorFluxo.Comparacao.valueOf(texto(f, "comparacao", 20))
             val gatilho = texto(f, "gatilho", 1000, false); val inicio = texto(f, "inicio", 80)

@@ -26,6 +26,16 @@ class SegurancaTarefasTest(unittest.TestCase):
   self.assertIn("estado='BLOQUEADO' WHERE estado='EXECUTANDO'",banco)
   self.assertIn("#app",(ROOT/"java/com/wca/independente/IdiomaWca.kt").read_text())
 
+ def test_agendamento_com_repeticao_em_janela(self):
+  agenda=(ROOT/"java/com/wca/independente/tarefas/AgendaAndroid.kt").read_text()
+  for v in ('intervaloAgendamento','horaFimAgendamento','proximaHorarios','intervalo in 1..720','plusMinutes(intervalo.toLong())'):
+   self.assertIn(v,agenda)
+  storage=(ROOT/"java/com/wca/independente/tarefas/ArmazenamentoFluxos.kt").read_text()
+  for v in ('intervaloAgendamento','horaFimAgendamento','Informe repetição de 1 a 720 minutos.','Informe o término da repetição.','O término precisa ser depois do início.'):
+   self.assertIn(v,storage)
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ('Repetir a cada (minutos)','Repetir até','repeat-end','trigger-add-row','.trigger-tabs{display:flex','.trigger-tab.active{background:#285f36'):
+   self.assertIn(v,editor)
  def test_aba_integrada_e_catalogo_restrito(self):
   main=(ROOT/"java/com/wca/independente/MainActivity.kt").read_text()
   self.assertIn("card.addView(tarefasPanel",main)

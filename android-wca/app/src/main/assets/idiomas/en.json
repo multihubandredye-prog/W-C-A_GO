@@ -994,5 +994,11 @@
  "qualquer arquivo": "any file",
  "qualquer formato": "any format",
  "todos os dias": "every day",
- "Áudios e mensagens de voz, com filtro de formato": "Received audios and voice messages, with format filter"
+ "Áudios e mensagens de voz, com filtro de formato": "Received audios and voice messages, with format filter",
+ "Repetir a cada (minutos)": "Repeat every (minutes)",
+ "Repetir até": "Repeat until",
+ "Informe repetição de 1 a 720 minutos.": "Enter a repeat interval from 1 to 720 minutes.",
+ "Informe o término da repetição.": "Enter the repeat end time.",
+ "O término precisa ser depois do início.": "The end must be after the start.",
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Without repetition the message is sent once; with repetition, every X minutes until the end."
 }

@@ -994,5 +994,11 @@
  "qualquer arquivo": "любой файл",
  "qualquer formato": "любой формат",
  "todos os dias": "каждый день",
- "Áudios e mensagens de voz, com filtro de formato": "Полученные аудио и голосовые сообщения, с фильтром формата"
+ "Áudios e mensagens de voz, com filtro de formato": "Полученные аудио и голосовые сообщения, с фильтром формата",
+ "Repetir a cada (minutos)": "Повторять каждые (минут)",
+ "Repetir até": "Повторять до",
+ "Informe repetição de 1 a 720 minutos.": "Укажите повтор от 1 до 720 минут.",
+ "Informe o término da repetição.": "Укажите время окончания повтора.",
+ "O término precisa ser depois do início.": "Окончание должно быть позже начала.",
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Без повтора отправка происходит один раз; с повтором — каждые X минут до окончания."
 }

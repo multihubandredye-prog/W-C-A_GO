@@ -28,7 +28,15 @@ object AgendaAndroid {
             val offsets=zona.rules.getValidOffsets(local)
             if(offsets.isEmpty()) null else local.toInstant(offsets[0]).takeIf { it.isAfter(agora) }
         } else {
-            require(modo=="SEMANAL");val dias=f.getJSONArray("diasAgendamento");AgendaSemanal.proxima(agora,zona,hora,(0 until dias.length()).map { dias.getInt(it) }.toSet())
+            require(modo=="SEMANAL");val diasRaw=f.getJSONArray("diasAgendamento");val dias=(0 until diasRaw.length()).map { diasRaw.getInt(it) }.toSet()
+            val intervalo=f.optInt("intervaloAgendamento",0);val fimTxt=f.optString("horaFimAgendamento","")
+            val fim=if(fimTxt.matches(Regex("[0-2][0-9]:[0-5][0-9]"))) LocalTime.parse(fimTxt) else null
+            if(intervalo in 1..720 && fim!=null && fim.isAfter(hora)) {
+                val slots=mutableListOf<LocalTime>();var t=hora
+                while(!t.isAfter(fim)) { slots.add(t);t=t.plusMinutes(intervalo.toLong()) }
+                return AgendaSemanal.proximaHorarios(agora,zona,slots,dias)
+            }
+            return AgendaSemanal.proxima(agora,zona,hora,dias)
         }
     }
     @Synchronized fun replanejar(c:Context) {

@@ -994,5 +994,11 @@
  "qualquer arquivo": "qualquer arquivo",
  "qualquer formato": "qualquer formato",
  "todos os dias": "todos os dias",
- "Áudios e mensagens de voz, com filtro de formato": "Áudios e mensagens de voz, com filtro de formato"
+ "Áudios e mensagens de voz, com filtro de formato": "Áudios e mensagens de voz, com filtro de formato",
+ "Repetir a cada (minutos)": "Repetir a cada (minutos)",
+ "Repetir até": "Repetir até",
+ "Informe repetição de 1 a 720 minutos.": "Informe repetição de 1 a 720 minutos.",
+ "Informe o término da repetição.": "Informe o término da repetição.",
+ "O término precisa ser depois do início.": "O término precisa ser depois do início.",
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término."
 }

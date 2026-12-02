@@ -994,5 +994,11 @@
  "qualquer arquivo": "n’importe quel fichier",
  "qualquer formato": "n’importe quel format",
  "todos os dias": "tous les jours",
- "Áudios e mensagens de voz, com filtro de formato": "Audios et messages vocaux reçus, avec filtre de format"
+ "Áudios e mensagens de voz, com filtro de formato": "Audios et messages vocaux reçus, avec filtre de format",
+ "Repetir a cada (minutos)": "Répéter toutes les (minutes)",
+ "Repetir até": "Répéter jusqu’à",
+ "Informe repetição de 1 a 720 minutos.": "Saisissez une répétition de 1 à 720 minutes.",
+ "Informe o término da repetição.": "Saisissez la fin de la répétition.",
+ "O término precisa ser depois do início.": "La fin doit être après le début.",
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Sans répétition, l’envoi a lieu une fois ; avec répétition, toutes les X minutes jusqu’à la fin."
 }

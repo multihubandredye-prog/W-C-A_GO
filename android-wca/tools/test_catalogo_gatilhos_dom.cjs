@@ -8,6 +8,9 @@ assert(![...w.document.querySelectorAll('.catalog-item strong')].some(x=>x.textC
 [...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Imagem').click();
 assert.deepEqual([...w.eval('atual.gatilhos.map(g=>g.tipo)')],['TEXTO','IMAGEM']);
 assert.equal(w.document.querySelectorAll('.trigger-tab').length,2);
+const linhaAdd=w.document.querySelector('.trigger-add-row');assert(linhaAdd);
+assert.equal(linhaAdd.firstElementChild.textContent,'+ ADICIONAR GATILHO');
+assert.equal(linhaAdd.lastElementChild.className,'help');
 let chips=[...w.document.querySelectorAll('.trigger-card')][1].querySelectorAll('.format-chip');
 assert.equal(chips.length,4);chips[1].click();chips=([...w.document.querySelectorAll('.trigger-card')][1].querySelectorAll('.format-chip'));
 assert.equal(chips[1].getAttribute('aria-pressed'),'true');assert.deepEqual([...w.eval('atual.gatilhos[1].formatos')],['.png']);
