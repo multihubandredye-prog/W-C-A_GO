@@ -927,5 +927,7 @@
   "Ordem de menu inválida": "Invalid menu order",
   "Digitação exige legenda em cada imagem.": "Typing requires a caption for each image.",
   "Imagem inválida": "Invalid image",
-  "VER MAPA": "VIEW MAP"
+  "VER MAPA": "VIEW MAP",
+  "Usar a mesma legenda em todas as imagens": "Use the same caption for all images",
+  "Legenda para todas as imagens": "Caption for all images"
 }

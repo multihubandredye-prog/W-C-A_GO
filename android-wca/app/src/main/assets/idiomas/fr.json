@@ -927,5 +927,7 @@
   "Ordem de menu inválida": "Ordre du menu invalide",
   "Digitação exige legenda em cada imagem.": "La saisie nécessite une légende pour chaque image.",
   "Imagem inválida": "Image invalide",
-  "VER MAPA": "VOIR LA CARTE"
+  "VER MAPA": "VOIR LA CARTE",
+  "Usar a mesma legenda em todas as imagens": "Utiliser la même légende pour toutes les images",
+  "Legenda para todas as imagens": "Légende pour toutes les images"
 }

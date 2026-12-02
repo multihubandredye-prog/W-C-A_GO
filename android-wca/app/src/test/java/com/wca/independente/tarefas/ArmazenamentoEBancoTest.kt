@@ -174,6 +174,14 @@ class ArmazenamentoEBancoTest {
         }
         GerenciadorFluxos.processar(c,evento("teste-ordem",chat="5581888888888@s.whatsapp.net",autor="5581888888888@s.whatsapp.net"),fake,0)
         assertEquals(listOf("1 — Continuar","Primeira","Segunda"),saidas)
+        a.getJSONObject("tarefaImagem").put("usarLegendaComum",true).put("legendaComum","Compartilhada")
+        a.getJSONObject("tarefaTexto").put("digitando",1)
+        imagens.getJSONObject(1).put("legenda","")
+        ArmazenamentoFluxos.salvar(c,j.toString())
+        val carregadas=LeitorFluxos.ler(c).single().fluxo.etapas["inicio"]!!.acoes
+        assertEquals(listOf("Compartilhada","Compartilhada"),carregadas.map { it.imagem.legenda })
+        a.getJSONObject("tarefaImagem").put("legendaComum","")
+        try { ArmazenamentoFluxos.salvar(c,j.toString()); fail("Digitação exige legenda comum") } catch (_: IllegalArgumentException) {}
     }
     @Test fun reservaPersistenteBloqueiaEcoAntesDaConfirmacaoEEmFalha() {
         val b=BancoTarefas(c);val db=b.writableDatabase

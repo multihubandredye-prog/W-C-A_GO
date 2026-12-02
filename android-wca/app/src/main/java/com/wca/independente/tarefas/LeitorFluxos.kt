@@ -34,6 +34,8 @@ object LeitorFluxos {
         require(a.getString("tipo")=="IMAGEM" && a.opt("tarefaImagem") is JSONObject)
         val im=a.getJSONObject("tarefaImagem")
         require(im.opt("legenda") is String && im.opt("visualizacaoUnica") is Boolean && im.opt("comprimir") is Boolean)
+        require(!im.has("usarLegendaComum") || im.opt("usarLegendaComum") is Boolean)
+        if (im.optBoolean("usarLegendaComum",false)) require(im.opt("legendaComum") is String && im.getString("legendaComum").length <= 5000)
         return MotorFluxo.Imagem(im.getString("legenda"),im.getBoolean("visualizacaoUnica"),im.getBoolean("comprimir"))
     }
     fun ler(c: Context): List<Config> {
@@ -49,12 +51,13 @@ object LeitorFluxos {
                     if(k<posicaoSalva) posicaoExpandida+=imagens?.length() ?: 1
                     if(imagens!=null) {
                         for(z in 0 until imagens.length()) {
-                            val item=imagens.getJSONObject(z);val copia=JSONObject(a.toString());copia.put("conteudo",item.getString("token"));copia.getJSONObject("tarefaImagem").put("legenda",item.getString("legenda"))
+                            val item=imagens.getJSONObject(z);val copia=JSONObject(a.toString());copia.put("conteudo",item.getString("token"));copia.getJSONObject("tarefaImagem").put("legenda",if(im.optBoolean("usarLegendaComum",false)) im.getString("legendaComum") else item.getString("legenda"))
                             val opts=copia.getJSONArray("opcoes")
                             acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.IMAGEM,copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia)))
                         }
                     } else {
-                        val opts=a.getJSONArray("opcoes");acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(a.getString("tipo")),a.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(a),"",lerImagem(a)))
+                        val copia=if(im?.optBoolean("usarLegendaComum",false)==true) JSONObject(a.toString()).also { it.getJSONObject("tarefaImagem").put("legenda",im.getString("legendaComum")) } else a
+                        val opts=copia.getJSONArray("opcoes");acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(copia.getString("tipo")),copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia)))
                     }
                 }
                 val opcoes=(0 until oo.length()).map { k -> val o=oo.getJSONObject(k);MotorFluxo.Opcao(o.getString("resposta"),o.getString("destino"),o.optString("descricao","")) }

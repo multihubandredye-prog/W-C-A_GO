@@ -131,12 +131,14 @@ object ArmazenamentoFluxos {
                         val imagens=a.getJSONObject("tarefaImagem").getJSONArray("imagens");require(imagens.length() in 1..30)
                         for (z in 0 until imagens.length()) {
                             val item=imagens.getJSONObject(z);val idImagem=texto(item,"token",32);val legenda=texto(item,"legenda",5000,false)
-                            if(a.getJSONObject("tarefaTexto").getInt("digitando")>0) require(legenda.isNotBlank()) { "Digitação exige legenda em cada imagem." }
+                            val im=a.getJSONObject("tarefaImagem");val efetiva=if(im.optBoolean("usarLegendaComum",false)) texto(im,"legendaComum",5000,false) else legenda
+                            if(a.getJSONObject("tarefaTexto").getInt("digitando")>0) require(efetiva.isNotBlank()) { "Digitação exige legenda em cada imagem." }
                             require(token.matches(idImagem) && File(midias(c),idImagem).isFile)
                         }
                         require(imagens.getJSONObject(0).getString("token")==conteudo)
                     }
-                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(a), "", LeitorFluxos.lerImagem(a)))
+                    val paraValidar=if(a.optJSONObject("tarefaImagem")?.optBoolean("usarLegendaComum",false)==true) JSONObject(a.toString()).also { copia -> copia.getJSONObject("tarefaImagem").put("legenda",a.getJSONObject("tarefaImagem").getString("legendaComum")) } else a
+                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar)))
                 }
                 for (k in 0 until opcoesJson.length()) {
                     val o=opcoesJson.getJSONObject(k); opcoes.add(MotorFluxo.Opcao(texto(o,"resposta",200), texto(o,"destino",80), if (o.has("descricao")) texto(o,"descricao",200,false) else ""))

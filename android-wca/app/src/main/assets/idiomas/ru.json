@@ -927,5 +927,7 @@
   "Ordem de menu inválida": "Недопустимый порядок меню",
   "Digitação exige legenda em cada imagem.": "Для индикатора набора нужна подпись к каждому изображению.",
   "Imagem inválida": "Недопустимое изображение",
-  "VER MAPA": "СМОТРЕТЬ КАРТУ"
+  "VER MAPA": "СМОТРЕТЬ КАРТУ",
+  "Usar a mesma legenda em todas as imagens": "Использовать одну подпись для всех изображений",
+  "Legenda para todas as imagens": "Подпись для всех изображений"
 }
