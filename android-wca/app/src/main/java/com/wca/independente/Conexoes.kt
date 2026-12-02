@@ -124,8 +124,9 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
                         setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,0,dp(8),0)
                         maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                     }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                    // LED de estado monocromático.
                     nameRow.addView(TextView(activity).apply {
-                        text = if (label == "CONECTADO") "● " + IdiomaWca.t(activity, "ONLINE") // LED de estado monocromático else IdiomaWca.t(activity, label); textSize = 10f; setTypeface(null, android.graphics.Typeface.BOLD)
+                        text = if (label == "CONECTADO") "● " + IdiomaWca.t(activity, "ONLINE") else IdiomaWca.t(activity, label); textSize = 10f; setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(if (label == "CONECTADO") 0xffb5fb2a.toInt() else 0xffb3c1c8.toInt()); setPadding(dp(7),dp(3),dp(7),dp(3))
                         background = surface(0xff172813.toInt(), 0xff31451f.toInt())
                     })

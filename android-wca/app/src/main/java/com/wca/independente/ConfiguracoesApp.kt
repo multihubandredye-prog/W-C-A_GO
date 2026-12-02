@@ -41,7 +41,8 @@ object ConfiguracoesApp {
                     isClickable=true;isFocusable=true;contentDescription=t(tema.nome)+(if(selecionado) ", "+t("Selecionado") else "")
                     setOnClickListener { if(TemaWca.selecionado(activity)!=tema.id) { TemaWca.definir(activity,tema.id);visualAlterado=true;dialog.dismiss() } }
                 }
-                card.addView(TextView(activity).apply { text=(if(selecionado) "✓  " else "")+t(tema.nome) // marca de seleção monocromática;textSize=13f;maxLines=1;setTypeface(null,if(selecionado)Typeface.BOLD else Typeface.NORMAL);setTextColor(if(selecionado)p.acento else p.texto) })
+                // Marca de seleção monocromática.
+                card.addView(TextView(activity).apply { text=(if(selecionado) "✓  " else "")+t(tema.nome);textSize=13f;maxLines=1;setTypeface(null,if(selecionado)Typeface.BOLD else Typeface.NORMAL);setTextColor(if(selecionado)p.acento else p.texto) })
                 val swatches=LinearLayout(activity).apply { orientation=LinearLayout.HORIZONTAL;setPadding(0,dp(7),0,0) }
                 listOf(tema.bg,tema.superficie,tema.interno,tema.acento).forEach { cor ->
                     swatches.addView(View(activity).apply { background=shape(cor,tema.borda) },LinearLayout.LayoutParams(0,dp(16),1f).apply { marginEnd=dp(3) })
