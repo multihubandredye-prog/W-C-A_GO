@@ -46,9 +46,13 @@ class SegurancaTarefasTest(unittest.TestCase):
    self.assertIn(v,storage)
   self.assertIn('intervaloFaixaMin',(ROOT/"java/com/wca/independente/tarefas/LeitorFluxos.kt").read_text())
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
-  for v in ('ivFaixaOk','resumo-faixa','refrescarResumoFaixa','Minutos','Horas','.trigger-head .stage-toggle{gap:'):
+  for v in ('ivFaixaOk','resumo-faixa','refrescarResumoFaixa','Minutos','Horas','.trigger-head .stage-toggle{gap:','unit-toggle','field-row','white-space:normal','repetirContas','Conectando…'):
    self.assertIn(v,editor)
   self.assertNotIn('AGENDAMENTO',editor)
+  self.assertNotIn('unit-tabs',editor)
+  catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
+  for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
+   self.assertIn(v,catalogo)
  def test_aba_integrada_e_catalogo_restrito(self):
   main=(ROOT/"java/com/wca/independente/MainActivity.kt").read_text()
   self.assertIn("card.addView(tarefasPanel",main)

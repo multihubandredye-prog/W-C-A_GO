@@ -1008,5 +1008,9 @@
  "min": "min",
  "h": "h",
  "Informe a repetição de 1 a 1440 minutos.": "Enter a repeat interval from 1 to 1440 minutes.",
- "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "With Repeat every, the first block is sent on its own at the window times, to the recipients set in the tasks."
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "With Repeat every, the first block is sent on its own at the window times, to the recipients set in the tasks. Tap the unit to switch between hours and minutes. With equal start and end, one send per day.",
+ "m": "m",
+ "Hora em que a janela começa. Sem dias marcados: todos os dias.": "Time when the window starts. With no days marked: every day.",
+ "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Time when the window ends. Past midnight, the start day counts.",
+ "Conectando…": "Connecting…"
 }

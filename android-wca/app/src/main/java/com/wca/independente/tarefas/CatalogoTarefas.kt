@@ -11,8 +11,12 @@ object CatalogoTarefas {
             val d=dispositivos.optJSONObject(i) ?: continue
             val conta=d.optString("jid").substringBefore('@').substringBefore(':')
             val id=d.optString("id")
-            if (d.optString("state").equals("logged_in",true) && conta.matches(Regex("[0-9]{5,20}")) && id.isNotBlank() && vistos.add(id))
-                saida.put(JSONObject().put("conta",conta).put("dispositivo",id).put("nome",d.optString("display_name").ifBlank { conta }))
+            if (id.isBlank() || !vistos.add(id)) continue
+            val estado=d.optString("state")
+            if (estado.equals("logged_in",true) && conta.matches(Regex("[0-9]{5,20}")))
+                saida.put(JSONObject().put("conta",conta).put("dispositivo",id).put("nome",d.optString("display_name").ifBlank { conta }).put("estado","CONECTADO"))
+            else if (estado.equals("connected",true) || estado.equals("connecting",true))
+                saida.put(JSONObject().put("conta",conta).put("dispositivo",id).put("nome",d.optString("display_name").ifBlank { id }).put("estado","CONECTANDO"))
         }
         return saida
     }

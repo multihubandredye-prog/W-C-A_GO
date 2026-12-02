@@ -100,3 +100,8 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - O catálogo de gatilhos oferece apenas "Faixa de horário" para tempo: "Horário marcado" saiu das opções de criação. Perfis antigos de horário marcado continuam carregando e executando, e podem migrar para gatilhos de mensagem pelo botão do editor.
 - A faixa ganhou "A cada", com valor e unidade (minutos/horas) no estilo do Tasker: marcada, o bloco inicial é enviado sozinho a cada intervalo dentro da janela, nos dias escolhidos, para os destinatários definidos nas tarefas; desmarcada, a faixa só restringe os gatilhos de mensagem. Início igual ao fim representa um envio por dia; o término é exclusivo e janelas que passam da meia-noite valem pelo dia de início.
 - O resumo do cabeçalho da faixa atualiza em tempo real ao editar horas e dias, com espaçamento e alinhamento corrigidos. Avisos antigos da barra de estado são limpos ao adicionar gatilhos pelo catálogo.
+
+### Prévia dev95 — unidade alternada, ajudas por campo e contas em conexão
+- O seletor de unidade do "A cada" virou um botão único com abreviação (h/m): cada toque alterna a unidade mantendo o valor, com a unidade à esquerda e os dígitos à direita. A ajuda da fileira explica a alternância.
+- O resumo da faixa quebra linha em vez de cortar o texto; o rótulo do cabeçalho ganhou mais respiro do ícone. Início e Fim têm ajuda própria à direita de cada caixa; a ajuda do "A cada" fica na fileira, não mais solta abaixo.
+- A lista de contas mostra aparelhos em conexão (desabilitados, com "Conectando…") em vez de lista vazia, e tenta atualizar sozinha por até 20 vezes a cada 3 segundos quando a lista está vazia, com erro ou com aparelhos conectando. O botão de atualizar reinicia a contagem.

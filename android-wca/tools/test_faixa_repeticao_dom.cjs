@@ -2,8 +2,8 @@ const assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('jsd
 const html=fs.readFileSync('android-wca/app/src/main/assets/tarefas-editor.html','utf8');
 const d=new JSDOM(html,{runScripts:'dangerously',beforeParse(w){w.scrollTo=()=>{};w.confirm=()=>true;w.FluxosBridge={carregar(){},salvar(){}}}}),w=d.window;
 const b=s=>[...w.document.querySelectorAll('button')].find(x=>x.textContent===s);
-// cabeçalho espaçado por CSS e resumo com gancho próprio
-for(const regra of ['.trigger-head strong{display:flex','.trigger-head .stage-toggle{gap:','.trigger-head .stage-toggle>span.muted{flex:'])assert(html.includes(regra),regra);
+// cabeçalho espaçado por CSS, resumo com quebra de linha e fileiras de campo
+for(const regra of ['.trigger-head strong{display:flex','.trigger-head .stage-toggle{gap:','.trigger-head .stage-toggle>span.muted{flex:','white-space:normal','.field-row{display:flex','.unit-toggle{','.account-row[disabled]'])assert(html.includes(regra),regra);
 w.iniciar();b('CRIAR PERFIL').click();
 b('+ ADICIONAR GATILHO').click();
 [...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Faixa de horário').click();
@@ -27,7 +27,13 @@ assert.equal(w.eval('atual.intervaloFaixaMin'),60);
 assert.match(resumo(),/a cada 1 h/);
 let num=w.document.querySelector('.repeat-row input[type=number]');
 assert.equal(num.value,'1');
-[...w.document.querySelectorAll('.unit-tabs .trigger-tab')].find(x=>x.textContent==='Minutos').click();
+// botão único alterna h/m; unidade à esquerda, dígitos à direita, ajuda na fileira
+let un=w.document.querySelector('.unit-toggle');
+assert.equal(un.textContent,'h');assert.equal(un.getAttribute('aria-label'),'Horas');
+assert.deepEqual([...w.document.querySelector('.repeat-row').children].map(x=>x.tagName),['LABEL','BUTTON','INPUT','DETAILS']);
+un.click();un=w.document.querySelector('.unit-toggle');
+assert.equal(un.textContent,'m');assert.equal(un.getAttribute('aria-label'),'Minutos');
+assert(w.document.querySelector('.repeat-row .help summary'));
 num=w.document.querySelector('.repeat-row input[type=number]');
 assert.equal(num.value,'1');assert.equal(w.eval('atual.intervaloFaixaMin'),1);
 num.value='90';num.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -42,6 +48,13 @@ assert.throws(()=>w.eval('validar(atual)'),/destinatários/);
 w.eval("atual.etapas[0].acoes.push({tipo:'TEXTO',conteudo:'Oi',opcoes:[],tarefaTexto:{destino:'USUARIOS',destinatarios:['5581999999999'],encaminhada:false,duracao:0,digitando:0}})");
 w.eval('validar(atual)');
 assert(w.eval('perfilTexto(atual)'));
+// Início/Fim com ajuda própria à direita; conta conectando desabilitada com estado
+assert.equal(w.document.querySelectorAll('.field-row').length,2);
+assert.equal(w.document.querySelectorAll('.field-row .help summary').length,2);
+w.eval("carregarContas(JSON.stringify([{conta:'5511',dispositivo:'d1',nome:'Eu',estado:'CONECTADO'},{conta:'',dispositivo:'d2',nome:'Linha 2',estado:'CONECTANDO'}]))");
+const rows=[...w.document.querySelectorAll('.account-row')];
+assert.equal(rows.length,2);assert.equal(rows[0].disabled,false);assert.equal(rows[1].disabled,true);
+assert.match(rows[1].textContent,/Conectando…/);
 // aviso antigo some ao adicionar gatilho
 w.eval("$('status').textContent='Escolha ao menos um gatilho.'");
 b('+ ADICIONAR GATILHO').click();

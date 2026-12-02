@@ -1008,5 +1008,9 @@
  "min": "min",
  "h": "h",
  "Informe a repetição de 1 a 1440 minutos.": "Inserisci una ripetizione da 1 a 1440 minuti.",
- "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "Con Ripeti ogni, il primo blocco viene inviato da solo negli orari della fascia, ai destinatari impostati nelle attività."
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "Con Ripeti ogni, il primo blocco viene inviato da solo negli orari della fascia, ai destinatari impostati nelle attività. Tocca l’unità per passare da ore a minuti. Con inizio uguale alla fine, un invio al giorno.",
+ "m": "m",
+ "Hora em que a janela começa. Sem dias marcados: todos os dias.": "Ora di inizio della fascia. Senza giorni selezionati: tutti i giorni.",
+ "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Ora di fine della fascia. Dopo la mezzanotte, vale il giorno di inizio.",
+ "Conectando…": "Connessione…"
 }

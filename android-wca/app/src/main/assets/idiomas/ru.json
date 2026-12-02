@@ -1008,5 +1008,9 @@
  "min": "мин",
  "h": "ч",
  "Informe a repetição de 1 a 1440 minutos.": "Укажите повтор от 1 до 1440 минут.",
- "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "При повторе первый блок отправляется сам по времени окна получателям, указанным в задачах."
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "При повторе первый блок отправляется сам по времени окна получателям, указанным в задачах. Коснитесь единицы, чтобы переключаться между часами и минутами. При совпадающих начале и конце — одна отправка в день.",
+ "m": "м",
+ "Hora em que a janela começa. Sem dias marcados: todos os dias.": "Время начала окна. Без отмеченных дней: каждый день.",
+ "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Время конца окна. После полуночи считается день начала.",
+ "Conectando…": "Подключение…"
 }

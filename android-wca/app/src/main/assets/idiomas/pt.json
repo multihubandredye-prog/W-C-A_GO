@@ -1008,5 +1008,9 @@
  "min": "min",
  "h": "h",
  "Informe a repetição de 1 a 1440 minutos.": "Informe a repetição de 1 a 1440 minutos.",
- "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas."
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas. Toque na unidade para alternar entre horas e minutos. Com início igual ao fim, um envio por dia.",
+ "m": "m",
+ "Hora em que a janela começa. Sem dias marcados: todos os dias.": "Hora em que a janela começa. Sem dias marcados: todos os dias.",
+ "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.",
+ "Conectando…": "Conectando…"
 }
