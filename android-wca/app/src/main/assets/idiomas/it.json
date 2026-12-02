@@ -888,5 +888,7 @@
   "Cada bloco aceita apenas uma enquete.": "Ogni blocco accetta solo un sondaggio.",
   "As respostas do bloco devem corresponder às opções da enquete.": "Le risposte del blocco devono corrispondere alle opzioni del sondaggio.",
   "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Disattivare la conversazione? I blocchi aggiuntivi e le opzioni verranno rimossi al salvataggio.",
-  "Descrição da resposta": "Descrizione della risposta"
+  "Descrição da resposta": "Descrizione della risposta",
+  "Tarefa ": "Attività ",
+  "REMOVER TAREFA": "RIMUOVI ATTIVITÀ"
 }

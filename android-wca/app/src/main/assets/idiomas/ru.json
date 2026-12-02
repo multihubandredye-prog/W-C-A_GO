@@ -888,5 +888,7 @@
   "Cada bloco aceita apenas uma enquete.": "На каждом блоке допускается только один опрос.",
   "As respostas do bloco devem corresponder às opções da enquete.": "Ответы на блоке должны соответствовать вариантам опроса.",
   "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Отключить диалог? Дополнительные блоки и варианты будут удалены при сохранении.",
-  "Descrição da resposta": "Описание ответа"
+  "Descrição da resposta": "Описание ответа",
+  "Tarefa ": "Задача ",
+  "REMOVER TAREFA": "УДАЛИТЬ ЗАДАЧУ"
 }

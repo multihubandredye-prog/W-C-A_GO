@@ -888,5 +888,7 @@
   "Cada bloco aceita apenas uma enquete.": "Each block accepts only one poll.",
   "As respostas do bloco devem corresponder às opções da enquete.": "The answers for the block must match the poll options.",
   "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Disable conversation mode? Extra blocks and options will be removed when saved.",
-  "Descrição da resposta": "Response description"
+  "Descrição da resposta": "Response description",
+  "Tarefa ": "Task ",
+  "REMOVER TAREFA": "REMOVE TASK"
 }
