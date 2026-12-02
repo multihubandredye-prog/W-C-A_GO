@@ -71,7 +71,7 @@ class ConexoesTest(unittest.TestCase):
     def test_premium_crown_and_stars(self):
         s=(BASE/'java/com/wca/independente/BoasVindasPremium.kt').read_text()
         p=(BASE/'java/com/wca/independente/Premium.kt').read_text()
-        for v in ('2.5', '1.6', '✦', '✧', '👑'):
+        for v in ('2.5', '1.6', 'drawPath(coroa', 'drawCircle', 'Path()'):
             self.assertIn(v, s)
         self.assertNotIn('${license.origem}', p)
     def test_toast_uses_confirmed_status_and_no_duplicate_notice(self):
@@ -192,7 +192,14 @@ class ConexoesTest(unittest.TestCase):
             self.assertIn(v,review)
         for v in ('SEU NÚMERO PRINCIPAL', 'será enviado ao serviço de avaliações', 'PUBLICAR AVALIAÇÃO', 'EXCLUIR', 'EDITAR'):
             self.assertIn(v,html)
-        self.assertNotIn('innerHTML',html)
+        for v in ('SVG_ESTRELA', 'SVG_CORACAO', '<span class="ponto"'):
+            self.assertIn(v,html)
+        self.assertNotIn('noticia.innerHTML',html)
+        self.assertNotIn('msg.innerHTML',html)
+        self.assertNotIn('review.innerHTML',html)
+        self.assertNotIn('r.text+',html)
+        self.assertNotIn('+r.text',html)
+        self.assertNotIn('user+',html)
     def test_review_reply_actions_and_pull_to_refresh(self):
         review=(BASE/'java/com/wca/independente/Avaliacoes.kt').read_text()
         html=(BASE/'assets/avaliacoes.html').read_text()

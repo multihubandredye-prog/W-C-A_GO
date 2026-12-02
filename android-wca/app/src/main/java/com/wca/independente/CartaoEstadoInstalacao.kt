@@ -45,12 +45,12 @@ class CartaoEstadoInstalacao(context: Context) : LinearLayout(context) {
             addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             return column to value
         }
-        val (apiCol, api) = row("⚡", "API WCA")
+        val (apiCol, api) = row("A", "API WCA")
         apiValor = api
         indicador = View(context).apply { background = shape(0xff8eb6bb.toInt(), 0xff8eb6bb.toInt(), 20); contentDescription = IdiomaWca.t(context, "Estado da API") }
         (apiCol.parent as LinearLayout).addView(indicador, LayoutParams(dp(9), dp(9)).apply { marginStart = dp(8) })
         addView(View(context).apply { setBackgroundColor(0xff25404a.toInt()) }, LayoutParams(LayoutParams.MATCH_PARENT, dp(1).coerceAtLeast(1)).apply { topMargin = dp(14); bottomMargin = dp(14) })
-        val (connectionCol, connection) = row("⌁", "CONEXÃO PRINCIPAL")
+        val (connectionCol, connection) = row("C", "CONEXÃO PRINCIPAL")
         conexaoValor = connection
         telefone = TextView(context).apply { textSize = 12f; setTextColor(0xff99b8ba.toInt()); setPadding(0, dp(4), 0, 0) }
         connectionCol.addView(telefone)

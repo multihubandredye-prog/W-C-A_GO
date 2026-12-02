@@ -285,7 +285,7 @@ class MainActivity : Activity() {
             setPadding((14*d).toInt(), 0, (10*d).toInt(), 0)
             background = GradientDrawable().apply { cornerRadius = 10*d; setColor(0xff050c12.toInt()); setStroke((1*d).toInt().coerceAtLeast(1), 0xff1d5064.toInt()) }
         }
-        caixaNome.addView(TextView(this).apply { text = "✦"; textSize = 18f; setTextColor(0xff81ac84.toInt()); setPadding(0, 0, (12*d).toInt(), 0) })
+        caixaNome.addView(TextView(this).apply { text = "•"; textSize = 18f; setTextColor(0xff81ac84.toInt()); setPadding(0, 0, (12*d).toInt(), 0) })
         primeiroNome = android.widget.EditText(this).apply {
             hint = IdiomaWca.t(this@MainActivity, "Opcional"); setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             textSize = 16f; setTextColor(0xffe7f3f2.toInt()); setHintTextColor(0xff6b8490.toInt())
@@ -717,7 +717,7 @@ class MainActivity : Activity() {
         atualizarPrimeiraTela()
         if (!missingInternet && !notificationsMissing && !batteryRestricted && !accessibilityMissing && !storageMissing) return
         permissionSection.addView(TextView(this).apply {
-            text = IdiomaWca.t(this@MainActivity, "⚠  PERMISSÕES NECESSÁRIAS"); textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()); setPadding(0, (18*resources.displayMetrics.density).toInt(), 0, (8*resources.displayMetrics.density).toInt())
+            text = IdiomaWca.t(this@MainActivity, "PERMISSÕES NECESSÁRIAS"); textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()); setPadding(0, (18*resources.displayMetrics.density).toInt(), 0, (8*resources.displayMetrics.density).toInt())
         })
         if (missingInternet) shortcut("CONFIGURAR INTERNET", "Acesso à internet não está disponível para o aplicativo.") {
             openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))

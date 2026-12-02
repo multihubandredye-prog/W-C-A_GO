@@ -1,6 +1,8 @@
 package com.wca.independente
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -29,7 +31,8 @@ class BotaoMenu(context: Context) : TextView(context) {
     }
     init {
         val d = density
-        text = "☰"; textSize = 23f; gravity = Gravity.CENTER; contentDescription = "Abrir menu"
+        text = ""; gravity = Gravity.CENTER; contentDescription = "Abrir menu"
+        minimumWidth = (44*d).toInt(); minimumHeight = (36*d).toInt()
         setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(0xff102116.toInt(), 0xffb5fb2a.toInt()))); setTypeface(null, Typeface.BOLD)
         setPadding((10*d).toInt(), (4*d).toInt(), (10*d).toInt(), (4*d).toInt())
         fun bg(color: Int, stroke: Int) = GradientDrawable().apply { cornerRadius = 12*d; setColor(color); setStroke((1.5f*d).toInt().coerceAtLeast(1), stroke) }
@@ -39,6 +42,13 @@ class BotaoMenu(context: Context) : TextView(context) {
         }
         isClickable = true; isFocusable = true
     }
+    private val linhas = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.4f * density; strokeCap = Paint.Cap.ROUND }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        linhas.color = if (isPressed) 0xff102116.toInt() else 0xffb5fb2a.toInt()
+        for (i in 0..2) { val y = height * (0.32f + 0.18f * i); canvas.drawLine(width * 0.28f, y, width * 0.72f, y, linhas) }
+    }
+    override fun drawableStateChanged() { super.drawableStateChanged(); invalidate() }
     private fun updateFrames() {
         val shouldRun = isAttachedToWindow && windowVisibility == View.VISIBLE && isShown
         if (shouldRun && !running) { running = true; startNanos = 0; Choreographer.getInstance().postFrameCallback(frames) }

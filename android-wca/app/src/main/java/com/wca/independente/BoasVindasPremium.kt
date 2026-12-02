@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.view.Choreographer
 import android.view.View
 import kotlin.math.sin
@@ -37,7 +38,10 @@ class BoasVindasPremium(context: Context) : View(context) {
         val cx = width / 2f
         paint.color = Color.rgb(255, 215, 0); paint.alpha = 255; paint.textSize = 22*density; paint.isFakeBoldText = false
         canvas.save(); canvas.rotate((sin(sec * 2 * Math.PI / 2.5) * 4).toFloat(), cx, 20*density)
-        canvas.drawText("👑", cx, 25*density - (sin(sec * 2 * Math.PI / 2.5) * 3*density).toFloat(), paint); canvas.restore()
+        val bob = (sin(sec * 2 * Math.PI / 2.5) * 3*density).toFloat()
+        val cw = 16*density; val ctop = 6*density - bob; val cbase = 20*density - bob
+        val coroa = Path().apply { moveTo(cx - cw, cbase); lineTo(cx - cw, ctop + 4*density); lineTo(cx - cw/2, ctop + 8*density); lineTo(cx - cw/4, ctop); lineTo(cx, ctop + 7*density); lineTo(cx + cw/4, ctop); lineTo(cx + cw/2, ctop + 8*density); lineTo(cx + cw, ctop + 4*density); lineTo(cx + cw, cbase); close() }
+        canvas.drawPath(coroa, paint); canvas.restore()
         paint.isFakeBoldText = true; paint.textSize = 19*density; paint.setShadowLayer(8*density, 0f, 0f, 0x99ffd700.toInt())
         val shown = if (nome.length <= 26) nome else nome.take(25) + "…"
         canvas.drawText(shown, cx, 58*density, paint); paint.clearShadowLayer(); paint.isFakeBoldText = false
@@ -48,7 +52,7 @@ class BoasVindasPremium(context: Context) : View(context) {
             val pulse = sin(Math.PI * phase / 1.6).toFloat().coerceIn(0f, 1f)
             paint.alpha = (255*pulse).toInt(); paint.textSize = (8 + 4*pulse)*density
             val x = cx + offsets[i] * (half + 10*density); val y = if (i == 0) 37*density else if (i == 1) 55*density else 70*density
-            canvas.drawText(if (i == 1) "✧" else "✦", x, y, paint)
+            canvas.drawCircle(x, y, (2.2f + 1.6f*pulse)*density, paint)
         }
         paint.alpha = 255
     }

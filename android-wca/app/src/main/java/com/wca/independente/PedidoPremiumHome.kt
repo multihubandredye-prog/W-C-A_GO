@@ -32,7 +32,7 @@ class PedidoPremiumHome(private val activity: Activity, private val abrir: () ->
     }
     private val info = TextView(activity).apply { textSize = 12f; setTextColor(0xffd0ded2.toInt()); setLineSpacing(2*d, 1f) }
     init {
-        view.addView(TextView(activity).apply { text = IdiomaWca.t(activity, "◷  Pedido Premium pendente"); textSize = 14f; setTextColor(0xffe9d35e.toInt()); setTypeface(null, Typeface.BOLD) })
+        view.addView(TextView(activity).apply { text = IdiomaWca.t(activity, "Pedido Premium pendente"); textSize = 14f; setTextColor(0xffe9d35e.toInt()); setTypeface(null, Typeface.BOLD) })
         view.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin=(8*d).toInt(); bottomMargin=(10*d).toInt() })
         view.addView(TextView(activity).apply {
             text=IdiomaWca.t(activity, "VER PEDIDO"); textSize=12f; gravity=Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(0xffc9f56d.toInt()); setPadding(0,(11*d).toInt(),0,(11*d).toInt())

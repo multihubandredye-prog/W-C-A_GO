@@ -51,6 +51,7 @@ class Avaliacoes(private val activity: Activity, private val worker: ExecutorSer
             val item = data.optJSONObject(i) ?: continue
             val raw = item.opt("note"); val note = when (raw) {
                 is Number -> raw.toInt()
+                // Notas antigas salvas como estrelas (compatibilidade de dados).
                 is String -> raw.toIntOrNull() ?: raw.count { it == '⭐' }
                 else -> 0
             }.coerceIn(0, 5)

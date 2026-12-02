@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('jsdom');let saved;
 const d=new JSDOM(fs.readFileSync('android-wca/app/src/main/assets/tarefas-editor.html','utf8'),{runScripts:'dangerously',beforeParse(w){w.scrollTo=()=>{};w.confirm=()=>true;w.FluxosBridge={carregar(){},salvar(s){saved=JSON.parse(s)}}}}),w=d.window;
 const b=s=>[...w.document.querySelectorAll('button')].find(x=>x.textContent===s);
-w.iniciar();b('CRIAR PERFIL').click();
+w.iniciar();assert(w.document.querySelector('.catalog-icon svg'));b('CRIAR PERFIL').click();assert(w.document.querySelector('.trigger-icon svg'));assert(b('+ ADICIONAR GATILHO').classList.contains('btn-gatilho'));assert(b('+ ADICIONAR TAREFA DE ENVIO').classList.contains('btn-tarefa'));
 // adiciona imagem e escolhe formatos
 b('+ ADICIONAR GATILHO').click();
 assert(![...w.document.querySelectorAll('.catalog-item strong')].some(x=>x.textContent==='Horário marcado'));
