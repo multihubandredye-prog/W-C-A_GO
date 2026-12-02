@@ -887,5 +887,6 @@
   "Confira as opções e seus destinos; não repita respostas no mesmo bloco.": "Check the options and their destinations; do not repeat answers in the same block.",
   "Cada bloco aceita apenas uma enquete.": "Each block accepts only one poll.",
   "As respostas do bloco devem corresponder às opções da enquete.": "The answers for the block must match the poll options.",
-  "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Disable conversation mode? Extra blocks and options will be removed when saved."
+  "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Disable conversation mode? Extra blocks and options will be removed when saved.",
+  "Descrição da resposta": "Response description"
 }

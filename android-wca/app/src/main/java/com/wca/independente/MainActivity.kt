@@ -287,7 +287,7 @@ class MainActivity : Activity() {
         }
         caixaNome.addView(TextView(this).apply { text = "✦"; textSize = 18f; setTextColor(0xff81ac84.toInt()); setPadding(0, 0, (12*d).toInt(), 0) })
         primeiroNome = android.widget.EditText(this).apply {
-            hint = IdiomaWca.t(this@MainActivity, "Ex: Meu WhatsApp"); setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            hint = IdiomaWca.t(this@MainActivity, "Opcional"); setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             textSize = 16f; setTextColor(0xffe7f3f2.toInt()); setHintTextColor(0xff6b8490.toInt())
             background = null; setPadding(0, (13*d).toInt(), 0, (13*d).toInt()); filters = arrayOf(android.text.InputFilter.LengthFilter(80))
         }
