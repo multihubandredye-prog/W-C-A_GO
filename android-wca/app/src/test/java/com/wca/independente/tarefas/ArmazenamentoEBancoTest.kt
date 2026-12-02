@@ -156,6 +156,25 @@ class ArmazenamentoEBancoTest {
         a.getJSONObject("tarefaImagem").put("legenda","");a.getJSONObject("tarefaTexto").put("digitando",3)
         try { ArmazenamentoFluxos.salvar(c,j.toString());fail("digitando sem legenda") } catch (_:IllegalArgumentException) {}
     }
+    @Test fun menuAntesDeImagensMantemOrdemLegendasEDestino() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true).put("atendimento",true)
+        val e=f.getJSONArray("etapas").getJSONObject(0);e.put("mostrarMenu",true).put("posicaoMenu",0)
+        e.getJSONArray("opcoes").put(JSONObject().put("resposta","1").put("descricao","Continuar").put("destino","inicio"))
+        val a=e.getJSONArray("acoes").getJSONObject(0);val dir=c.filesDir.resolve("tarefas/midias");dir.mkdirs();val a1="a".repeat(32);val a2="b".repeat(32);dir.resolve(a1).writeBytes(byteArrayOf(1));dir.resolve(a2).writeBytes(byteArrayOf(2))
+        val imagens=JSONArray().put(JSONObject().put("token",a1).put("legenda","Primeira")).put(JSONObject().put("token",a2).put("legenda","Segunda"))
+        a.put("tipo","IMAGEM").put("conteudo",a1).put("tarefaTexto",JSONObject().put("destino","CONVERSA_DO_EVENTO").put("destinatarios",JSONArray()).put("encaminhada",false).put("duracao",0).put("digitando",0))
+            .put("tarefaImagem",JSONObject().put("legenda","Primeira").put("visualizacaoUnica",false).put("comprimir",true).put("imagens",imagens))
+        ArmazenamentoFluxos.salvar(c,j.toString())
+        val saidas=mutableListOf<String>();val fake=object:GerenciadorFluxos.Transporte {
+            override fun verificar(c:Context,config:LeitorFluxos.Config) {}
+            override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String {
+                val body=DespachanteFluxos.montar(c,chat,acao).second
+                saidas.add(if(acao.tipo==MotorFluxo.TipoAcao.IMAGEM) body.getString("caption") else body.getString("message"));return "out-"+saidas.size
+            }
+        }
+        GerenciadorFluxos.processar(c,evento("teste-ordem",chat="5581888888888@s.whatsapp.net",autor="5581888888888@s.whatsapp.net"),fake,0)
+        assertEquals(listOf("1 — Continuar","Primeira","Segunda"),saidas)
+    }
     @Test fun reservaPersistenteBloqueiaEcoAntesDaConfirmacaoEEmFalha() {
         val b=BancoTarefas(c);val db=b.writableDatabase
         val e=MotorFluxo.Evento("5511999999999","123456789@g.us","5511999999999@s.whatsapp.net","id-enviado",MotorFluxo.Origem.GRUPO,MotorFluxo.TipoEvento.TEXTO,true,"oi",emptyList(),"")

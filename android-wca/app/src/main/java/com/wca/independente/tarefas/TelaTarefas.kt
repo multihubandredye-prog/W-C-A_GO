@@ -23,7 +23,7 @@ import java.util.concurrent.ExecutorService
 
 /** Editor local. A WebView não tem acesso direto à rede, arquivos ou URIs. */
 class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val worker: ExecutorService,
-                  private val escolher: (String, (Uri?) -> Unit) -> Unit,
+                  private val escolher: (String, (List<Uri>) -> Unit) -> Unit,
                   private val editorId: String? = null,
                   private val abrirPerfil: (String) -> Unit = {},
                   private val fecharEditor: (Boolean) -> Unit = {}) {
@@ -34,7 +34,7 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
     private var confirmacao: android.app.Dialog?=null
     private var resultadoConfirmacao: JsResult?=null
     private fun js(code: String) { main.post { if (!encerrada && !activity.isDestroyed && !activity.isFinishing) web.evaluateJavascript(code,null) } }
-    private fun erro(t: Throwable) = t.message?.take(240) ?: "Não foi possível concluir a operação."
+    private fun erro(t: Throwable) = IdiomaWca.t(activity, t.message?.take(240) ?: "Não foi possível concluir a operação.")
     private val bridge = object {
         @JavascriptInterface fun execucaoDisponivel(): Boolean = GerenciadorFluxos.disponivel()
         @JavascriptInterface fun carregar() {
@@ -115,15 +115,32 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
                     .onFailure { js("catalogoRecebido($requisicao,${JSONObject.quote(tipo)},'[]',${JSONObject.quote(erro(it))})") }
             }
         }
+        @JavascriptInterface fun miniatura(token: String) {
+            if (!token.matches(Regex("[a-f0-9]{32}")) || encerrada) return
+            consultas.execute {
+                runCatching {
+                    val file=ArmazenamentoFluxos.arquivoMidia(activity.applicationContext,token)
+                    val bounds=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
+                    android.graphics.BitmapFactory.decodeFile(file.absolutePath,bounds)
+                    require(bounds.outWidth>0 && bounds.outHeight>0)
+                    var sample=1;while(bounds.outWidth/sample>240 || bounds.outHeight/sample>240) sample*=2
+                    val bitmap=android.graphics.BitmapFactory.decodeFile(file.absolutePath,android.graphics.BitmapFactory.Options().apply { inSampleSize=sample }) ?: error("Imagem inválida")
+                    val output=java.io.ByteArrayOutputStream();bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,65,output);bitmap.recycle()
+                    android.util.Base64.encodeToString(output.toByteArray(),android.util.Base64.NO_WRAP)
+                }.onSuccess { js("miniaturaRecebida(${JSONObject.quote(token)},${JSONObject.quote(it)})") }
+            }
+        }
         @JavascriptInterface fun escolherMidia(tipo: String) {
             val mime=when(tipo){"IMAGEM"->"image";"AUDIO"->"audio";"VIDEO"->"video";else->return}
             main.post {
-                if (!encerrada && !activity.isDestroyed) escolher(mime) { uri ->
-                    if (uri==null) js("midiaRecebida('',${JSONObject.quote("Nenhuma mídia selecionada.")})")
+                if (!encerrada && !activity.isDestroyed) escolher(mime) { uris ->
+                    if (uris.isEmpty()) js("midiasRecebidas('[]',${JSONObject.quote("Nenhuma mídia selecionada.")})")
                     else worker.execute {
-                        runCatching { ArmazenamentoFluxos.importar(activity.applicationContext,uri,mime) }
-                            .onSuccess { js("midiaRecebida(${JSONObject.quote(it)},'')") }
-                            .onFailure { js("midiaRecebida('',${JSONObject.quote(erro(it))})") }
+                        val resultado=JSONArray();var erros=if(uris.size>30) 1 else 0
+                        for(uri in uris.take(30)) runCatching { ArmazenamentoFluxos.importar(activity.applicationContext,uri,mime) }
+                            .onSuccess { resultado.put(it) }.onFailure { erros++ }
+                        val msg=if(erros>0) "Algumas imagens não foram importadas. Escolha PNG ou JPEG de até 25 MB." else ""
+                        js("midiasRecebidas(${JSONObject.quote(resultado.toString())},${JSONObject.quote(msg)})")
                     }
                 }
             }

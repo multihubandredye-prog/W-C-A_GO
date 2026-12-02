@@ -86,7 +86,20 @@ object GerenciadorFluxos {
         try {
             transporte.verificar(c,config)
             var enquete=""
-            for (acao in next.acoes) {
+            fun enviarMenu() {
+                if (next.mostrarMenu && next.opcoes.isNotEmpty() && enquete.isEmpty()) {
+                val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
+                check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
+                val menu=next.opcoes.joinToString("\n") { o -> if (o.descricao.isBlank()) o.resposta else o.resposta + " — " + o.descricao }
+                val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
+                dbh.reservarEnvio(db,e.conta,e.conversa)
+                fase="ENVIO"
+                val idMenu=transporte.enviar(c,config,e.conversa,MotorFluxo.Acao(MotorFluxo.TipoAcao.TEXTO,menu,emptyList()));ultimaAcao=SystemClock.elapsedRealtime()
+                dbh.confirmarEnvio(db,e.conta,e.conversa,idMenu)
+            }
+            }
+            for ((indice,acao) in next.acoes.withIndex()) {
+                if (indice==next.posicaoMenu) enviarMenu()
                 val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
                 check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
                 val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
@@ -106,16 +119,7 @@ object GerenciadorFluxos {
                     if (acao.tipo==MotorFluxo.TipoAcao.ENQUETE) { check(enquete.isEmpty() && id.isNotBlank()) { "Enquete não confirmada." };enquete=id }
                 }
             }
-            if (next.mostrarMenu && next.opcoes.isNotEmpty() && enquete.isEmpty()) {
-                val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
-                check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
-                val menu=next.opcoes.joinToString("\n") { o -> if (o.descricao.isBlank()) o.resposta else o.resposta + " — " + o.descricao }
-                val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
-                dbh.reservarEnvio(db,e.conta,e.conversa)
-                fase="ENVIO"
-                val idMenu=transporte.enviar(c,config,e.conversa,MotorFluxo.Acao(MotorFluxo.TipoAcao.TEXTO,menu,emptyList()));ultimaAcao=SystemClock.elapsedRealtime()
-                dbh.confirmarEnvio(db,e.conta,e.conversa,idMenu)
-            }
+            if(next.posicaoMenu==next.acoes.size) enviarMenu()
             if (next.encerrado) dbh.remover(db,e) else dbh.guardar(db,e,config.fluxo.id,config.revisao,next.etapa,enquete,"AGUARDANDO")
             informar(if(next.acoes.isEmpty() && !(next.mostrarMenu && next.opcoes.isNotEmpty())) "SEM_TAREFA_DE_ENVIO" else "ENVIO_CONFIRMADO")
         } catch (_: Exception) { dbh.bloquear(e);informar(if(fase=="ENVIO") "ENVIO_NAO_CONFIRMADO" else "FALHA_PREPARACAO") }

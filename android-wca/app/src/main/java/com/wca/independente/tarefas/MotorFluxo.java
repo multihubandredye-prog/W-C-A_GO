@@ -65,8 +65,12 @@ public final class MotorFluxo {
         public final List<Acao> acoes;
         public final List<Opcao> opcoes;
         public final boolean mostrarMenu;
+        public final int posicaoMenu;
         public Etapa(String id, List<Acao> acoes, List<Opcao> opcoes) { this(id, acoes, opcoes, false); }
-        public Etapa(String id, List<Acao> acoes, List<Opcao> opcoes, boolean mostrarMenu) {
+        public Etapa(String id, List<Acao> acoes, List<Opcao> opcoes, boolean mostrarMenu) { this(id,acoes,opcoes,mostrarMenu,acoes.size()); }
+        public Etapa(String id, List<Acao> acoes, List<Opcao> opcoes, boolean mostrarMenu, int posicaoMenu) {
+            if (posicaoMenu<0 || posicaoMenu>acoes.size()) throw new IllegalArgumentException("Ordem de menu inválida");
+            this.posicaoMenu=posicaoMenu;
             this.id = Objects.requireNonNull(id); this.mostrarMenu=mostrarMenu;
             if (id.trim().isEmpty()) throw new IllegalArgumentException("Etapa sem ID");
             this.acoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(acoes)));
@@ -130,7 +134,8 @@ public final class MotorFluxo {
         public final List<Acao> acoes;
         public final List<Opcao> opcoes;
         public final boolean encerrado, mostrarMenu;
-        private Decisao(Etapa e) { etapa=e.id; acoes=e.acoes; opcoes=e.opcoes; encerrado=e.opcoes.isEmpty(); mostrarMenu=e.mostrarMenu; }
+        public final int posicaoMenu;
+        private Decisao(Etapa e) { etapa=e.id; acoes=e.acoes; opcoes=e.opcoes; encerrado=e.opcoes.isEmpty(); mostrarMenu=e.mostrarMenu; posicaoMenu=e.posicaoMenu; }
     }
     private static String normalizar(String s) { return s.trim().toLowerCase(Locale.ROOT); }
     private static boolean compara(String entrada, String alvo, Comparacao modo) {

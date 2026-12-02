@@ -113,7 +113,9 @@ object ArmazenamentoFluxos {
             val etapasJson = array(f, "etapas", 200); val etapas = ArrayList<MotorFluxo.Etapa>()
             for (j in 0 until etapasJson.length()) {
                 val e = etapasJson.getJSONObject(j); val acoesJson = array(e, "acoes", 30)
-                val opcoesJson = array(e, "opcoes", 50); val acoes = ArrayList<MotorFluxo.Acao>(); val opcoes = ArrayList<MotorFluxo.Opcao>()
+                val opcoesJson = array(e, "opcoes", 50)
+                if(e.has("posicaoMenu")) require(e.opt("posicaoMenu") is Int && e.getInt("posicaoMenu") in 0..acoesJson.length()) { "Ordem inválida." }
+                val acoes = ArrayList<MotorFluxo.Acao>(); val opcoes = ArrayList<MotorFluxo.Opcao>()
                 for (k in 0 until acoesJson.length()) {
                     val a = acoesJson.getJSONObject(k); val tipoAcao = MotorFluxo.TipoAcao.valueOf(texto(a, "tipo", 20))
                     val conteudo = texto(a, "conteudo", 5000)
@@ -124,6 +126,15 @@ object ArmazenamentoFluxos {
                     }
                     if (tipoAcao in setOf(MotorFluxo.TipoAcao.IMAGEM, MotorFluxo.TipoAcao.AUDIO, MotorFluxo.TipoAcao.VIDEO)) {
                         require(token.matches(conteudo) && File(midias(c), conteudo).isFile) { "Mídia privada não encontrada." }
+                    }
+                    if (a.has("tarefaImagem") && a.getJSONObject("tarefaImagem").has("imagens")) {
+                        val imagens=a.getJSONObject("tarefaImagem").getJSONArray("imagens");require(imagens.length() in 1..30)
+                        for (z in 0 until imagens.length()) {
+                            val item=imagens.getJSONObject(z);val idImagem=texto(item,"token",32);val legenda=texto(item,"legenda",5000,false)
+                            if(a.getJSONObject("tarefaTexto").getInt("digitando")>0) require(legenda.isNotBlank()) { "Digitação exige legenda em cada imagem." }
+                            require(token.matches(idImagem) && File(midias(c),idImagem).isFile)
+                        }
+                        require(imagens.getJSONObject(0).getString("token")==conteudo)
                     }
                     acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(a), "", LeitorFluxos.lerImagem(a)))
                 }

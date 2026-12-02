@@ -42,12 +42,23 @@ object LeitorFluxos {
             val f=arr.getJSONObject(i); val nodes=f.getJSONArray("etapas")
             val etapas=(0 until nodes.length()).map { j ->
                 val e=nodes.getJSONObject(j); val aa=e.getJSONArray("acoes"); val oo=e.getJSONArray("opcoes")
-                val acoes=(0 until aa.length()).map { k ->
-                    val a=aa.getJSONObject(k);val opts=a.getJSONArray("opcoes")
-                    MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(a.getString("tipo")),a.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(a),"",lerImagem(a))
+                val acoes=mutableListOf<MotorFluxo.Acao>()
+                val posicaoSalva=e.optInt("posicaoMenu",aa.length()); var posicaoExpandida=0
+                for(k in 0 until aa.length()) {
+                    val a=aa.getJSONObject(k);val im=a.optJSONObject("tarefaImagem");val imagens=im?.optJSONArray("imagens")
+                    if(k<posicaoSalva) posicaoExpandida+=imagens?.length() ?: 1
+                    if(imagens!=null) {
+                        for(z in 0 until imagens.length()) {
+                            val item=imagens.getJSONObject(z);val copia=JSONObject(a.toString());copia.put("conteudo",item.getString("token"));copia.getJSONObject("tarefaImagem").put("legenda",item.getString("legenda"))
+                            val opts=copia.getJSONArray("opcoes")
+                            acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.IMAGEM,copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia)))
+                        }
+                    } else {
+                        val opts=a.getJSONArray("opcoes");acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(a.getString("tipo")),a.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(a),"",lerImagem(a)))
+                    }
                 }
                 val opcoes=(0 until oo.length()).map { k -> val o=oo.getJSONObject(k);MotorFluxo.Opcao(o.getString("resposta"),o.getString("destino"),o.optString("descricao","")) }
-                MotorFluxo.Etapa(e.getString("id"),acoes,opcoes,e.optBoolean("mostrarMenu",false))
+                MotorFluxo.Etapa(e.getString("id"),acoes,opcoes,e.optBoolean("mostrarMenu",false),posicaoExpandida)
             }
             val fluxo=MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),MotorFluxo.TipoEvento.valueOf(f.getString("tipoGatilho")),MotorFluxo.Comparacao.valueOf(f.getString("comparacao")),f.getString("gatilho"),f.getString("inicio"),etapas, f.optBoolean("incluirProprias",false), f.optBoolean("repetirGatilho",false))
             val hash=MessageDigest.getInstance("SHA-256").digest(canonical(f).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }

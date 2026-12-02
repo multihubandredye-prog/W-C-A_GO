@@ -26,7 +26,7 @@ class MainActivity : Activity() {
     var audioPostalCallback: ((Uri?) -> Unit)? = null
     private val AUDIO_POSTAL_REQUEST = 27051
     private val MIDIA_TAREFA_REQUEST = 27052
-    private var midiaTarefaCallback: ((Uri?) -> Unit)? = null
+    private var midiaTarefaCallback: ((List<Uri>) -> Unit)? = null
     private var dialogoEditorPerfil: android.app.Dialog? = null
     private var dialogoListaPerfis: android.app.Dialog? = null
     private var telaTarefas: com.wca.independente.tarefas.TelaTarefas? = null
@@ -862,12 +862,12 @@ class MainActivity : Activity() {
         if (abaAtual == 2 && telaTarefas != null) telaTarefas?.voltar { selecionarAba?.invoke(0) }
         else super.onBackPressed()
     }
-    private fun escolherMidiaTarefa(tipo: String, callback: (Uri?) -> Unit) {
-        if (midiaTarefaCallback != null) { callback(null); return }
-        if (tipo !in setOf("image","audio","video")) { callback(null); return }
+    private fun escolherMidiaTarefa(tipo: String, callback: (List<Uri>) -> Unit) {
+        if (midiaTarefaCallback != null) { callback(emptyList()); return }
+        if (tipo !in setOf("image","audio","video")) { callback(emptyList()); return }
         midiaTarefaCallback=callback
-        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("$tipo/*"),MIDIA_TAREFA_REQUEST) }
-        catch (_: Exception) { midiaTarefaCallback=null; callback(null) }
+        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("$tipo/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, tipo=="image"),MIDIA_TAREFA_REQUEST) }
+        catch (_: Exception) { midiaTarefaCallback=null; callback(emptyList()) }
     }
 
     override fun onPause() { telaVisivel = false; telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
@@ -891,7 +891,7 @@ class MainActivity : Activity() {
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == MIDIA_TAREFA_REQUEST) { val cb=midiaTarefaCallback; midiaTarefaCallback=null; cb?.invoke(if(resultCode==Activity.RESULT_OK) data?.data else null); return }
+        if (requestCode == MIDIA_TAREFA_REQUEST) { val cb=midiaTarefaCallback; midiaTarefaCallback=null; val uris=if(resultCode==Activity.RESULT_OK && data!=null) { val clip=data.clipData; if(clip!=null) (0 until minOf(clip.itemCount,31)).mapNotNull { clip.getItemAt(it).uri } else listOfNotNull(data.data) } else emptyList(); cb?.invoke(uris); return }
         if (requestCode == AUDIO_POSTAL_REQUEST) { val cb = audioPostalCallback; audioPostalCallback = null; cb?.invoke(if (resultCode == Activity.RESULT_OK) data?.data else null); return }
         if (resultCode == Activity.RESULT_OK) data?.data?.let {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
