@@ -150,22 +150,16 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.TOP
             val d = resources.displayMetrics.density
-            setPadding((20*d).toInt(), (24*d).toInt(), (20*d).toInt(), (32*d).toInt())
-            setBackgroundColor(0xff030508.toInt())
+            setPadding((20*d).toInt(), (64*d).toInt(), (20*d).toInt(), (32*d).toInt())
+            setBackgroundColor(TemaWca.fundo(this@MainActivity, 0xff030508.toInt()))
         }
         // Reservar espaço para a barra de status e a navegação em telas edge-to-edge.
         root.setOnApplyWindowInsetsListener { view, insets ->
             val d = resources.displayMetrics.density
-            view.setPadding((20*d).toInt(), (24*d).toInt() + insets.systemWindowInsetTop,
+            view.setPadding((20*d).toInt(), (64*d).toInt() + insets.systemWindowInsetTop,
                 (20*d).toInt(), ((32 + if (avisoPublicoVisivel) 120 else 0)*d).toInt() + insets.systemWindowInsetBottom)
             insets
         }
-        val configApp = TextView(this).apply {
-            text = "⚙"; textSize = 25f; gravity = android.view.Gravity.CENTER
-            setTextColor(0xffb5fb2a.toInt()); contentDescription = IdiomaWca.t(this@MainActivity, "Configurações do aplicativo")
-            isClickable = true; isFocusable = true; setOnClickListener { ConfiguracoesApp.abrir(this@MainActivity) }
-        }
-        root.addView(configApp, LinearLayout.LayoutParams((48*resources.displayMetrics.density).toInt(), (48*resources.displayMetrics.density).toInt()).apply { gravity = android.view.Gravity.END })
         infoAparelho = InfoAparelho(this)
         root.addView(infoAparelho, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val conteudo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL }
@@ -338,6 +332,21 @@ class MainActivity : Activity() {
         atualizarPermissoes()
         overlay = FrameLayout(this)
         overlay.addView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        val configDensity = resources.displayMetrics.density
+        val configApp = android.widget.ImageView(this).apply {
+            setImageResource(com.wca.independente.R.drawable.ic_ajustes_wca)
+            setPadding((12*configDensity).toInt(), (12*configDensity).toInt(), (12*configDensity).toInt(), (12*configDensity).toInt())
+            background = GradientDrawable().apply { cornerRadius=12*configDensity; setColor(0xff0b2028.toInt()); setStroke((1*configDensity).toInt().coerceAtLeast(1), 0xff416b59.toInt()) }
+            contentDescription = IdiomaWca.t(this@MainActivity, "Configurações do aplicativo")
+            isClickable = true; isFocusable = true; setOnClickListener { ConfiguracoesApp.abrir(this@MainActivity) }
+        }
+        val configParams = FrameLayout.LayoutParams((48*configDensity).toInt(), (48*configDensity).toInt(), android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin=(6*configDensity).toInt(); marginEnd=(16*configDensity).toInt() }
+        overlay.addView(configApp, configParams)
+        overlay.setOnApplyWindowInsetsListener { _, insets ->
+            configParams.topMargin = insets.systemWindowInsetTop + (6*configDensity).toInt()
+            configApp.layoutParams = configParams
+            insets
+        }
         val footer = TextView(this).apply {
             text = "Andredye Oliveira Melo"; gravity = android.view.Gravity.CENTER; textSize = 19f
             setTextColor(0xffb5fb2a.toInt()); letterSpacing = .09f; setTypeface(null, android.graphics.Typeface.BOLD)
@@ -425,14 +434,14 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams((10*d).toInt(), (10*d).toInt()).apply { marginEnd = (10*d).toInt() }
         }
         val words = TextView(this).apply {
-            text = "API ${IdiomaWca.t(this@MainActivity, "ONLINE")}\nWHATSAPP: ${IdiomaWca.t(this@MainActivity, whatsapp)}"; textSize = 12f; setTextColor(0xffd0e8e0.toInt()); setTypeface(null, android.graphics.Typeface.BOLD)
+            text = "API ${IdiomaWca.t(this@MainActivity, "ONLINE")}\nWHATSAPP: ${IdiomaWca.t(this@MainActivity, whatsapp)}"; maxWidth = (resources.displayMetrics.widthPixels - 145*d).toInt().coerceAtLeast((100*d).toInt()); textSize = 12f; setTextColor(0xffd0e8e0.toInt()); setTypeface(null, android.graphics.Typeface.BOLD)
         }
         aviso.addView(dot); aviso.addView(words)
-        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END)
-        params.topMargin = (20*d).toInt(); params.marginEnd = (18*d).toInt(); overlay.addView(aviso, params); avisoAtivo = aviso
-        aviso.alpha = 0f; aviso.translationX = 120*d
+        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.START)
+        params.topMargin = (overlay.rootWindowInsets?.systemWindowInsetTop ?: 0) + (6*d).toInt(); params.marginStart = (16*d).toInt(); overlay.addView(aviso, params); avisoAtivo = aviso
+        aviso.alpha = 0f; aviso.translationX = -120*d
         aviso.animate().alpha(1f).translationX(0f).setDuration(800).start()
-        aviso.postDelayed({ if (avisoAtivo === aviso) aviso.animate().alpha(0f).translationX(120*d).setDuration(800).withEndAction { if (avisoAtivo === aviso) { overlay.removeView(aviso); avisoAtivo = null } }.start() }, 3000)
+        aviso.postDelayed({ if (avisoAtivo === aviso) aviso.animate().alpha(0f).translationX(-120*d).setDuration(800).withEndAction { if (avisoAtivo === aviso) { overlay.removeView(aviso); avisoAtivo = null } }.start() }, 3000)
     }
     private fun voltarPastaInterna() {
         DialogoWca.Builder(this).setTitle("Voltar à pasta interna?")
@@ -750,8 +759,8 @@ class MainActivity : Activity() {
         val dialog = DialogoAnimado(this)
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val density = resources.displayMetrics.density
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xff091922.toInt()) }
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((16*density).toInt(), 0, (8*density).toInt(), 0); setBackgroundColor(0xff0d212b.toInt()) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(TemaWca.fundo(this@MainActivity, 0xff091922.toInt())) }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((16*density).toInt(), 0, (8*density).toInt(), 0); setBackgroundColor(TemaWca.fundo(this@MainActivity, 0xff0d212b.toInt())) }
         bar.addView(TextView(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS WCA"); textSize = 18f; setTextColor(0xffb5fb2a.toInt()); setTypeface(null, android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(TextView(this).apply {
             text = IdiomaWca.t(this@MainActivity, "Limpar"); textSize = 14f; gravity = android.view.Gravity.CENTER
@@ -797,8 +806,8 @@ class MainActivity : Activity() {
         if (dialogoListaPerfis?.isShowing == true || isFinishing || isDestroyed) return
         val dialog=DialogoAnimado(this);dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val density=resources.displayMetrics.density
-        val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(0xff091922.toInt()) }
-        val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL;setPadding((16*density).toInt(),0,(8*density).toInt(),0);setBackgroundColor(0xff0d212b.toInt()) }
+        val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(TemaWca.fundo(this@MainActivity, 0xff091922.toInt())) }
+        val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL;setPadding((16*density).toInt(),0,(8*density).toInt(),0);setBackgroundColor(TemaWca.fundo(this@MainActivity, 0xff0d212b.toInt())) }
         bar.addView(TextView(this).apply { text=IdiomaWca.t(this@MainActivity,"PERFIS");textSize=16f;setTextColor(0xffb5fb2a.toInt()) },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
         val fechar=TextView(this).apply { text="×";textSize=28f;gravity=android.view.Gravity.CENTER;setTextColor(0xff65cee0.toInt());isClickable=true;isFocusable=true }
         bar.addView(fechar,LinearLayout.LayoutParams((48*density).toInt(),(48*density).toInt()));root.addView(bar)
@@ -816,8 +825,8 @@ class MainActivity : Activity() {
         if (dialogoEditorPerfil?.isShowing == true || isFinishing || isDestroyed) return
         val dialog=DialogoAnimado(this);dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val density=resources.displayMetrics.density
-        val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(0xff091922.toInt()) }
-        val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL;setPadding((16*density).toInt(),0,(8*density).toInt(),0);setBackgroundColor(0xff0d212b.toInt()) }
+        val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(TemaWca.fundo(this@MainActivity, 0xff091922.toInt())) }
+        val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL;setPadding((16*density).toInt(),0,(8*density).toInt(),0);setBackgroundColor(TemaWca.fundo(this@MainActivity, 0xff0d212b.toInt())) }
         bar.addView(TextView(this).apply { text=IdiomaWca.t(this@MainActivity,"EDITAR PERFIL");textSize=16f;setTextColor(0xffb5fb2a.toInt()) },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
         val fechar=TextView(this).apply { text="×";textSize=28f;gravity=android.view.Gravity.CENTER;setTextColor(0xff65cee0.toInt());isClickable=true;isFocusable=true }
         bar.addView(fechar,LinearLayout.LayoutParams((48*density).toInt(),(48*density).toInt()));root.addView(bar)

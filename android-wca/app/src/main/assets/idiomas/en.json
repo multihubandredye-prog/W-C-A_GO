@@ -867,5 +867,8 @@
   "Indisponível": "Unavailable",
   "Reiniciando": "Restarting",
   "PRIMÁRIO": "PRIMARY",
-  "AUXILIAR": "SECONDARY"
+  "AUXILIAR": "SECONDARY",
+  "Tema": "Theme",
+  "Padrão": "Default",
+  "Eclipse": "Eclipse"
 }
