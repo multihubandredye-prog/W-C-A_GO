@@ -17,12 +17,13 @@ w.document.querySelector('[aria-label="REMOVER BLOCO"]').click();
 w.wcaAnimacoes=false;w.document.querySelector('.remove-overlay button').click();
 assert(!w.document.querySelector('.remove-overlay'));w.wcaAnimacoes=true;
 // transição de telas: seletor de tarefas e seletor de contatos
-w.eval('seletorTarefa=atual.etapas[0];render()');
-assert.equal(w.document.querySelector('#app').dataset.modo,'tarefas');
-assert(w.document.querySelector('#app').classList.contains('view-enter'));
+w.eval('abrirSeletorTarefa(atual.etapas[0])');
+assert(w.document.querySelector('.task-picker-overlay'));
+assert(w.document.querySelector('.task-picker-overlay .task-picker-dialog'));
 assert(w.document.querySelector('.task-picker-grid'));
 assert.equal(w.document.querySelectorAll('.task-picker-tile').length,3);
-w.voltarEditor();assert.equal(w.document.querySelector('#app').dataset.modo,'editor');
+assert.equal(w.document.querySelector('#app').dataset.modo,'editor');
+w.voltarEditor();assert(!w.document.querySelector('.task-picker-overlay'));
 w.eval("seletor={id:'t',device:'d',tipos:['contatos'],aba:'contatos',consulta:'',mostrados:100,totalFiltrado:0,selecionados:new Set(),carregando:{},erros:{},limite:10,retornoY:0};render()");
 assert.equal(w.document.querySelector('#app').dataset.modo,'conversas');
 assert(w.document.querySelector('.picker-card'));
@@ -31,7 +32,7 @@ w.eval('seletor=null;render()');
 assert(w.document.querySelector('details.help>.help-bubble'));
 // cobertura das regras no CSS/JS: entrada, cascata, pastilhas e saída do cartão
 for(const regra of ['.task-picker-grid{animation:wca-cartao-entrada','.task-picker-tile{animation:wca-cartao-entrada',
-'.task-picker-grid>.task-picker-tile:nth-child(2){animation-delay:.05s','.picker-card{animation:wca-cartao-entrada',
+'.task-picker-grid>.task-picker-tile:nth-child(2){animation-delay:.05s','.task-picker-overlay{position:fixed','.task-picker-overlay>.task-picker-dialog','.picker-card{animation:wca-cartao-entrada',
 'details[open]>.help-bubble{animation:wca-cartao-entrada','.catalog-icon{display:grid;place-items:center',
 '.catalog-dialog>input{margin-bottom:1.4rem}','.trigger-icon{display:grid;place-items:center',
 "transform:'scale(.96)'",'no.firstElementChild'])assert(html.includes(regra),regra);
