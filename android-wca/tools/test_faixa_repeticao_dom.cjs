@@ -3,7 +3,7 @@ const html=fs.readFileSync('android-wca/app/src/main/assets/tarefas-editor.html'
 const d=new JSDOM(html,{runScripts:'dangerously',beforeParse(w){w.scrollTo=()=>{};w.confirm=()=>true;w.FluxosBridge={carregar(){},salvar(){}}}}),w=d.window;
 const b=s=>[...w.document.querySelectorAll('button')].find(x=>x.textContent===s);
 // cabeçalho espaçado por CSS, resumo com quebra de linha e fileiras de campo
-for(const regra of ['.trigger-head strong{display:flex','.trigger-head .stage-toggle{gap:','.trigger-head .stage-toggle>span.muted{flex:','white-space:normal','.field-row{display:flex','.unit-toggle{','.account-row[disabled]'])assert(html.includes(regra),regra);
+for(const regra of ['.trigger-head strong{display:flex','.trigger-head .stage-toggle{gap:','.trigger-head .stage-toggle>span.muted{flex:','white-space:normal','.field-row{display:flex','.unit-toggle{','.account-row[disabled]','span.resumo-faixa{flex:1 1 100%;order:3}','.stage-chevron{margin-left:auto}'])assert(html.includes(regra),regra);
 w.iniciar();[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Texto específico').click();b('CRIAR PERFIL').click();
 b('+ ADICIONAR GATILHO').click();
 [...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Faixa de horário').click();

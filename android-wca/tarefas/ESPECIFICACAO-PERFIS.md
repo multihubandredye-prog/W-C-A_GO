@@ -112,3 +112,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev97 — criar sem pré-seleção e faixa sozinha com A cada
 - O catálogo de criação abre sem nada marcado; CRIAR PERFIL fica desabilitado até haver seleção (só substituir pré-seleciona o atual).
 - Faixa de horário como único gatilho liga o A cada (60 min) sozinha no criar/substituir/adicionar e ao remover o último gatilho; sem A cada e sem gatilho, o aviso orienta a ativar a repetição.
+
+### Prévia dev98 — resumo da faixa alinhado e perfil novo já ativo
+- O resumo da faixa ocupa linha própria abaixo do rótulo, com a seta alinhada à direita (antes ficava ao lado e quebrava desalinhado).
+- Perfil criado do zero nasce ativo: ao salvar, já entra funcionando, sem precisar ativar na lista.

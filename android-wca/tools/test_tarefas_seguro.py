@@ -7,7 +7,7 @@ class SegurancaTarefasTest(unittest.TestCase):
   self.assertNotIn('getBoolean("autorizada",false)',ger)
   self.assertIn("if (e.enviadoPorMim) { val motivo=dbh.motivoEco(db,e)",ger)
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
-  self.assertIn("ativo:false",editor)
+  self.assertIn("ativo:true",editor)
   self.assertNotIn("Ativar este perfil? Ele poderá enviar",editor)
   self.assertIn("window.confirm",editor)
   self.assertNotIn("autorizada(context)",ger)
@@ -53,6 +53,10 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_resumo_faixa_em_linha_propria_e_novo_ativo(self):
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ("span.resumo-faixa{flex:1 1 100%;order:3}",".stage-chevron{margin-left:auto}","inicio:etapa.id,ativo:true"):
+   self.assertIn(v,editor)
  def test_faixa_sozinha_ativa_repeticao(self):
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   for v in ("if(modo==='substituir'){(atual.gatilhos","primario.disabled=!catalogo.selecionados.size","f.intervaloFaixaMin=60","Na faixa de horário, ative o A cada ou adicione um gatilho."):
