@@ -349,7 +349,7 @@ class MainActivity : Activity() {
             insets
         }
         val footer = TextView(this).apply {
-            text = "Andredye Oliveira Melo"; gravity = android.view.Gravity.CENTER; textSize = 19f
+            text = "Andredye Oliveira Melo"; gravity = android.view.Gravity.CENTER; textSize = 17.1f
             setTextColor(0xffb5fb2a.toInt()); letterSpacing = .09f; setTypeface(null, android.graphics.Typeface.BOLD)
         }
         val footerParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM)
