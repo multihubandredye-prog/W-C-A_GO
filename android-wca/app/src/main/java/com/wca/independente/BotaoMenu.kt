@@ -34,8 +34,8 @@ class BotaoMenu(context: Context) : TextView(context) {
         setPadding((10*d).toInt(), (4*d).toInt(), (10*d).toInt(), (4*d).toInt())
         fun bg(color: Int, stroke: Int) = GradientDrawable().apply { cornerRadius = 12*d; setColor(color); setStroke((1.5f*d).toInt().coerceAtLeast(1), stroke) }
         background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), bg(0xffb5fb2a.toInt(), 0xffffd54f.toInt()))
-            addState(intArrayOf(), bg(0x143f6124, 0xff8bc52b.toInt()))
+            addState(intArrayOf(android.R.attr.state_pressed), bg(TemaWca.acento(context,0xffb5fb2a.toInt()), TemaWca.acento(context,0xffffd54f.toInt())))
+            addState(intArrayOf(), bg(0x143f6124, TemaWca.acento(context,0xff8bc52b.toInt())))
         }
         isClickable = true; isFocusable = true
     }

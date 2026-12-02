@@ -870,5 +870,10 @@
   "AUXILIAR": "SECONDARY",
   "Tema": "Theme",
   "Padrão": "Default",
-  "Eclipse": "Eclipse"
+  "Eclipse": "Eclipse",
+  "Claro": "Light",
+  "Oceano": "Ocean",
+  "Floresta": "Forest",
+  "Pôr do sol": "Sunset",
+  "Selecionado": "Selected"
 }

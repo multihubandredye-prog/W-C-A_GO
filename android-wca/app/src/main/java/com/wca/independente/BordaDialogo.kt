@@ -43,7 +43,7 @@ class BordaDialogo(context: Context) : FrameLayout(context) {
         super.dispatchDraw(canvas)
         val stroke=2*density; val r=RectF(stroke/2,stroke/2,width-stroke/2,height-stroke/2)
         paint.style=Paint.Style.STROKE;paint.strokeWidth=stroke
-        val grad=SweepGradient(width/2f,height/2f,intArrayOf(0xff11a5c0.toInt(),0xffb5fb2a.toInt(),0xffe0bf4d.toInt(),0xff11a5c0.toInt()),null)
+        val grad=SweepGradient(width/2f,height/2f,intArrayOf(TemaWca.acento(context,0xff11a5c0.toInt()),TemaWca.acento(context,0xffb5fb2a.toInt()),TemaWca.acento(context,0xffe0bf4d.toInt()),TemaWca.acento(context,0xff11a5c0.toInt())),null)
         val m=Matrix();m.setRotate(angle,width/2f,height/2f);grad.setLocalMatrix(m);paint.shader=grad
         canvas.drawRoundRect(r,18f*density,18f*density,paint);paint.shader=null
     }

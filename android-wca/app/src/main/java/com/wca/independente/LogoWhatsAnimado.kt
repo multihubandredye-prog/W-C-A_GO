@@ -39,7 +39,7 @@ class LogoWhatsAnimado(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val x = width / 2f; val y = height / 2f; val radius = 32 * density
-        val gradient = SweepGradient(x, y, intArrayOf(0x00000000, 0xff0f9dcb.toInt(), 0xffb5fb2a.toInt(), 0x00000000, 0x00000000), floatArrayOf(0f, 60f/360f, 120f/360f, 200f/360f, 1f))
+        val gradient = SweepGradient(x, y, intArrayOf(0x00000000, TemaWca.acento(context,0xff0f9dcb.toInt()), TemaWca.acento(context,0xffb5fb2a.toInt()), 0x00000000, 0x00000000), floatArrayOf(0f, 60f/360f, 120f/360f, 200f/360f, 1f))
         val matrix = Matrix(); matrix.setRotate(angle, x, y); gradient.setLocalMatrix(matrix)
         paint.shader = gradient; paint.style = Paint.Style.STROKE; paint.strokeWidth = 3 * density
         canvas.drawCircle(x, y, radius, paint); paint.shader = null

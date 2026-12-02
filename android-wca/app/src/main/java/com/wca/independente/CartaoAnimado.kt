@@ -41,10 +41,10 @@ class CartaoAnimado(context: Context) : LayoutEspacado(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val r = RectF(density, density, width-density, height-density)
-        paint.style = Paint.Style.FILL; paint.shader = null; paint.color = TemaWca.fundo(context, Color.rgb(10, 24, 34))
+        paint.style = Paint.Style.FILL; paint.shader = null; paint.color = TemaWca.superficie(context, Color.rgb(10, 24, 34))
         canvas.drawRoundRect(r, 22*density, 22*density, paint)
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 2*density
-        val gradient = SweepGradient(width/2f, height/2f, intArrayOf(Color.TRANSPARENT, 0xff0f9dcb.toInt(), 0xffb5fb2a.toInt(), Color.TRANSPARENT, Color.TRANSPARENT), floatArrayOf(0f, 50f/360f, 110f/360f, 170f/360f, 1f))
+        val gradient = SweepGradient(width/2f, height/2f, intArrayOf(Color.TRANSPARENT, TemaWca.acento(context, 0xff0f9dcb.toInt()), TemaWca.acento(context, 0xffb5fb2a.toInt()), Color.TRANSPARENT, Color.TRANSPARENT), floatArrayOf(0f, 50f/360f, 110f/360f, 170f/360f, 1f))
         val m = Matrix(); m.setRotate(angle, width/2f, height/2f); gradient.setLocalMatrix(m)
         paint.shader = gradient; canvas.drawRoundRect(r, 22*density, 22*density, paint); paint.shader = null
     }

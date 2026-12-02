@@ -27,7 +27,7 @@ class CartaoEstadoInstalacao(context: Context) : LinearLayout(context) {
     init {
         orientation = VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, if (TemaWca.eclipse(context)) intArrayOf(0xff080808.toInt(), 0xff080808.toInt()) else intArrayOf(0xff102831.toInt(), 0xff08141d.toInt())).apply {
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xff102831.toInt(), 0xff08141d.toInt())).apply {
             cornerRadius = dp(18).toFloat(); setStroke(dp(1).coerceAtLeast(1), 0xff28505a.toInt())
         }
         fun row(icon: String, label: String): Pair<LinearLayout, TextView> {

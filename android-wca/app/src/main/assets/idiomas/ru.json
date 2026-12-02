@@ -870,5 +870,10 @@
   "AUXILIAR": "ДОПОЛНИТЕЛЬНОЕ",
   "Tema": "Тема",
   "Padrão": "Стандартная",
-  "Eclipse": "Затмение"
+  "Eclipse": "Затмение",
+  "Claro": "Светлая",
+  "Oceano": "Океан",
+  "Floresta": "Лес",
+  "Pôr do sol": "Закат",
+  "Selecionado": "Выбрано"
 }

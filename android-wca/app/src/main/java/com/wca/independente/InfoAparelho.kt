@@ -36,7 +36,7 @@ class InfoAparelho(context: Context) : LinearLayout(context) {
         rows.forEachIndexed { index, (key, value) ->
             if (index > 0) out.append('\n')
             val start = out.length; out.append("› ${IdiomaWca.t(context, key)}: ")
-            out.setSpan(ForegroundColorSpan(0xff65aeb8.toInt()), start, out.length, 0)
+            out.setSpan(ForegroundColorSpan(TemaWca.acento(context,0xff65aeb8.toInt())), start, out.length, 0)
             out.append(value.ifBlank { "—" })
         }
         return out

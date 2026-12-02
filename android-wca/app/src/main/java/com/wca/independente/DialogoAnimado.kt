@@ -42,6 +42,7 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
         window?.setWindowAnimations(0)
         super.show()
         val content=conteudo() ?: return
+        if(content.findViewWithTag<View>("wca_theme_manual")==null) TemaWca.instalarEm(content)
         // Páginas HTML iniciam o zoom somente depois de terem conteúdo visível.
         val htmlDireto = content is ViewGroup && content.childCount == 1 && content.getChildAt(0) is WebView
         if (htmlDireto || !IdiomaWca.animacoes(owner)) { content.alpha=1f;content.scaleX=1f;content.scaleY=1f }
