@@ -20,7 +20,7 @@ object DespachanteFluxos {
     internal fun montar(c: Context,chat: String,acao: MotorFluxo.Acao): Pair<String,JSONObject> {
         val body=JSONObject().put("phone",chat)
         val route=when(acao.tipo) {
-            MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada).put("duration",it.duracaoSegundos) }; "/send/message" }
+            MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada).put("duration",it.duracaoSegundos); if(it.citarMensagem) { require(acao.respostaId.isNotBlank()) { "Mensagem para citação indisponível." }; body.put("reply_message_id",acao.respostaId) } }; "/send/message" }
             MotorFluxo.TipoAcao.ENQUETE -> { body.put("question",acao.conteudo).put("options",JSONArray(acao.opcoes)).put("max_answer",1); "/send/poll" }
             MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO -> {
                 val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); require(f.length() in 1..(25L*1024*1024))

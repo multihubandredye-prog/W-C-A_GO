@@ -23,6 +23,11 @@ public class TesteTarefaTexto {
   TarefaTexto usuarioEvento=new TarefaTexto(CONVERSA_DO_EVENTO,List.of(),"Oi",false,0,0,"USUARIOS");
   falha(()->usuarioEvento.resolver("1234567890@g.us"));
   falha(()->new TarefaTexto(GRUPOS,List.of("1234567890@g.us"),"Oi",false,0,0,"USUARIOS"));
+  TarefaTexto citacao=new TarefaTexto(CONVERSA_DO_EVENTO,List.of(),"Oi",false,0,0,"",true);
+  ok(citacao.citarMensagem && citacao.resolver("1234567890@g.us").size()==1);
+  falha(()->new TarefaTexto(USUARIOS,List.of("5581999999999"),"Oi",false,0,0,"",true));
+  falha(()->new TarefaTexto(GRUPOS,List.of("1234567890@g.us"),"Oi",false,0,0,"",true));
+  ok(!resposta.citarMensagem);
   System.out.println("Parâmetros de tarefa de texto individual/grupo OK");
  }
 }

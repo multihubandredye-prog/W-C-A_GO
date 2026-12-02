@@ -890,5 +890,10 @@
   "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Disable conversation mode? Extra blocks and options will be removed when saved.",
   "Descrição da resposta": "Response description",
   "Tarefa ": "Task ",
-  "REMOVER TAREFA": "REMOVE TASK"
+  "REMOVER TAREFA": "REMOVE TASK",
+  "Texto com citação": "Text with quote",
+  "Enviar uma mensagem": "Send a message",
+  "Responder à mensagem recebida": "Reply to the received message",
+  "Responde citando a mensagem recebida na conversa que acionou este bloco.": "Replies quoting the message received in the conversation that triggered this block.",
+  "A citação precisa de uma mensagem recebida na conversa de origem.": "Quoting requires a message received in the original conversation."
 }

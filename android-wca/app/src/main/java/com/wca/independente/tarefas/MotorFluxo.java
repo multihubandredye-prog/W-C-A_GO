@@ -15,10 +15,16 @@ public final class MotorFluxo {
         public final String conteudo;
         public final List<String> opcoes;
         public final TarefaTexto tarefaTexto;
+        public final String respostaId;
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes) {
             this(tipo,conteudo,opcoes,null);
         }
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto) {
+            this(tipo,conteudo,opcoes,tarefaTexto,"");
+        }
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId) {
+            this.respostaId=Objects.requireNonNull(respostaId);
+            if (!respostaId.isEmpty() && (tarefaTexto==null || !tarefaTexto.citarMensagem || respostaId.length()>200)) throw new IllegalArgumentException("Citação inválida");
             this.tarefaTexto=tarefaTexto;
             if (tarefaTexto!=null && (tipo!=TipoAcao.TEXTO || !tarefaTexto.mensagem.equals(conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
             this.tipo = Objects.requireNonNull(tipo);

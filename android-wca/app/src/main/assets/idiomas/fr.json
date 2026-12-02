@@ -890,5 +890,10 @@
   "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Désactiver la conversation ? Les blocs et options supplémentaires seront supprimés à l’enregistrement.",
   "Descrição da resposta": "Description de la réponse",
   "Tarefa ": "Tâche ",
-  "REMOVER TAREFA": "SUPPRIMER LA TÂCHE"
+  "REMOVER TAREFA": "SUPPRIMER LA TÂCHE",
+  "Texto com citação": "Texte avec citation",
+  "Enviar uma mensagem": "Envoyer un message",
+  "Responder à mensagem recebida": "Répondre au message reçu",
+  "Responde citando a mensagem recebida na conversa que acionou este bloco.": "Répond en citant le message reçu dans la conversation qui a déclenché ce bloc.",
+  "A citação precisa de uma mensagem recebida na conversa de origem.": "La citation nécessite un message reçu dans la conversation d’origine."
 }

@@ -116,6 +116,27 @@ class ArmazenamentoEBancoTest {
         assertTrue(body.getBoolean("is_forwarded"));assertEquals(86400,body.getInt("duration"))
         t.put("destino","GRUPOS");try { ArmazenamentoFluxos.salvar(c,j.toString());fail("aceitou destinatário de usuário para grupo") } catch (_:IllegalArgumentException) {}
     }
+    @Test fun citacaoUsaIdDoEventoEDaMesmaConversa() {
+        val j=dados();val f=j.getJSONArray("fluxos").getJSONObject(0);f.put("ativo",true)
+        val a=f.getJSONArray("etapas").getJSONObject(0).getJSONArray("acoes").getJSONObject(0)
+        val t=JSONObject().put("destino","CONVERSA_DO_EVENTO").put("destinatarios",JSONArray()).put("encaminhada",false).put("duracao",0).put("digitando",0).put("citarMensagem",true)
+        a.put("tarefaTexto",t);ArmazenamentoFluxos.salvar(c,j.toString())
+        val recebido=evento("evento-citado",chat="5581888888888@s.whatsapp.net",autor="5581888888888@s.whatsapp.net")
+        val fake=object: GerenciadorFluxos.Transporte {
+            override fun verificar(c:Context,config:LeitorFluxos.Config) {}
+            override fun enviar(c:Context,config:LeitorFluxos.Config,chat:String,acao:MotorFluxo.Acao):String {
+                assertEquals(recebido.conversa,chat);assertEquals(recebido.id,acao.respostaId)
+                val body=DespachanteFluxos.montar(c,chat,acao).second
+                assertEquals("evento-citado",body.getString("reply_message_id"));assertEquals("Bem-vindo",body.getString("message"));return "saida"
+            }
+        }
+        GerenciadorFluxos.processar(c,recebido,fake,0)
+        val original=LeitorFluxos.ler(c)[0].fluxo.etapas["inicio"]!!.acoes[0]
+        assertTrue(original.tarefaTexto.citarMensagem);assertEquals("",original.respostaId)
+        try { DespachanteFluxos.montar(c,recebido.conversa,original);fail("citou sem ID") } catch (_:IllegalArgumentException) {}
+        t.put("destino","USUARIOS").put("destinatarios",JSONArray().put("5581999999999"))
+        try { ArmazenamentoFluxos.salvar(c,j.toString());fail("aceitou citação fora da conversa") } catch (_:IllegalArgumentException) {}
+    }
     @Test fun reservaPersistenteBloqueiaEcoAntesDaConfirmacaoEEmFalha() {
         val b=BancoTarefas(c);val db=b.writableDatabase
         val e=MotorFluxo.Evento("5511999999999","123456789@g.us","5511999999999@s.whatsapp.net","id-enviado",MotorFluxo.Origem.GRUPO,MotorFluxo.TipoEvento.TEXTO,true,"oi",emptyList(),"")

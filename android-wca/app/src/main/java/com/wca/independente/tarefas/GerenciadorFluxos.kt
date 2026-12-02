@@ -91,13 +91,17 @@ object GerenciadorFluxos {
                 check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
                 val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
                 val destinos=acao.tarefaTexto?.resolver(e.conversa) ?: listOf(e.conversa)
+                val enviada=if(acao.tarefaTexto?.citarMensagem==true) {
+                    require(e.id.isNotBlank() && e.id.length<=200 && destinos.size==1 && destinos[0]==FiltroOrigens.normalizar(e.conversa)) { "Mensagem para citação indisponível." }
+                    MotorFluxo.Acao(acao.tipo,acao.conteudo,acao.opcoes,acao.tarefaTexto,e.id)
+                } else acao
                 for (destino in destinos) {
                     val current=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
                     check(current!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Perfil alterado ou pausado." }
                     val intervalo=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(intervalo>0) Thread.sleep(intervalo)
                     dbh.reservarEnvio(db,e.conta,destino)
                     fase="ENVIO"
-                    val id=transporte.enviar(c,config,destino,acao);ultimaAcao=SystemClock.elapsedRealtime()
+                    val id=transporte.enviar(c,config,destino,enviada);ultimaAcao=SystemClock.elapsedRealtime()
                     dbh.confirmarEnvio(db,e.conta,destino,id)
                     if (acao.tipo==MotorFluxo.TipoAcao.ENQUETE) { check(enquete.isEmpty() && id.isNotBlank()) { "Enquete não confirmada." };enquete=id }
                 }

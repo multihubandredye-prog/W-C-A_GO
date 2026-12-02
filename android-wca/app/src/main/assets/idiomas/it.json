@@ -890,5 +890,10 @@
   "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Disattivare la conversazione? I blocchi aggiuntivi e le opzioni verranno rimossi al salvataggio.",
   "Descrição da resposta": "Descrizione della risposta",
   "Tarefa ": "Attività ",
-  "REMOVER TAREFA": "RIMUOVI ATTIVITÀ"
+  "REMOVER TAREFA": "RIMUOVI ATTIVITÀ",
+  "Texto com citação": "Testo con citazione",
+  "Enviar uma mensagem": "Invia un messaggio",
+  "Responder à mensagem recebida": "Rispondi al messaggio ricevuto",
+  "Responde citando a mensagem recebida na conversa que acionou este bloco.": "Risponde citando il messaggio ricevuto nella conversazione che ha attivato questo blocco.",
+  "A citação precisa de uma mensagem recebida na conversa de origem.": "La citazione richiede un messaggio ricevuto nella conversazione originale."
 }

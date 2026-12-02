@@ -890,5 +890,10 @@
   "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Отключить диалог? Дополнительные блоки и варианты будут удалены при сохранении.",
   "Descrição da resposta": "Описание ответа",
   "Tarefa ": "Задача ",
-  "REMOVER TAREFA": "УДАЛИТЬ ЗАДАЧУ"
+  "REMOVER TAREFA": "УДАЛИТЬ ЗАДАЧУ",
+  "Texto com citação": "Текст с цитатой",
+  "Enviar uma mensagem": "Отправить сообщение",
+  "Responder à mensagem recebida": "Ответить на полученное сообщение",
+  "Responde citando a mensagem recebida na conversa que acionou este bloco.": "Отвечает с цитатой полученного сообщения в разговоре, запустившем этот блок.",
+  "A citação precisa de uma mensagem recebida na conversa de origem.": "Для цитирования нужно сообщение, полученное в исходном разговоре."
 }
