@@ -1012,5 +1012,7 @@
  "m": "м",
  "Hora em que a janela começa. Sem dias marcados: todos os dias.": "Время начала окна. Без отмеченных дней: каждый день.",
  "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Время конца окна. После полуночи считается день начала.",
- "Conectando…": "Подключение…"
+ "Conectando…": "Подключение…",
+ "tarefa": "задача",
+ "tarefas": "задачи"
 }

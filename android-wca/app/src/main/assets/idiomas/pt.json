@@ -1012,5 +1012,7 @@
  "m": "m",
  "Hora em que a janela começa. Sem dias marcados: todos os dias.": "Hora em que a janela começa. Sem dias marcados: todos os dias.",
  "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.",
- "Conectando…": "Conectando…"
+ "Conectando…": "Conectando…",
+ "tarefa": "tarefa",
+ "tarefas": "tarefas"
 }

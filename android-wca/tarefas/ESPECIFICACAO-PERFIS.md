@@ -105,3 +105,6 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - O seletor de unidade do "A cada" virou um botão único com abreviação (h/m): cada toque alterna a unidade mantendo o valor, com a unidade à esquerda e os dígitos à direita. A ajuda da fileira explica a alternância.
 - O resumo da faixa quebra linha em vez de cortar o texto; o rótulo do cabeçalho ganhou mais respiro do ícone. Início e Fim têm ajuda própria à direita de cada caixa; a ajuda do "A cada" fica na fileira, não mais solta abaixo.
 - A lista de contas mostra aparelhos em conexão (desabilitados, com "Conectando…") em vez de lista vazia, e tenta atualizar sozinha por até 20 vezes a cada 3 segundos quando a lista está vazia, com erro ou com aparelhos conectando. O botão de atualizar reinicia a contagem.
+
+### Prévia dev96 — prévia do perfil na lista
+- Cada cartão da lista mostra, entre o nome e o estado, uma prévia compacta no formato gatilhos → tarefas (ex.: "Texto específico = oi · Faixa de horário 09:00–18:00 → 2 tarefas"). Múltiplos gatilhos usam "/" (OU) ou "+" (E); texto longo é cortado com reticências.

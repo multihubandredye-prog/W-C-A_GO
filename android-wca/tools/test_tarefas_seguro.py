@@ -53,6 +53,10 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_previa_do_perfil_na_lista(self):
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ('previaPerfil','profile-preview','→',"tr(n===1?'tarefa':'tarefas')"):
+   self.assertIn(v,editor)
  def test_aba_integrada_e_catalogo_restrito(self):
   main=(ROOT/"java/com/wca/independente/MainActivity.kt").read_text()
   self.assertIn("card.addView(tarefasPanel",main)

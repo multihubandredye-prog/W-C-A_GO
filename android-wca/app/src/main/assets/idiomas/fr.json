@@ -1012,5 +1012,7 @@
  "m": "m",
  "Hora em que a janela começa. Sem dias marcados: todos os dias.": "Heure de début de la plage. Sans jours cochés : tous les jours.",
  "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Heure de fin de la plage. Après minuit, c’est le jour de début qui compte.",
- "Conectando…": "Connexion…"
+ "Conectando…": "Connexion…",
+ "tarefa": "tâche",
+ "tarefas": "tâches"
 }

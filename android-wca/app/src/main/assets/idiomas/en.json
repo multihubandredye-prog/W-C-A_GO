@@ -1012,5 +1012,7 @@
  "m": "m",
  "Hora em que a janela começa. Sem dias marcados: todos os dias.": "Time when the window starts. With no days marked: every day.",
  "Hora em que a janela termina. Se passar da meia-noite, vale o dia de início.": "Time when the window ends. Past midnight, the start day counts.",
- "Conectando…": "Connecting…"
+ "Conectando…": "Connecting…",
+ "tarefa": "task",
+ "tarefas": "tasks"
 }
