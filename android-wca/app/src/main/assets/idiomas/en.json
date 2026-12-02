@@ -875,5 +875,17 @@
   "Oceano": "Ocean",
   "Floresta": "Forest",
   "Pôr do sol": "Sunset",
-  "Selecionado": "Selected"
+  "Selecionado": "Selected",
+  " Usar atendimento com blocos (opcional)": " Use multi-block conversation (optional)",
+  "Cria uma conversa com blocos e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Creates a conversation with blocks and response options. When disabled, sends only the initial tasks.",
+  "+ BLOCO": "+ BLOCK",
+  "Bloco ": "Block ",
+  "Bloco inicial": "Initial block",
+  "REMOVER BLOCO": "REMOVE BLOCK",
+  "Remover este bloco e as opções que apontam para ele?": "Remove this block and the options that point to it?",
+  "Selecione o bloco inicial.": "Select the initial block.",
+  "Confira as opções e seus destinos; não repita respostas no mesmo bloco.": "Check the options and their destinations; do not repeat answers in the same block.",
+  "Cada bloco aceita apenas uma enquete.": "Each block accepts only one poll.",
+  "As respostas do bloco devem corresponder às opções da enquete.": "The answers for the block must match the poll options.",
+  "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Disable conversation mode? Extra blocks and options will be removed when saved."
 }

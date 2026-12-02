@@ -875,5 +875,17 @@
   "Oceano": "Океан",
   "Floresta": "Лес",
   "Pôr do sol": "Закат",
-  "Selecionado": "Выбрано"
+  "Selecionado": "Выбрано",
+  " Usar atendimento com blocos (opcional)": " Использовать диалог с блоками (необязательно)",
+  "Cria uma conversa com blocos e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Создаёт диалог с блоками и ответами. Если выключено, выполняются только начальные задачи.",
+  "+ BLOCO": "+ БЛОК",
+  "Bloco ": "Блок ",
+  "Bloco inicial": "Начальный блок",
+  "REMOVER BLOCO": "УДАЛИТЬ БЛОК",
+  "Remover este bloco e as opções que apontam para ele?": "Удалить этот блок и варианты, которые на него указывают?",
+  "Selecione o bloco inicial.": "Выберите начальный блок.",
+  "Confira as opções e seus destinos; não repita respostas no mesmo bloco.": "Проверьте варианты и их назначения; не повторяйте ответы на одном и том же блоке.",
+  "Cada bloco aceita apenas uma enquete.": "На каждом блоке допускается только один опрос.",
+  "As respostas do bloco devem corresponder às opções da enquete.": "Ответы на блоке должны соответствовать вариантам опроса.",
+  "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Отключить диалог? Дополнительные блоки и варианты будут удалены при сохранении."
 }

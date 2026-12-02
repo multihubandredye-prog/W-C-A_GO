@@ -875,5 +875,17 @@
   "Oceano": "Oceano",
   "Floresta": "Foresta",
   "Pôr do sol": "Tramonto",
-  "Selecionado": "Selezionato"
+  "Selecionado": "Selezionato",
+  " Usar atendimento com blocos (opcional)": " Usa conversazione a blocchi (facoltativo)",
+  "Cria uma conversa com blocos e opções de resposta. Desativado, envia apenas as tarefas iniciais.": "Crea una conversazione con blocchi e opzioni di risposta. Se disattivato, invia solo le attività iniziali.",
+  "+ BLOCO": "+ BLOCCO",
+  "Bloco ": "Blocco ",
+  "Bloco inicial": "Blocco iniziale",
+  "REMOVER BLOCO": "ELIMINA BLOCCO",
+  "Remover este bloco e as opções que apontam para ele?": "Rimuovere questo blocco e le opzioni che vi fanno riferimento?",
+  "Selecione o bloco inicial.": "Seleziona il blocco iniziale.",
+  "Confira as opções e seus destinos; não repita respostas no mesmo bloco.": "Controlla le opzioni e le loro destinazioni; non ripetere le risposte nello stesso blocco.",
+  "Cada bloco aceita apenas uma enquete.": "Ogni blocco accetta solo un sondaggio.",
+  "As respostas do bloco devem corresponder às opções da enquete.": "Le risposte del blocco devono corrispondere alle opzioni del sondaggio.",
+  "Desativar atendimento? Os blocos adicionais e opções serão removidos ao salvar.": "Disattivare la conversazione? I blocchi aggiuntivi e le opzioni verranno rimossi al salvataggio."
 }
