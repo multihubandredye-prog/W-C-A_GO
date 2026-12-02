@@ -36,10 +36,15 @@ doc.querySelector('[aria-label="Remover gatilho"]').click();
 assert(w.document.querySelector('.remove-overlay').textContent.includes('Documento ou arquivo'));
 w.document.querySelector('.remove-overlay button.danger').click();
 assert(!w.eval('atual.gatilhos.some(g=>g.tipo==="DOCUMENTO")'));
-// agendamento exclusivo na criação
-w.iniciar();[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Horário marcado').click();
-assert.deepEqual([...w.eval('[...catalogo.selecionados]')],['AGENDAMENTO']);b('CRIAR PERFIL').click();
-assert.equal(w.eval('atual.tipoGatilho'),'HORARIO');assert(!('gatilhos' in w.eval('atual')));
+// faixa sozinha na criação; horário marcado legado migra para gatilhos de mensagem
+w.iniciar();
+assert(![...w.document.querySelectorAll('.catalog-item strong')].some(x=>x.textContent==='Horário marcado'));
+[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Texto específico').click();
+[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Faixa de horário').click();
+b('CRIAR PERFIL').click();
+assert.equal(w.eval('atual.tipoGatilho'),'QUALQUER');assert.deepEqual([...w.eval('atual.gatilhos')],[]);assert.equal(w.eval('atual.horarioAtivo'),true);
+w.carregar(JSON.stringify({versao:1,fluxos:[{id:'h',nome:'Legado',conta:'c',dispositivo:'d',origem:'INDIVIDUAL',tipoGatilho:'HORARIO',comparacao:'IGUAL',gatilho:'',horaAgendada:'08:00',modoAgendamento:'SEMANAL',diasAgendamento:[],inicio:'e',ativo:false,etapas:[{id:'e',acoes:[{tipo:'TEXTO',conteudo:'x',opcoes:[]}],opcoes:[],mostrarMenu:false}]}]}));
+w.eval('solicitarEditor(documento.fluxos[0])');assert.match(w.document.body.textContent,/Horário marcado/);
 b('USAR GATILHOS DE MENSAGEM').click();assert.deepEqual([...w.eval('atual.gatilhos.map(g=>g.tipo)')],['QUALQUER']);
 // legado desconhecido oferece substituição
 w.carregar(JSON.stringify({versao:1,fluxos:[{id:'l',nome:'Antigo',conta:'c',dispositivo:'d',origem:'INDIVIDUAL',tipoGatilho:'RESPOSTA_ENQUETE',comparacao:'IGUAL',gatilho:'A',inicio:'e',ativo:false,etapas:[{id:'e',acoes:[{tipo:'TEXTO',conteudo:'x',opcoes:[]}],opcoes:[]}]}]}));
@@ -47,4 +52,4 @@ w.eval('solicitarEditor(documento.fluxos[0])');assert(!w.eval('perfilTexto(atual
 b('ESCOLHER GATILHOS').click();[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Qualquer mensagem').click();
 b('SUBSTITUIR GATILHOS').click();assert(w.eval('perfilTexto(atual)'));
 assert.deepEqual([...w.eval('atual.gatilhos.map(g=>g.tipo)')],['QUALQUER']);
-d.window.close();console.log('Catálogo: formatos, E/OU, faixa, agendamento e legado OK');
+d.window.close();console.log('Catálogo: formatos, E/OU, faixa unificada e legado OK');

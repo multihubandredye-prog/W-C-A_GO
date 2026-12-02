@@ -53,6 +53,13 @@ class MotorFluxoTest(unittest.TestCase):
    subprocess.run(["javac","-encoding","UTF-8","-d",out,str(base/"AgendaSemanal.java"),str(test)],check=True,capture_output=True)
    subprocess.run(["java","-cp",out,"TesteAgendaRepeticao"],check=True,capture_output=True)
  @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "JDK necessário")
+ def test_agenda_faixa(self):
+  with tempfile.TemporaryDirectory() as out:
+   base=ROOT/"android-wca/app/src/main/java/com/wca/independente/tarefas"
+   test=ROOT/"android-wca/tools/tarefas-tests/TesteAgendaFaixa.java"
+   subprocess.run(["javac","-encoding","UTF-8","-d",out,str(base/"AgendaSemanal.java"),str(test)],check=True,capture_output=True)
+   subprocess.run(["java","-cp",out,"TesteAgendaFaixa"],check=True,capture_output=True)
+ @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "JDK necessário")
  def test_agenda_pontual(self):
   with tempfile.TemporaryDirectory() as out:
    base=ROOT/"android-wca/app/src/main/java/com/wca/independente/tarefas"

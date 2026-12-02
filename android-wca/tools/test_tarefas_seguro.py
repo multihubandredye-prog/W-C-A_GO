@@ -36,6 +36,19 @@ class SegurancaTarefasTest(unittest.TestCase):
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   for v in ('Repetir a cada (minutos)','Repetir até','repeat-end','trigger-add-row','.trigger-tabs{display:flex','.trigger-tab.active{background:#285f36'):
    self.assertIn(v,editor)
+ def test_faixa_unificada_com_repeticao(self):
+  agenda=(ROOT/"java/com/wca/independente/tarefas/AgendaAndroid.kt").read_text()
+  for v in ('fun proximaFaixa','intervaloFaixaMin','proximaFaixa(f,'):
+   self.assertIn(v,agenda)
+  self.assertIn('proximaFaixa', (ROOT/"java/com/wca/independente/tarefas/AgendaSemanal.java").read_text())
+  storage=(ROOT/"java/com/wca/independente/tarefas/ArmazenamentoFluxos.kt").read_text()
+  for v in ('intervaloFaixaMin','Informe a repetição de 1 a 1440 minutos.','arr.length() in 0..8'):
+   self.assertIn(v,storage)
+  self.assertIn('intervaloFaixaMin',(ROOT/"java/com/wca/independente/tarefas/LeitorFluxos.kt").read_text())
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ('ivFaixaOk','resumo-faixa','refrescarResumoFaixa','Minutos','Horas','.trigger-head .stage-toggle{gap:'):
+   self.assertIn(v,editor)
+  self.assertNotIn('AGENDAMENTO',editor)
  def test_aba_integrada_e_catalogo_restrito(self):
   main=(ROOT/"java/com/wca/independente/MainActivity.kt").read_text()
   self.assertIn("card.addView(tarefasPanel",main)

@@ -519,7 +519,7 @@
  " Repetir gatilho durante atendimento": " Repeat trigger during a conversation",
  "Baixando núcleo da API…": "Downloading API core…",
  " Limitar aos dias e horários escolhidos": " Limit to selected days and times",
- "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "No days selected: every day. Overnight periods count toward the starting day.",
+ "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "No days selected: every day. Overnight periods count toward the starting day. With Repeat every and equal start and end, one send per day.",
  "Informe horários válidos.": "Enter valid times.",
  "Seg": "Mon",
  "Ter": "Tue",
@@ -984,7 +984,7 @@
  "Remover gatilho": "Remove trigger",
  "SUBSTITUIR GATILHOS": "REPLACE TRIGGERS",
  "Somente formatos identificados disparam o filtro.": "Only identified formats fire the filter.",
- "Só funciona nos dias e horários escolhidos": "Only works on the chosen days and times",
+ "Só funciona nos dias e horários escolhidos": "Limits triggers to the window; with Repeat every, sends on its own at those times",
  "Texto, foto, áudio, vídeo, arquivo, figurinha ou enquete": "Text, photo, audio, video, file, sticker or poll",
  "Todos os gatilhos (E)": "All triggers (AND)",
  "Trocar para gatilhos de mensagem? O agendamento será desativado.": "Switch to message triggers? The schedule will be disabled.",
@@ -1000,5 +1000,13 @@
  "Informe repetição de 1 a 720 minutos.": "Enter a repeat interval from 1 to 720 minutes.",
  "Informe o término da repetição.": "Enter the repeat end time.",
  "O término precisa ser depois do início.": "The end must be after the start.",
- "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Without repetition the message is sent once; with repetition, every X minutes until the end."
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Without repetition the message is sent once; with repetition, every X minutes until the end.",
+ "A cada": "Repeat every",
+ "Minutos": "Minutes",
+ "Horas": "Hours",
+ "a cada": "every",
+ "min": "min",
+ "h": "h",
+ "Informe a repetição de 1 a 1440 minutos.": "Enter a repeat interval from 1 to 1440 minutes.",
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "With Repeat every, the first block is sent on its own at the window times, to the recipients set in the tasks."
 }

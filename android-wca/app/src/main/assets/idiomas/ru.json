@@ -519,7 +519,7 @@
  " Repetir gatilho durante atendimento": " Повторять триггер во время диалога",
  "Baixando núcleo da API…": "Загрузка ядра API…",
  " Limitar aos dias e horários escolhidos": " Ограничить выбранными днями и часами",
- "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "Если дни не выбраны, действуют все дни. При переходе через полночь учитывается день начала.",
+ "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "Если дни не выбраны, действуют все дни. При переходе через полночь учитывается день начала. При повторе с совпадающими началом и концом — одна отправка в день.",
  "Informe horários válidos.": "Введите корректное время.",
  "Seg": "Пн",
  "Ter": "Вт",
@@ -984,7 +984,7 @@
  "Remover gatilho": "Удалить триггер",
  "SUBSTITUIR GATILHOS": "ЗАМЕНИТЬ ТРИГГЕРЫ",
  "Somente formatos identificados disparam o filtro.": "Фильтр срабатывает только на распознанные форматы.",
- "Só funciona nos dias e horários escolhidos": "Работает только в выбранные дни и часы",
+ "Só funciona nos dias e horários escolhidos": "Ограничивает триггеры окном; при повторе отправляет само по времени",
  "Texto, foto, áudio, vídeo, arquivo, figurinha ou enquete": "Текст, фото, аудио, видео, файл, стикер или опрос",
  "Todos os gatilhos (E)": "Все триггеры (И)",
  "Trocar para gatilhos de mensagem? O agendamento será desativado.": "Переключиться на триггеры сообщений? Расписание будет отключено.",
@@ -1000,5 +1000,13 @@
  "Informe repetição de 1 a 720 minutos.": "Укажите повтор от 1 до 720 минут.",
  "Informe o término da repetição.": "Укажите время окончания повтора.",
  "O término precisa ser depois do início.": "Окончание должно быть позже начала.",
- "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Без повтора отправка происходит один раз; с повтором — каждые X минут до окончания."
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Без повтора отправка происходит один раз; с повтором — каждые X минут до окончания.",
+ "A cada": "Повторять каждые",
+ "Minutos": "Минут",
+ "Horas": "Часов",
+ "a cada": "каждые",
+ "min": "мин",
+ "h": "ч",
+ "Informe a repetição de 1 a 1440 minutos.": "Укажите повтор от 1 до 1440 минут.",
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "При повторе первый блок отправляется сам по времени окна получателям, указанным в задачах."
 }

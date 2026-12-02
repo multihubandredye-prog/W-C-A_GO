@@ -519,7 +519,7 @@
  " Repetir gatilho durante atendimento": " Répéter le déclencheur pendant la conversation",
  "Baixando núcleo da API…": "Téléchargement du noyau de l’API…",
  " Limitar aos dias e horários escolhidos": " Limiter aux jours et horaires choisis",
- "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "Aucun jour sélectionné : tous les jours. Après minuit, le jour de début s’applique.",
+ "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "Aucun jour sélectionné : tous les jours. Après minuit, le jour de début s’applique. Avec Répéter toutes les et début égal à la fin, un envoi par jour.",
  "Informe horários válidos.": "Saisissez des horaires valides.",
  "Seg": "Lun",
  "Ter": "Mar",
@@ -984,7 +984,7 @@
  "Remover gatilho": "Supprimer le déclencheur",
  "SUBSTITUIR GATILHOS": "REMPLACER LES DÉCLENCHEURS",
  "Somente formatos identificados disparam o filtro.": "Seuls les formats identifiés déclenchent le filtre.",
- "Só funciona nos dias e horários escolhidos": "Fonctionne uniquement aux jours et heures choisis",
+ "Só funciona nos dias e horários escolhidos": "Limite les déclencheurs à la plage ; avec Répéter toutes les, envoie seul aux heures",
  "Texto, foto, áudio, vídeo, arquivo, figurinha ou enquete": "Texte, photo, audio, vidéo, fichier, sticker ou sondage",
  "Todos os gatilhos (E)": "Tous les déclencheurs (ET)",
  "Trocar para gatilhos de mensagem? O agendamento será desativado.": "Passer aux déclencheurs de message ? La programmation sera désactivée.",
@@ -1000,5 +1000,13 @@
  "Informe repetição de 1 a 720 minutos.": "Saisissez une répétition de 1 à 720 minutes.",
  "Informe o término da repetição.": "Saisissez la fin de la répétition.",
  "O término precisa ser depois do início.": "La fin doit être après le début.",
- "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Sans répétition, l’envoi a lieu une fois ; avec répétition, toutes les X minutes jusqu’à la fin."
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Sans répétition, l’envoi a lieu une fois ; avec répétition, toutes les X minutes jusqu’à la fin.",
+ "A cada": "Répéter toutes les",
+ "Minutos": "Minutes",
+ "Horas": "Heures",
+ "a cada": "toutes les",
+ "min": "min",
+ "h": "h",
+ "Informe a repetição de 1 a 1440 minutos.": "Saisissez une répétition de 1 à 1440 minutes.",
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "Avec Répéter toutes les, le premier bloc est envoyé seul aux heures de la plage, aux destinataires définis dans les tâches."
 }

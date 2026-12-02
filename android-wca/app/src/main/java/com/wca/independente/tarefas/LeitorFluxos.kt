@@ -8,7 +8,7 @@ import java.security.MessageDigest
 /** Lê somente configurações já validadas pelo armazenamento privado. */
 object LeitorFluxos {
     data class Config(val fluxo: MotorFluxo.Fluxo, val dispositivo: String, val revisao: String,
-                      val horarioAtivo: Boolean, val inicio: String, val fim: String, val dias: Set<Int>, val origens: Set<String>, val horasInatividade: Int = 24) {
+                      val horarioAtivo: Boolean, val inicio: String, val fim: String, val dias: Set<Int>, val origens: Set<String>, val horasInatividade: Int = 24, val intervaloFaixaMin: Int = 0) {
         fun textoSomente(): Boolean {
             val acoesOk = fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.tarefaTexto!=null && it.imagem!=null) } }
             if (fluxo.tipoGatilho==MotorFluxo.TipoEvento.HORARIO) return acoesOk
@@ -74,12 +74,13 @@ object LeitorFluxos {
                     val g=listaGatilhos.getJSONObject(k);val formatos=g.optJSONArray("formatos") ?: JSONArray()
                     MotorFluxo.Gatilho(MotorFluxo.TipoEvento.valueOf(g.getString("tipo")),MotorFluxo.Comparacao.valueOf(g.optString("comparacao","IGUAL")),g.optString("texto",""),(0 until formatos.length()).map { formatos.getString(it) })
                 }
-                MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),f.getString("inicio"),etapas,gs,MotorFluxo.Operador.valueOf(f.optString("operadorGatilhos","OU")),f.optBoolean("incluirProprias",false),f.optBoolean("repetirGatilho",false))
+                if(gs.isEmpty()) MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),MotorFluxo.TipoEvento.HORARIO,MotorFluxo.Comparacao.IGUAL,"",f.getString("inicio"),etapas,f.optBoolean("incluirProprias",false),f.optBoolean("repetirGatilho",false))
+                else MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),f.getString("inicio"),etapas,gs,MotorFluxo.Operador.valueOf(f.optString("operadorGatilhos","OU")),f.optBoolean("incluirProprias",false),f.optBoolean("repetirGatilho",false))
             } else MotorFluxo.Fluxo(f.getString("id"),f.getString("conta"),f.getBoolean("ativo"),MotorFluxo.Origem.valueOf(f.getString("origem")),MotorFluxo.TipoEvento.valueOf(f.getString("tipoGatilho")),MotorFluxo.Comparacao.valueOf(f.getString("comparacao")),f.getString("gatilho"),f.getString("inicio"),etapas, f.optBoolean("incluirProprias",false), f.optBoolean("repetirGatilho",false))
             val hash=MessageDigest.getInstance("SHA-256").digest(canonical(f).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
             val dias=f.optJSONArray("diasAtivos") ?: JSONArray()
             val origens=f.optJSONArray("origensPermitidas") ?: JSONArray()
-            Config(fluxo,f.getString("dispositivo"),hash,f.optBoolean("horarioAtivo",false),f.optString("horarioInicio","00:00"),f.optString("horarioFim","00:00"),(0 until dias.length()).map { dias.getInt(it) }.toSet(),(0 until origens.length()).map { FiltroOrigens.normalizar(origens.getString(it)) }.toSet(),f.optInt("horasInatividade",24))
+            Config(fluxo,f.getString("dispositivo"),hash,f.optBoolean("horarioAtivo",false),f.optString("horarioInicio","00:00"),f.optString("horarioFim","00:00"),(0 until dias.length()).map { dias.getInt(it) }.toSet(),(0 until origens.length()).map { FiltroOrigens.normalizar(origens.getString(it)) }.toSet(),f.optInt("horasInatividade",24),f.optInt("intervaloFaixaMin",0))
         }
     }
 }

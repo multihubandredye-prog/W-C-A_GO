@@ -519,7 +519,7 @@
  " Repetir gatilho durante atendimento": " Repetir gatilho durante atendimento",
  "Baixando núcleo da API…": "Baixando núcleo da API…",
  " Limitar aos dias e horários escolhidos": " Limitar aos dias e horários escolhidos",
- "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.",
+ "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início. Com A cada e início igual ao fim, um envio por dia.",
  "Informe horários válidos.": "Informe horários válidos.",
  "Seg": "Seg",
  "Ter": "Ter",
@@ -984,7 +984,7 @@
  "Remover gatilho": "Remover gatilho",
  "SUBSTITUIR GATILHOS": "SUBSTITUIR GATILHOS",
  "Somente formatos identificados disparam o filtro.": "Somente formatos identificados disparam o filtro.",
- "Só funciona nos dias e horários escolhidos": "Só funciona nos dias e horários escolhidos",
+ "Só funciona nos dias e horários escolhidos": "Limita os gatilhos à janela; com A cada, envia sozinho nos horários",
  "Texto, foto, áudio, vídeo, arquivo, figurinha ou enquete": "Texto, foto, áudio, vídeo, arquivo, figurinha ou enquete",
  "Todos os gatilhos (E)": "Todos os gatilhos (E)",
  "Trocar para gatilhos de mensagem? O agendamento será desativado.": "Trocar para gatilhos de mensagem? O agendamento será desativado.",
@@ -1000,5 +1000,13 @@
  "Informe repetição de 1 a 720 minutos.": "Informe repetição de 1 a 720 minutos.",
  "Informe o término da repetição.": "Informe o término da repetição.",
  "O término precisa ser depois do início.": "O término precisa ser depois do início.",
- "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término."
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.",
+ "A cada": "A cada",
+ "Minutos": "Minutos",
+ "Horas": "Horas",
+ "a cada": "a cada",
+ "min": "min",
+ "h": "h",
+ "Informe a repetição de 1 a 1440 minutos.": "Informe a repetição de 1 a 1440 minutos.",
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas."
 }

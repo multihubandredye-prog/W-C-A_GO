@@ -86,6 +86,7 @@ object ArmazenamentoFluxos {
                 java.time.LocalTime.parse(ini);java.time.LocalTime.parse(fim)
                 val dias=array(f,"diasAtivos",7);val vistos=HashSet<Int>()
                 for(n in 0 until dias.length()) { val x=dias.opt(n);require(x is Int && x in 1..7 && vistos.add(x)) }
+                val rep=f.opt("intervaloFaixaMin");require(rep==null || rep is Int && rep in 1..1440) { "Informe a repetição de 1 a 1440 minutos." }
             }
             if(f.has("origensPermitidas")) {
                 val lista=array(f,"origensPermitidas",500); val vistos=HashSet<String>()
@@ -103,7 +104,8 @@ object ArmazenamentoFluxos {
             val multi=f.has("gatilhos")
             require(!multi || tipo!=MotorFluxo.TipoEvento.HORARIO) { "Horário marcado não combina com outros gatilhos." }
             val gatilhos=if(!multi) emptyList() else {
-                val arr=array(f,"gatilhos",8);require(arr.length() in 1..8) { "Escolha ao menos um gatilho." }
+                val arr=array(f,"gatilhos",8);require(arr.length() in 0..8) { "Escolha ao menos um gatilho." }
+                if(arr.length()==0) require(f.optBoolean("horarioAtivo",false) && f.optInt("intervaloFaixaMin",0) in 1..1440) { "Escolha ao menos um gatilho." }
                 val op=texto(f,"operadorGatilhos",2);require(op in setOf("E","OU")) { "Operador de gatilhos inválido." }
                 (0 until arr.length()).map { k ->
                     val g=arr.getJSONObject(k)

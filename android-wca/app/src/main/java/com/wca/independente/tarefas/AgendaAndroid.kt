@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.*
 import java.util.concurrent.Executors
@@ -39,6 +40,12 @@ object AgendaAndroid {
             return AgendaSemanal.proxima(agora,zona,hora,dias)
         }
     }
+    internal fun proximaFaixa(f:JSONObject, agora:Instant, zona:ZoneId):Instant? = runCatching {
+        val ini=LocalTime.parse(f.getString("horarioInicio"));val fim=LocalTime.parse(f.getString("horarioFim"))
+        val iv=f.optInt("intervaloFaixaMin",0);if(iv !in 1..1440) return null
+        val diasRaw=f.optJSONArray("diasAtivos") ?: JSONArray()
+        AgendaSemanal.proximaFaixa(agora,zona,ini,fim,iv,(0 until diasRaw.length()).map { diasRaw.getInt(it) }.toSet())
+    }.getOrNull()
     @Synchronized fun replanejar(c:Context) {
         val app=c.applicationContext;val prefs=app.getSharedPreferences(PREF,Context.MODE_PRIVATE)
         val antigos=prefs.getStringSet("ids",emptySet())?.toSet().orEmpty()
@@ -48,9 +55,11 @@ object AgendaAndroid {
             val raw=JSONObject(ArmazenamentoFluxos.listar(app)).getJSONArray("fluxos")
             val configs=LeitorFluxos.ler(app).associateBy { it.fluxo.id }
             for(i in 0 until raw.length()) {
-                val f=raw.getJSONObject(i);if(!f.optBoolean("ativo") || f.optString("tipoGatilho")!="HORARIO")continue
+                val f=raw.getJSONObject(i);if(!f.optBoolean("ativo"))continue
+                val legado=f.optString("tipoGatilho")=="HORARIO"
+                if(!legado && (!f.optBoolean("horarioAtivo",false) || f.optInt("intervaloFaixaMin",0) !in 1..1440))continue
                 val cfg=configs[f.getString("id")] ?: continue
-                val quando=proxima(f,Instant.now(),ZoneId.systemDefault()) ?: continue
+                val quando=(if(legado) proxima(f,Instant.now(),ZoneId.systemDefault()) else proximaFaixa(f,Instant.now(),ZoneId.systemDefault())) ?: continue
                 alarme(app).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,quando.toEpochMilli(),pendente(app,cfg.fluxo.id,cfg.revisao,quando.toEpochMilli()))
                 ids.add(cfg.fluxo.id)
             }
@@ -59,10 +68,11 @@ object AgendaAndroid {
     }
     internal fun valido(c:Context,id:String,rev:String,quando:Long,agora:Long):LeitorFluxos.Config? {
         if(quando<=0 || agora<quando || agora-quando>5*60_000L) return null
-        val cfg=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==id && it.fluxo.ativo && it.fluxo.tipoGatilho==MotorFluxo.TipoEvento.HORARIO && it.textoSomente() && it.revisao==rev } ?: return null
+        val cfg=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==id && it.fluxo.ativo && it.textoSomente() && it.revisao==rev && (it.fluxo.tipoGatilho==MotorFluxo.TipoEvento.HORARIO || (it.horarioAtivo && it.intervaloFaixaMin in 1..1440)) } ?: return null
         val arr=JSONObject(ArmazenamentoFluxos.listar(c)).getJSONArray("fluxos")
         val f=(0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.getString("id")==id } ?: return null
-        val expected=proxima(f,Instant.ofEpochMilli(quando-1),ZoneId.systemDefault())?.toEpochMilli()
+        val antes=Instant.ofEpochMilli(quando-1)
+        val expected=(if(f.optString("tipoGatilho")=="HORARIO") proxima(f,antes,ZoneId.systemDefault()) else proximaFaixa(f,antes,ZoneId.systemDefault()))?.toEpochMilli()
         return if(expected==quando && cfg.horarioPermite(quando)) cfg else null
     }
 }

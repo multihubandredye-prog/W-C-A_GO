@@ -519,7 +519,7 @@
  " Repetir gatilho durante atendimento": " Ripeti il trigger durante la conversazione",
  "Baixando núcleo da API…": "Download del nucleo API…",
  " Limitar aos dias e horários escolhidos": " Limita ai giorni e agli orari selezionati",
- "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "Nessun giorno selezionato: tutti i giorni. Dopo mezzanotte vale il giorno iniziale.",
+ "Sem dias marcados: todos os dias. Se passar da meia-noite, vale o dia de início.": "Nessun giorno selezionato: tutti i giorni. Dopo mezzanotte vale il giorno iniziale. Con Ripeti ogni e inizio uguale alla fine, un invio al giorno.",
  "Informe horários válidos.": "Inserisci orari validi.",
  "Seg": "Lun",
  "Ter": "Mar",
@@ -984,7 +984,7 @@
  "Remover gatilho": "Rimuovi attivatore",
  "SUBSTITUIR GATILHOS": "SOSTITUISCI ATTIVATORI",
  "Somente formatos identificados disparam o filtro.": "Solo i formati identificati attivano il filtro.",
- "Só funciona nos dias e horários escolhidos": "Funziona solo nei giorni e orari scelti",
+ "Só funciona nos dias e horários escolhidos": "Limita i trigger alla fascia; con Ripeti ogni, invia da solo negli orari",
  "Texto, foto, áudio, vídeo, arquivo, figurinha ou enquete": "Testo, foto, audio, video, file, adesivo o sondaggio",
  "Todos os gatilhos (E)": "Tutti gli attivatori (E)",
  "Trocar para gatilhos de mensagem? O agendamento será desativado.": "Passare agli attivatori di messaggio? La programmazione verrà disattivata.",
@@ -1000,5 +1000,13 @@
  "Informe repetição de 1 a 720 minutos.": "Inserisci una ripetizione da 1 a 720 minuti.",
  "Informe o término da repetição.": "Inserisci il termine della ripetizione.",
  "O término precisa ser depois do início.": "Il termine deve essere dopo l’inizio.",
- "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Senza ripetizione l’invio avviene una volta; con ripetizione, ogni X minuti fino al termine."
+ "Sem repetição o envio ocorre uma vez; com repetição, a cada X minutos até o término.": "Senza ripetizione l’invio avviene una volta; con ripetizione, ogni X minuti fino al termine.",
+ "A cada": "Ripeti ogni",
+ "Minutos": "Minuti",
+ "Horas": "Ore",
+ "a cada": "ogni",
+ "min": "min",
+ "h": "h",
+ "Informe a repetição de 1 a 1440 minutos.": "Inserisci una ripetizione da 1 a 1440 minuti.",
+ "Com A cada, o bloco inicial é enviado sozinho nos horários da faixa, para os destinatários definidos nas tarefas.": "Con Ripeti ogni, il primo blocco viene inviato da solo negli orari della fascia, ai destinatari impostati nelle attività."
 }
