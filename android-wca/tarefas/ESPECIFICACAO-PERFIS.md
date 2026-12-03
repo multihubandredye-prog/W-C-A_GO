@@ -195,3 +195,8 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - No envio, o app manda `end_time` em milissegundos (`agora + minutos`) e `duration: 0` **somente quando a conversa é grupo** (`@g.us`); sem prazo, nenhum dos dois campos vai. A enquete deixou de mandar `duration: 86400`, que não se aplica a enquete.
 - Validações: o motor recusa prazo negativo, acima de um ano ou fora de uma enquete; o armazenamento valida o campo antes de gravar; o editor mostra o erro no campo do bloco.
 - Testes: `test_tarefas_link_enquete_dom` cobre o toggle, o campo oculto, o teto de um ano e a gravação; `TesteMotorFluxo` cobre os limites; `ArmazenamentoEBancoTest` cobre individual (sem `end_time`) e grupo (`end_time` em ms com `duration: 0`).
+
+### Prévia dev115 — correção: acabamento do encerramento da enquete
+- O campo "Encerrar a votação automaticamente" tinha sido montado com a classe do switch grande do app: aparecia como uma tirinha verde solta, sem rótulo no campo de minutos, e ficava depois de "Mostrar digitando" — fora do bloco da enquete.
+- Agora segue o padrão dos demais campos da tarefa: rótulo em cima, seletor "Não encerrar / Sim, encerrar depois de", e a linha com o campo numérico e o sufixo "minutos", que só aparece quando a opção é ativada. O bloco subiu para logo abaixo das opções, junto do texto que explica a regra de grupo.
+- O texto de apoio (prazo ignorado em conversas individuais) foi mantido abaixo do campo.

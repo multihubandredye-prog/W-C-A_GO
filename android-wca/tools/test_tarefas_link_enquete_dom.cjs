@@ -29,13 +29,23 @@ all('.poll-option').forEach((linha,ix)=>{
 assert([...w.document.querySelectorAll('label')].some(x=>x.textContent==='Enviar enquete para'));
 // Enquete nao tem expiracao de mensagem: tem o encerramento da votacao (so vale em grupo)
 assert(![...w.document.querySelectorAll('label')].some(x=>x.textContent==='Expiração da mensagem'),'enquete nao deve ter expiracao de mensagem');
-const togglePrazo=w.document.querySelector('.poll-end input[type=checkbox]');
-const minutos=w.document.querySelector('.poll-end input[type=number]');
-assert(togglePrazo&&minutos,'encerramento da votacao');
-assert(minutos.hidden,'campo de minutos só aparece com a opcao ativada');
+const blocoPrazo=w.document.querySelector('.poll-end');
+assert(blocoPrazo,'bloco de encerramento da votacao');
+// Segue o padrao dos demais campos: rotulo, seletor, depois o campo com o sufixo.
+const filhosPrazo=[...blocoPrazo.children].map(x=>x.tagName);
+assert.deepEqual(filhosPrazo.slice(0,3),['LABEL','SELECT','DIV']);
+assert.equal(blocoPrazo.querySelector('label').textContent,'Encerrar a votação automaticamente');
+assert(!blocoPrazo.querySelector('.toggle'),'nao usar o switch grande do app aqui');
+const escolhaPrazo=blocoPrazo.querySelector('select');
+const linhaMin=blocoPrazo.querySelector('.poll-end-minutos');
+const minutos=linhaMin.querySelector('input');
+assert(escolhaPrazo&&minutos,'seletor e campo de minutos');
+assert.deepEqual([...escolhaPrazo.options].map(o=>o.textContent),['Não encerrar','Sim, encerrar depois de']);
+assert(linhaMin.hidden,'campo de minutos só aparece com a opcao ativada');
+assert.equal(linhaMin.querySelector('span').textContent,'minutos');
 assert(w.document.body.textContent.includes('Em conversas individuais o prazo é ignorado'));
-togglePrazo.checked=true;togglePrazo.dispatchEvent(new w.Event('change'));
-assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),60);assert(!minutos.hidden);
+escolhaPrazo.value='sim';escolhaPrazo.dispatchEvent(new w.Event('change'));
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),60);assert(!linhaMin.hidden);
 minutos.value='45';minutos.dispatchEvent(new w.Event('input'));
 assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),45);
 minutos.value='999999';minutos.dispatchEvent(new w.Event('input'));
