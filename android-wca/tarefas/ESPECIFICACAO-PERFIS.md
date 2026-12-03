@@ -125,3 +125,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 
 ### Prévia dev101 — erros nos campos e status no topo
 - Nenhum aviso aparece acima do SALVAR: o status virou banner no topo (some vazio) e todos os erros de validação com campo visível aparecem em vermelho junto ao campo (seleção de conversas, agendamento estrutural, resposta divergente da enquete).
+
+### Prévia dev102 — tarefa de envio de vídeo
+- O seletor de tarefas ganha o 4º tile (Vídeo) e o editor cria tarefaVideo com legenda, visualização única e compressão desligada por padrão: a validação exige o arquivo ("Selecione um vídeo.") e a legenda quando os 5 segundos de "digitando" estão ativos ("... legenda"), além do destino específico nos perfis agendados.
+- O motor nativo trilha o caminho de ponta a ponta: MotorFluxo/LeitorFluxos aceitam AÇÃO VIDEO com tarefaTexto, o armazenamento valida "Selecione um vídeo MP4 ou 3GP." e importa até 50 MB, o despachante permite 50 MB para vídeo e a tela mostra "Não foi possível importar o vídeo.".

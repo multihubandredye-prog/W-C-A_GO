@@ -1016,5 +1016,15 @@
  "tarefa": "tâche",
  "tarefas": "tâches",
  "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Dans la plage horaire, activez Répéter toutes les ou ajoutez un déclencheur.",
- "Agendamento sem conversa de origem: escolha os destinatários.": "L’envoi planifié n’a pas de conversation d’origine : choisissez les destinataires."
+ "Agendamento sem conversa de origem: escolha os destinatários.": "L’envoi planifié n’a pas de conversation d’origine : choisissez les destinataires.",
+ "Enviar um vídeo": "Envoyer une vidéo",
+ "SELECIONAR VÍDEO": "CHOISIR LA VIDÉO",
+ "TROCAR VÍDEO": "CHANGER LA VIDÉO",
+ "Enviar vídeo para": "Envoyer la vidéo à",
+ "Selecione um vídeo.": "Sélectionnez une vidéo.",
+ "Comprimir vídeo": "Compresser la vidéo",
+ "REMOVER VÍDEO": "SUPPRIMER LA VIDÉO",
+ "Vídeo selecionado": "Vidéo sélectionnée",
+ "Nenhum vídeo selecionado": "Aucune vidéo sélectionnée",
+ "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Impossible d’importer la vidéo. Choisissez MP4 ou 3GP jusqu’à 50 Mo."
 }

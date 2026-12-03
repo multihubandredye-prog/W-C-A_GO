@@ -27,7 +27,7 @@ object LeitorFluxos {
     }
     fun lerTarefaTexto(a: JSONObject): TarefaTexto? {
         if (!a.has("tarefaTexto")) return null
-        require(a.opt("tarefaTexto") is JSONObject && a.getString("tipo") in setOf("TEXTO","IMAGEM"))
+        require(a.opt("tarefaTexto") is JSONObject && a.getString("tipo") in setOf("TEXTO","IMAGEM","VIDEO"))
         val t=a.getJSONObject("tarefaTexto");val alvos=t.getJSONArray("destinatarios")
         require(t.opt("encaminhada") is Boolean && t.opt("duracao") is Int && t.opt("digitando") is Int)
         require(!t.has("citarMensagem") || t.opt("citarMensagem") is Boolean)
@@ -35,9 +35,9 @@ object LeitorFluxos {
         return TarefaTexto(TarefaTexto.Destino.valueOf(t.getString("destino")),lista,a.getString("conteudo"),t.getBoolean("encaminhada"),t.getInt("duracao"),t.getInt("digitando"),t.optString("categoria",""),t.optBoolean("citarMensagem",false))
     }
     fun lerImagem(a: JSONObject): MotorFluxo.Imagem? {
-        if (!a.has("tarefaImagem")) return null
-        require(a.getString("tipo")=="IMAGEM" && a.opt("tarefaImagem") is JSONObject)
-        val im=a.getJSONObject("tarefaImagem")
+        val chave=if(a.has("tarefaImagem")) "tarefaImagem" else if(a.has("tarefaVideo")) "tarefaVideo" else return null
+        require(((a.getString("tipo")=="IMAGEM" && chave=="tarefaImagem") || (a.getString("tipo")=="VIDEO" && chave=="tarefaVideo")) && a.opt(chave) is JSONObject)
+        val im=a.getJSONObject(chave)
         require(im.opt("legenda") is String && im.opt("visualizacaoUnica") is Boolean && im.opt("comprimir") is Boolean)
         require(!im.has("usarLegendaComum") || im.opt("usarLegendaComum") is Boolean)
         if (im.optBoolean("usarLegendaComum",false)) require(im.opt("legendaComum") is String && im.getString("legendaComum").length <= 5000)

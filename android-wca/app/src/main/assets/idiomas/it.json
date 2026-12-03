@@ -1016,5 +1016,15 @@
  "tarefa": "attività",
  "tarefas": "attività",
  "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Nella fascia oraria, attiva Ripeti ogni oppure aggiungi un trigger.",
- "Agendamento sem conversa de origem: escolha os destinatários.": "L’invio pianificato non ha conversazione di origine: scegli i destinatari."
+ "Agendamento sem conversa de origem: escolha os destinatários.": "L’invio pianificato non ha conversazione di origine: scegli i destinatari.",
+ "Enviar um vídeo": "Invia un video",
+ "SELECIONAR VÍDEO": "SELEZIONA VIDEO",
+ "TROCAR VÍDEO": "CAMBIA VIDEO",
+ "Enviar vídeo para": "Invia video a",
+ "Selecione um vídeo.": "Seleziona un video.",
+ "Comprimir vídeo": "Comprimi video",
+ "REMOVER VÍDEO": "RIMUOVI VIDEO",
+ "Vídeo selecionado": "Video selezionato",
+ "Nenhum vídeo selecionado": "Nessun video selezionato",
+ "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Impossibile importare il video. Scegli MP4 o 3GP fino a 50 MB."
 }

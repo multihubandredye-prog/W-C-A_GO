@@ -23,7 +23,7 @@ object DespachanteFluxos {
             MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada).put("duration",it.duracaoSegundos); if(it.citarMensagem) { require(acao.respostaId.isNotBlank()) { "Mensagem para citação indisponível." }; body.put("reply_message_id",acao.respostaId) } }; "/send/message" }
             MotorFluxo.TipoAcao.ENQUETE -> { body.put("question",acao.conteudo).put("options",JSONArray(acao.opcoes)).put("max_answer",1); "/send/poll" }
             MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO -> {
-                val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); require(f.length() in 1..(25L*1024*1024))
+                val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); val maxMidia=if(acao.tipo==MotorFluxo.TipoAcao.VIDEO) 50L*1024*1024 else 25L*1024*1024; require(f.length() in 1..maxMidia)
                 val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";else->"video" }
                 body.put("${campo}_path",Base64.encodeToString(f.readBytes(),Base64.NO_WRAP))
                 acao.imagem?.let { im ->

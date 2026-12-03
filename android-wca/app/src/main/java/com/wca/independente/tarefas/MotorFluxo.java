@@ -43,12 +43,12 @@ public final class MotorFluxo {
         }
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem) {
             this.imagem=imagem;
-            if (imagem!=null && (tipo!=TipoAcao.IMAGEM || tarefaTexto==null || tarefaTexto.citarMensagem)) throw new IllegalArgumentException("Imagem inválida");
+            if (imagem!=null && (tipo!=TipoAcao.IMAGEM && tipo!=TipoAcao.VIDEO || tarefaTexto==null || tarefaTexto.citarMensagem)) throw new IllegalArgumentException("Imagem inválida");
             if (imagem!=null && tarefaTexto.digitandoSegundos>0 && imagem.legenda.trim().isEmpty()) throw new IllegalArgumentException("Digitação exige legenda");
             this.respostaId=Objects.requireNonNull(respostaId);
             if (!respostaId.isEmpty() && (tarefaTexto==null || !tarefaTexto.citarMensagem || respostaId.length()>200)) throw new IllegalArgumentException("Citação inválida");
             this.tarefaTexto=tarefaTexto;
-            if (tarefaTexto!=null && (!((tipo==TipoAcao.TEXTO) || (tipo==TipoAcao.IMAGEM && imagem!=null)) || !tarefaTexto.mensagem.equals(conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
+            if (tarefaTexto!=null && (!((tipo==TipoAcao.TEXTO) || (tipo==TipoAcao.IMAGEM && imagem!=null) || (tipo==TipoAcao.VIDEO && imagem!=null)) || !tarefaTexto.mensagem.equals(conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
             this.tipo = Objects.requireNonNull(tipo);
             this.conteudo = Objects.requireNonNull(conteudo);
             if (conteudo.trim().isEmpty()) throw new IllegalArgumentException("Conteúdo vazio");

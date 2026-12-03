@@ -139,7 +139,7 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
                         val resultado=JSONArray();var erros=if(uris.size>30) 1 else 0
                         for(uri in uris.take(30)) runCatching { ArmazenamentoFluxos.importar(activity.applicationContext,uri,mime) }
                             .onSuccess { resultado.put(it) }.onFailure { erros++ }
-                        val msg=if(erros>0) "Algumas imagens não foram importadas. Escolha PNG ou JPEG de até 25 MB." else ""
+                        val msg=if(erros>0) if(mime=="video") "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB." else "Algumas imagens não foram importadas. Escolha PNG ou JPEG de até 25 MB." else ""
                         js("midiasRecebidas(${JSONObject.quote(resultado.toString())},${JSONObject.quote(msg)})")
                     }
                 }

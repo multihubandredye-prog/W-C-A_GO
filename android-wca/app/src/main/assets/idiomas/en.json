@@ -1016,5 +1016,15 @@
  "tarefa": "task",
  "tarefas": "tasks",
  "Na faixa de horário, ative o A cada ou adicione um gatilho.": "In the time window, turn on Repeat every or add a trigger.",
- "Agendamento sem conversa de origem: escolha os destinatários.": "Scheduled sending has no source conversation: choose recipients."
+ "Agendamento sem conversa de origem: escolha os destinatários.": "Scheduled sending has no source conversation: choose recipients.",
+ "Enviar um vídeo": "Send a video",
+ "SELECIONAR VÍDEO": "SELECT VIDEO",
+ "TROCAR VÍDEO": "CHANGE VIDEO",
+ "Enviar vídeo para": "Send video to",
+ "Selecione um vídeo.": "Select a video.",
+ "Comprimir vídeo": "Compress video",
+ "REMOVER VÍDEO": "REMOVE VIDEO",
+ "Vídeo selecionado": "Video selected",
+ "Nenhum vídeo selecionado": "No video selected",
+ "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Could not import the video. Choose MP4 or 3GP up to 50 MB."
 }

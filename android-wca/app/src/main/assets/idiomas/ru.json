@@ -1016,5 +1016,15 @@
  "tarefa": "задача",
  "tarefas": "задачи",
  "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Во временном диапазоне включите «Повторять каждые» или добавьте триггер.",
- "Agendamento sem conversa de origem: escolha os destinatários.": "У запланированной отправки нет исходного чата: выберите получателей."
+ "Agendamento sem conversa de origem: escolha os destinatários.": "У запланированной отправки нет исходного чата: выберите получателей.",
+ "Enviar um vídeo": "Отправить видео",
+ "SELECIONAR VÍDEO": "ВЫБРАТЬ ВИДЕО",
+ "TROCAR VÍDEO": "ЗАМЕНИТЬ ВИДЕО",
+ "Enviar vídeo para": "Отправить видео",
+ "Selecione um vídeo.": "Выберите видео.",
+ "Comprimir vídeo": "Сжать видео",
+ "REMOVER VÍDEO": "УДАЛИТЬ ВИДЕО",
+ "Vídeo selecionado": "Видео выбрано",
+ "Nenhum vídeo selecionado": "Видео не выбрано",
+ "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Не удалось импортировать видео. Выберите MP4 или 3GP до 50 МБ."
 }

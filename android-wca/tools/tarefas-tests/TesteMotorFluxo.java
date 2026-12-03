@@ -1,4 +1,5 @@
 import com.wca.independente.tarefas.MotorFluxo;
+import com.wca.independente.tarefas.TarefaTexto;
 import java.util.*;
 import static com.wca.independente.tarefas.MotorFluxo.*;
 public class TesteMotorFluxo {
@@ -11,6 +12,11 @@ public class TesteMotorFluxo {
  static void ok(boolean b) { if(!b) throw new AssertionError(); }
  public static void main(String[] args) {
   Acao img=new Acao(TipoAcao.IMAGEM,"arquivo-privado",List.of()), texto=new Acao(TipoAcao.TEXTO,"Olá",List.of());
+  TarefaTexto ttVid=new TarefaTexto(TarefaTexto.Destino.USUARIOS,List.of("5581999999999"),"tok",false,0,0);
+  Acao vid=new Acao(TipoAcao.VIDEO,"tok",List.of(),ttVid,"",new Imagem("leg",false,false));
+  ok(vid.imagem!=null&&!vid.imagem.comprimir);
+  try { new Acao(TipoAcao.VIDEO,"tok",List.of(),ttVid,"",null);throw new AssertionError("vídeo sem mídia aceito"); } catch (IllegalArgumentException esperado) {}
+  try { new Acao(TipoAcao.AUDIO,"a",List.of(),ttVid,"",new Imagem("l",false,false));throw new AssertionError("áudio com mídia aceito"); } catch (IllegalArgumentException esperado) {}
   Etapa ordenada=new Etapa("ordem",List.of(texto),List.of(new Opcao("a","ordem")),true,0);
   ok(ordenada.posicaoMenu==0);
   try { new Etapa("erro",List.of(texto),List.of(),true,2);throw new AssertionError("ordem inválida aceita"); } catch (IllegalArgumentException esperado) {}
@@ -72,6 +78,12 @@ public class TesteMotorFluxo {
   ok(MotorFluxo.avaliar(qualquer,evx("conta",TipoEvento.FIGURINHA,"",".webp",true),null,null).isPresent());
   ok(MotorFluxo.avaliar(qualquer,evx("conta",TipoEvento.RESPOSTA_ENQUETE,"","",false),null,null).isEmpty());
   boolean rejeitado=false;try {new Gatilho(TipoEvento.IMAGEM,Comparacao.IGUAL,"",List.of(".pdf"));}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  Fluxo formatoV=new Fluxo("fmtv","conta",true,Origem.INDIVIDUAL,"unica",List.of(unica),
+   List.of(new Gatilho(TipoEvento.VIDEO,Comparacao.IGUAL,"",List.of(".mp4",".3gp"))),Operador.OU,false,false);
+  ok(MotorFluxo.avaliar(formatoV,evx("conta",TipoEvento.VIDEO,"",".mp4",true),null,null).isPresent());
+  ok(MotorFluxo.avaliar(formatoV,evx("conta",TipoEvento.VIDEO,"",".3gpp",true),null,null).isPresent());
+  ok(MotorFluxo.avaliar(formatoV,evx("conta",TipoEvento.VIDEO,"",".avi",true),null,null).isEmpty());
+  rejeitado=false;try {new Gatilho(TipoEvento.VIDEO,Comparacao.IGUAL,"",List.of(".pdf"));}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
   rejeitado=false;try {new Gatilho(TipoEvento.TEXTO,Comparacao.IGUAL,"",List.of());}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
   rejeitado=false;try {new Gatilho(TipoEvento.HORARIO,Comparacao.IGUAL,"",List.of());}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
   System.out.println("Motor: gatilho, escopo, múltiplas mídias, níveis e enquete OK");

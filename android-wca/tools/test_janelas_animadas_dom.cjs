@@ -21,7 +21,7 @@ w.eval('abrirSeletorTarefa(atual.etapas[0])');
 assert(w.document.querySelector('.task-picker-overlay'));
 assert(w.document.querySelector('.task-picker-overlay .task-picker-dialog'));
 assert(w.document.querySelector('.task-picker-grid'));
-assert.equal(w.document.querySelectorAll('.task-picker-tile').length,3);
+assert.equal(w.document.querySelectorAll('.task-picker-tile').length,4);
 assert.equal(w.document.querySelector('#app').dataset.modo,'editor');
 w.voltarEditor();assert(!w.document.querySelector('.task-picker-overlay'));
 w.eval("seletor={id:'t',device:'d',tipos:['contatos'],aba:'contatos',consulta:'',mostrados:100,totalFiltrado:0,selecionados:new Set(),carregando:{},erros:{},limite:10,retornoY:0};render()");

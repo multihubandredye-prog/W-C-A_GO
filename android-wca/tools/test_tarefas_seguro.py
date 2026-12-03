@@ -53,6 +53,24 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_tarefa_de_video_ponta_a_ponta(self):
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ("opcao('Vídeo','video','VIDEO'","tarefaVideo={legenda:'',visualizacaoUnica:false,comprimir:false}","escolherMidia('VIDEO')","a.tipo==='VIDEO'?'Selecione um vídeo.'","a.tipo==='VIDEO'?'Enviar vídeo para'"):
+   self.assertIn(v,editor)
+  motor=(ROOT/"java/com/wca/independente/tarefas/MotorFluxo.java").read_text()
+  self.assertIn("(tipo==TipoAcao.VIDEO && imagem!=null)",motor)
+  leitor=(ROOT/"java/com/wca/independente/tarefas/LeitorFluxos.kt").read_text()
+  self.assertIn('"tarefaVideo"',leitor)
+  arm=(ROOT/"java/com/wca/independente/tarefas/ArmazenamentoFluxos.kt").read_text()
+  self.assertIn('"video/mp4", "video/3gpp", "video/3gp"',arm)
+  self.assertIn("Arquivo excede 50 MB.",arm)
+  desp=(ROOT/"java/com/wca/independente/tarefas/DespachanteFluxos.kt").read_text()
+  self.assertIn("maxMidia",desp)
+  tela=(ROOT/"java/com/wca/independente/tarefas/TelaTarefas.kt").read_text()
+  self.assertIn("Não foi possível importar o vídeo.",tela)
+  pt=json.loads((ROOT/"assets/idiomas/pt.json").read_text())
+  for k in ('Enviar um vídeo','SELECIONAR VÍDEO','Enviar vídeo para','Selecione um vídeo.','Comprimir vídeo','REMOVER VÍDEO'):
+   self.assertIn(k,pt)
  def test_erros_nos_campos_e_status_no_topo(self):
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   for v in ("insertBefore(status,document.body.firstChild)","#status:empty{display:none}","erroCampo('Confira a seleção de conversas.',f,'origensPermitidas')","ruimFaixa","ruimHora","ruimOp||e"):

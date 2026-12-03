@@ -184,7 +184,7 @@ object ArmazenamentoFluxos {
             if(tipo==MotorFluxo.TipoEvento.HORARIO) {
                 val inicial=fluxo.etapas[inicio]!!
                 require(etapas.size==1 && inicial.opcoes.isEmpty() && inicial.acoes.isNotEmpty()) { "Agendamento requer tarefas sem atendimento." }
-                require(inicial.acoes.all { (it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.imagem!=null)) && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de envio com destinatários definidos." }
+                require(inicial.acoes.all { (it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.VIDEO && it.imagem!=null)) && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de envio com destinatários definidos." }
             }
         }
     }
@@ -195,14 +195,15 @@ object ArmazenamentoFluxos {
         val mime = c.contentResolver.getType(uri).orEmpty().lowercase(java.util.Locale.ROOT)
         require(mime.startsWith("$mimeEsperado/")) { "Tipo de arquivo não corresponde à ação." }
         if (mimeEsperado=="image") require(mime in setOf("image/jpeg", "image/png")) { "Selecione uma imagem PNG ou JPEG." }
+        if (mimeEsperado=="video") require(mime in setOf("video/mp4", "video/3gpp", "video/3gp")) { "Selecione um vídeo MP4 ou 3GP." }
         val dir=midias(c); check(dir.isDirectory || dir.mkdirs())
         val id=UUID.randomUUID().toString().replace("-", ""); val destino=File(dir,id); val temporario=File(dir,".$id.tmp")
         try {
             val input=c.contentResolver.openInputStream(uri) ?: error("Arquivo indisponível.")
             input.use { source -> FileOutputStream(temporario).use { out ->
-                val buffer=ByteArray(32 * 1024); var total=0L
+                val buffer=ByteArray(32 * 1024); var total=0L; val limiteMidia=if(mimeEsperado=="video") 50L*1024L*1024L else MAX_MEDIA
                 while (true) { val n=source.read(buffer); if(n<0) break; if(n==0) continue; total+=n
-                    require(total <= MAX_MEDIA) { "Arquivo excede 25 MB." }; out.write(buffer,0,n)
+                    require(total <= limiteMidia) { if(mimeEsperado=="video") "Arquivo excede 50 MB." else "Arquivo excede 25 MB." }; out.write(buffer,0,n)
                 }
                 require(total>0) { "Arquivo vazio." }; out.fd.sync()
             } }

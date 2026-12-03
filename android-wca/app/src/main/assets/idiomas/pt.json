@@ -1016,5 +1016,15 @@
  "tarefa": "tarefa",
  "tarefas": "tarefas",
  "Na faixa de horário, ative o A cada ou adicione um gatilho.": "Na faixa de horário, ative o A cada ou adicione um gatilho.",
- "Agendamento sem conversa de origem: escolha os destinatários.": "Agendamento sem conversa de origem: escolha os destinatários."
+ "Agendamento sem conversa de origem: escolha os destinatários.": "Agendamento sem conversa de origem: escolha os destinatários.",
+ "Enviar um vídeo": "Enviar um vídeo",
+ "SELECIONAR VÍDEO": "SELECIONAR VÍDEO",
+ "TROCAR VÍDEO": "TROCAR VÍDEO",
+ "Enviar vídeo para": "Enviar vídeo para",
+ "Selecione um vídeo.": "Selecione um vídeo.",
+ "Comprimir vídeo": "Comprimir vídeo",
+ "REMOVER VÍDEO": "REMOVER VÍDEO",
+ "Vídeo selecionado": "Vídeo selecionado",
+ "Nenhum vídeo selecionado": "Nenhum vídeo selecionado",
+ "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB."
 }
