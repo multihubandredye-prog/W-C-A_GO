@@ -42,4 +42,13 @@ assert(da.includes('private fun contemWebView'),'deteccao de WebView em profundi
 const mol=fs.readFileSync(J+'MolduraDialogo.kt','utf8');
 assert(!mol.includes('prefers-reduced-motion:reduce'),'MolduraDialogo nao pode desligar por reduced-motion');
 assert(mol.includes('.overlay[data-aberta]>.confirm'),'moldura anima confirmacoes reexibidas');
+// transicao de tela nao pode deixar o #app invisivel (regressao: fill forwards sem cancel)
+assert(ed.includes('function trocarTela(modoOrigem,depois)'),'trocarTela ausente');
+const iTroca=ed.indexOf('function trocarTela');
+const trechoTroca=ed.slice(iTroca, iTroca+1200);
+assert(trechoTroca.includes('a.cancel()')||trechoTroca.includes('.cancel()'),
+  'trocarTela precisa cancelar a animacao de saida (senao o #app fica com opacidade 0)');
+assert(trechoTroca.includes("area.style.opacity=''"),'trocarTela precisa limpar a opacidade inline');
+assert(!trechoTroca.includes("fill:'forwards'})")||trechoTroca.includes('limpar()'),
+  'animacao com fill forwards exige limpeza explicita');
 console.log('Animacoes dependem apenas da chave do app, em todas as telas OK');

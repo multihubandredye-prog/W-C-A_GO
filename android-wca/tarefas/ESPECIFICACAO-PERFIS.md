@@ -167,3 +167,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - "Escolher contatos e grupos" (tela cheia) ganhou a mesma animação de entrada e de saída das demais: a tela atual sai antes da troca, tanto ao abrir quanto ao voltar para o editor.
 - A moldura das telas com HTML (perfis, editar perfil) passou a ser reconhecida em profundidade, então essas telas deixam de ser tratadas como conteúdo nativo na animação.
 - Teste `test_animacoes_sem_reduced_motion_dom` trava a regra: nenhuma tela pode voltar a consultar o ajuste do sistema.
+
+### Prévia dev111 — correção: tela de contatos em branco
+- Corrige a regressão da dev110: ao abrir "Escolher contatos e grupos" a lista não aparecia (tela vazia com o CONCLUIR). A animação de saída da tela anterior usava `fill: forwards` e não era cancelada, deixando o `#app` com opacidade 0 durante toda a tela seguinte. Agora a transição cancela a animação e limpa a opacidade antes de renderizar a nova tela, tanto ao abrir quanto ao voltar.
+- Teste `test_animacoes_sem_reduced_motion_dom` passa a exigir o cancelamento explícito em `trocarTela`, para a tela nunca mais poder ficar invisível.
