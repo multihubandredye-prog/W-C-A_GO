@@ -53,6 +53,11 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_erros_nos_campos_e_status_no_topo(self):
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ("insertBefore(status,document.body.firstChild)","#status:empty{display:none}","erroCampo('Confira a seleção de conversas.',f,'origensPermitidas')","ruimFaixa","ruimHora","ruimOp||e"):
+   self.assertIn(v,editor)
+  self.assertNotIn("footer.append(status,",editor)
  def test_agendamento_aponta_tarefa_sem_destinatarios(self):
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   for v in ("vincular(a,'destino',select(","e.id===f.inicio&&f.horarioAtivo&&ivFaixaOk","Agendamento sem conversa de origem: escolha os destinatários."):

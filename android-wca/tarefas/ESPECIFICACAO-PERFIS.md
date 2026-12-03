@@ -122,3 +122,6 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 
 ### Prévia dev100 — agendamento aponta a tarefa sem destinatários
 - Com A cada ligado, a tarefa do bloco inicial que ainda aponta para "Conversa que acionou o perfil" mostra o aviso "Agendamento sem conversa de origem: escolha os destinatários."; ao salvar, o erro aparece junto ao campo de destino em vez do rodapé.
+
+### Prévia dev101 — erros nos campos e status no topo
+- Nenhum aviso aparece acima do SALVAR: o status virou banner no topo (some vazio) e todos os erros de validação com campo visível aparecem em vermelho junto ao campo (seleção de conversas, agendamento estrutural, resposta divergente da enquete).
