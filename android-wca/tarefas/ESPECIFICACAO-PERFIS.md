@@ -205,3 +205,11 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - **Defeito real do print:** o campo de minutos aparecia mesmo com a opção em "Não encerrar". Causa: a regra `.poll-end-minutos{display:flex}` vencia o atributo `hidden` do navegador — não havia regra global `[hidden]`. Agora existe `[hidden]{display:none!important}` no editor, valendo para qualquer elemento escondido pelo JS.
 - O seletor "Não encerrar / Sim, encerrar depois de" virou **um único botão** com o rótulo "Encerrar a votação automaticamente" à esquerda e o estado **Desativado/Ativado** à direita; ativado, fica com borda verde. Ao ativar, aparecem "Fechar a votação depois de" + campo com o sufixo **minutos** e o aviso da regra de grupo. Ao desativar, tudo isso some e o valor volta a zero.
 - Novo teste **`test_enquete_layout_navegador.cjs`** roda o editor num Chromium de verdade: o jsdom não aplica CSS, então defeitos como esse passavam batido. Ele cobra que o tempo fique invisível quando desativado, que apareça ao ativar e suma ao desativar, e que o botão tenha a altura/largura dos controles vizinhos.
+
+### Prévia dev117 — enquete: um botão alterna minutos e horas
+- No encerramento da votação, a unidade do tempo deixou de ficar fixa em minutos: um **único botão** ao lado do campo alterna **minutos ↔ horas** a cada toque, no mesmo padrão da faixa de horário ("A cada", que usa o botão `m`/`h`).
+- O botão mostra a unidade **abreviada** ("m" ou "h") e o sufixo ao lado escreve por extenso ("minutos"/"horas"), como na faixa de horário.
+- A troca converte o valor em vez de zerá-lo: 90 minutos viram 2 horas; 3 horas viram 180 minutos. O total gravado em `encerramentoMinutos` só muda quando o usuário edita o número — alternar a unidade não altera o prazo.
+- O teto continua sendo um ano: em minutos, 525599; em horas, o campo passa a aceitar até 8760 (o excesso é limitado ao mesmo teto no total).
+- Ao reabrir uma tarefa cujo prazo é múltiplo de 60 (e pelo menos 1 hora), o campo já abre em horas — por exemplo, 120 minutos aparecem como 2 h.
+- `test_tarefas_link_enquete_dom` passou a cobrir a alternância: `m` → `h` com 90→2, `h` → `m` com 3→180, o rótulo por extenso e a garantia de que o total não muda ao alternar.
