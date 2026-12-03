@@ -83,6 +83,28 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     .onFailure { js("catalogoRecebido($req,${JSONObject.quote(tipo)},'[]',${JSONObject.quote(erro(it))})") }
             }
         }
+        /** Miniatura da galeria: mesma logica do editor (imagem ou quadro do video). */
+        @JavascriptInterface fun miniatura(token: String) {
+            if (!token.matches(Regex("[a-f0-9]{32}")) || encerrada) return
+            consultas.execute {
+                runCatching {
+                    val file=ArmazenamentoFluxos.arquivoMidia(activity.applicationContext,token)
+                    val quadro=runCatching {
+                        val bounds=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
+                        android.graphics.BitmapFactory.decodeFile(file.absolutePath,bounds)
+                        require(bounds.outWidth>0 && bounds.outHeight>0)
+                        var sample=1;while(bounds.outWidth/sample>240 || bounds.outHeight/sample>240) sample*=2
+                        android.graphics.BitmapFactory.decodeFile(file.absolutePath,android.graphics.BitmapFactory.Options().apply { inSampleSize=sample }) ?: error("Imagem inválida")
+                    }.getOrElse {
+                        val retriever=android.media.MediaMetadataRetriever()
+                        try { retriever.setDataSource(file.absolutePath);retriever.getFrameAtTime(0) ?: error("Vídeo inválido") } finally { runCatching { retriever.release() } }
+                    }
+                    val escala=if(quadro.width>240 || quadro.height>240) { val f=240f/Math.max(quadro.width,quadro.height);android.graphics.Bitmap.createScaledBitmap(quadro,(quadro.width*f).toInt().coerceAtLeast(1),(quadro.height*f).toInt().coerceAtLeast(1),true).also { if(it!==quadro) quadro.recycle() } } else quadro
+                    val output=java.io.ByteArrayOutputStream();escala.compress(android.graphics.Bitmap.CompressFormat.JPEG,65,output);escala.recycle()
+                    android.util.Base64.encodeToString(output.toByteArray(),android.util.Base64.NO_WRAP)
+                }.onSuccess { js("miniaturaRecebida(${JSONObject.quote(token)},${JSONObject.quote(it)})") }
+            }
+        }
         @JavascriptInterface fun escolherMidia(tipo: String) {
             val mime=when(tipo){"IMAGEM"->"image";"AUDIO"->"audio";"VIDEO"->"video";"DOCUMENTO"->"document";else->return}
             main.post {
@@ -94,6 +116,8 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                             .onSuccess { resultado.put(it) }.onFailure { erros++ }
                         val msg=if(erros>0) "Algumas mídias não foram importadas. Confira o formato e o tamanho." else ""
                         js("midiasRecebidas(${JSONObject.quote(resultado.toString())},${JSONObject.quote(msg)})")
+                        // Se nada entrou, o usuario precisa saber o motivo em vez de ver "nenhum selecionado".
+                        if(resultado.length()==0) js("aviso(${JSONObject.quote(msg.ifBlank { "Nenhum arquivo pôde ser importado." })})")
                     }
                 }
             }

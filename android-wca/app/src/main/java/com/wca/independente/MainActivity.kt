@@ -912,6 +912,10 @@ class MainActivity : Activity() {
         try { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), LOCALIZACAO_REQUEST) }
         catch (_: Exception) { localizacaoCallback = null; callback(false) }
     }
+    /** Dialogs abertos ficam referenciados enquanto o seletor do sistema esta na frente,
+     *  senao a janela pode ser recriada e a tela do editor se perde ao voltar. */
+    private val telasVivas = ArrayList<Any>()
+
     private fun escolherMidiaTarefa(tipo: String, callback: (List<Uri>) -> Unit) {
         if (midiaTarefaCallback != null) { callback(emptyList()); return }
         if (tipo !in setOf("image","audio","video","document")) { callback(emptyList()); return }
@@ -946,7 +950,7 @@ class MainActivity : Activity() {
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == MIDIA_TAREFA_REQUEST) { val cb=midiaTarefaCallback; midiaTarefaCallback=null; val uris=if(resultCode==Activity.RESULT_OK && data!=null) { val clip=data.clipData; if(clip!=null) (0 until minOf(clip.itemCount,31)).mapNotNull { clip.getItemAt(it).uri } else listOfNotNull(data.data) } else emptyList(); cb?.invoke(uris); return }
+        if (requestCode == MIDIA_TAREFA_REQUEST) { telasVivas.clear(); val cb=midiaTarefaCallback; midiaTarefaCallback=null; val uris=if(resultCode==Activity.RESULT_OK && data!=null) { val clip=data.clipData; if(clip!=null) (0 until minOf(clip.itemCount,31)).mapNotNull { clip.getItemAt(it).uri } else listOfNotNull(data.data) } else emptyList(); cb?.invoke(uris); return }
         if (requestCode == AUDIO_POSTAL_REQUEST) { val cb = audioPostalCallback; audioPostalCallback = null; cb?.invoke(if (resultCode == Activity.RESULT_OK) data?.data else null); return }
         if (resultCode == Activity.RESULT_OK) data?.data?.let {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
