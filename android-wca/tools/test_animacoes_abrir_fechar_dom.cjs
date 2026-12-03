@@ -41,6 +41,8 @@ assert(ed.includes("animarPainel(painel,false,()=>{if(Number.isInteger(e.posicao
 assert(ed.includes('function trocarTela(modoOrigem,depois)'),'trocarTela ausente');
 assert(ed.includes("trocarTela('lista',"),'abrir perfil deve animar a saida da lista');
 assert(ed.includes("trocarTela('editor',"),'sair do editor deve animar a saida');
+assert(ed.includes("trocarTela('editor',()=>{seletor="),'abrir contatos deve animar a saida do editor');
+assert(ed.includes("trocarTela('conversas',()=>{seletor=null"),'fechar contatos deve animar a saida');
 
 // --- camada nativa: DialogoAnimado e a referencia e vale para todas as janelas
 const da=fs.readFileSync(J+'DialogoAnimado.kt','utf8');

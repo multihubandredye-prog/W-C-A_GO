@@ -22,8 +22,9 @@ for(const c of casos){
   const html=fs.readFileSync(A+c.arquivo,'utf8');
   for(const m of [c.chave,c.entrada,c.saida,c.marca])
     assert(html.includes(m), c.arquivo+': falta '+m);
-  // movimento reduzido desliga tudo
-  assert(/@media\(prefers-reduced-motion:reduce\)\{[^}]*animation:none!important\}/.test(html), c.arquivo+': sem regra de movimento reduzido');
+  // o sistema NAO desliga: abrir e fechar seguem a chave do app, senao a
+  // janela abriria animada e fecharia seca em aparelhos com reduzir movimento
+  assert(!html.includes('prefers-reduced-motion:reduce'), c.arquivo+': sistema desligando animacao');
 }
 // editor de tarefas: confirmacao de remocao entra pela mesma via das outras janelas
 const ed=fs.readFileSync(A+'tarefas-editor.html','utf8');

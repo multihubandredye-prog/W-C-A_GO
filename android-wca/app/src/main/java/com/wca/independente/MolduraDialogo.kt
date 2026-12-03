@@ -14,7 +14,6 @@ body>.card,.overlay>.confirm,.overlay>.selected,.confirm>div{border:.277778rem s
 body>.card{animation:wcaBordaDupla 6s linear infinite!important}
 .overlay>.confirm.wca-saindo,.overlay>.selected.wca-saindo,.confirm>div.wca-saindo{animation:wcaSaida .32s ease-in both!important;pointer-events:none!important}
 .overlay[data-aberta]>.confirm,.overlay[data-aberta]>.selected{animation:wcaEntrada .32s ease-out both!important}
-@media(prefers-reduced-motion:reduce){body>.border,body>.frame,body>.card,.overlay>.confirm,.overlay>.selected,.confirm>div{animation:none!important}}
 """ + "</sty" + "le>"
     private val entrada = "<scr" + "ipt>" + """
 document.addEventListener('DOMContentLoaded',function(){

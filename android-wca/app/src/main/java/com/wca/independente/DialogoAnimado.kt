@@ -18,6 +18,12 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
     private var sequencia = 0
     protected open fun aoFechar() {}
     private fun conteudo(): View? = window?.findViewById(android.R.id.content)
+    /** Paginas HTML podem vir embrulhadas na moldura (BordaDialogo), nao so como filho direto. */
+    private fun contemWebView(v: View): Boolean {
+        if (v is WebView) return true
+        if (v is ViewGroup) for (i in 0 until v.childCount) if (contemWebView(v.getChildAt(i))) return true
+        return false
+    }
     private fun zoom(view: View, abrindo: Boolean, ticket: Int, aoTerminar: () -> Unit) {
         val duracao = if (abrindo) 480L else 400L
         val inicialEscala = if (abrindo) .55f else view.scaleX
@@ -44,10 +50,10 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
         val content=conteudo() ?: return
         // Conteudo HTML puro ja traz as cores do tema dentro da propria pagina: re-tematizar
         // aqui reescreve a cor no meio do zoom e engasga a animacao de abertura/fechamento.
-        val htmlPuro = content is ViewGroup && content.childCount == 1 && content.getChildAt(0) is WebView
+        val htmlPuro = !contemWebView(content)
         if(!htmlPuro && content.findViewWithTag<View>("wca_theme_manual")==null) TemaWca.instalarEm(content)
         // Páginas HTML iniciam o zoom somente depois de terem conteúdo visível.
-        val htmlDireto = content is ViewGroup && content.childCount == 1 && content.getChildAt(0) is WebView
+        val htmlDireto = contemWebView(content)
         if (htmlDireto || !IdiomaWca.animacoes(owner)) { content.alpha=1f;content.scaleX=1f;content.scaleY=1f }
         else zoom(content,true,ticket) {}
     }

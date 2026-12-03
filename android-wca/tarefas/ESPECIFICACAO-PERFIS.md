@@ -161,3 +161,9 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - O painel de cada tarefa anima ao abrir, ao fechar pelo resumo e ao ser removido, e não fica invisível depois de reaberto. Trocar entre a lista de perfis e o editor também anima a saída da tela anterior antes da troca.
 - As telas nativas (perfis, editar perfil, recebimentos, avaliações, caixa postal, renovação, avisos, configurações, conexões, menus e diálogos) usam o mesmo `DialogoAnimado`; a saída passou de 320 ms para 400 ms para ser percebida como a inversa da entrada, e o conteúdo em HTML deixou de ser re-tematizado no meio do zoom.
 - Teste `test_animacoes_abrir_fechar_dom` trava a regra: qualquer janela nova sem animação de abertura ou de fechamento quebra a suíte.
+
+### Prévia dev110 — fechamento animado também em aparelho com "reduzir movimento"
+- Causa do "abre animado e fecha seco": o fechamento consultava o ajuste de acessibilidade "remover animações" do Android (`prefers-reduced-motion`), mas a abertura não — então, em aparelho com "reduzir movimento" ligado, a janela abria animada e sumia instantaneamente ao fechar. Toda consulta a esse ajuste foi removida das telas e da moldura: quem decide é somente a chave "Animação ao abrir e fechar janelas" do app, então abrir e fechar usam sempre a mesma regra.
+- "Escolher contatos e grupos" (tela cheia) ganhou a mesma animação de entrada e de saída das demais: a tela atual sai antes da troca, tanto ao abrir quanto ao voltar para o editor.
+- A moldura das telas com HTML (perfis, editar perfil) passou a ser reconhecida em profundidade, então essas telas deixam de ser tratadas como conteúdo nativo na animação.
+- Teste `test_animacoes_sem_reduced_motion_dom` trava a regra: nenhuma tela pode voltar a consultar o ajuste do sistema.
