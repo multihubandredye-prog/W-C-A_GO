@@ -13,6 +13,7 @@ body>.border,body>.frame,body>.card{opacity:0;transform:scale(.55);transform-ori
 body>.card,.overlay>.confirm,.overlay>.selected,.confirm>div{border:.277778rem solid transparent!important;background:linear-gradient(#0a1822,#0a1822) padding-box,linear-gradient(115deg,#11a5c0,#b5fb2a,#e0bf4d,#11a5c0) border-box!important;background-size:100% 100%,240% 240%!important;animation:wcaEntrada .48s ease-out both,wcaBordaDupla 6s linear infinite!important}
 body>.card{animation:wcaBordaDupla 6s linear infinite!important}
 .overlay>.confirm.wca-saindo,.overlay>.selected.wca-saindo,.confirm>div.wca-saindo{animation:wcaSaida .32s ease-in both!important;pointer-events:none!important}
+.overlay[data-aberta]>.confirm,.overlay[data-aberta]>.selected{animation:wcaEntrada .32s ease-out both!important}
 @media(prefers-reduced-motion:reduce){body>.border,body>.frame,body>.card,.overlay>.confirm,.overlay>.selected,.confirm>div{animation:none!important}}
 """ + "</sty" + "le>"
     private val entrada = "<scr" + "ipt>" + """
