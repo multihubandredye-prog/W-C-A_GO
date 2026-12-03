@@ -36,6 +36,23 @@ body.editing{padding-bottom:12rem}#editor-footer:not([hidden]){position:fixed;z-
 body.aba-avulsa .card{animation:none!important}
 body.aba-avulsa .account-row{animation:none!important}
 body.aba-avulsa .view-enter{animation:none!important}
+/* Envio: dois botoes lado a lado (ENVIAR AGORA e TAREFAS SALVAS). */
+.envio-acoes{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}
+.envio-acoes button{margin:0;flex:1 1 auto;min-width:0}
+/* Tarefas salvas: mesma linguagem da galeria. */
+.salvos-overlay{position:fixed;inset:0;z-index:1250;display:flex;align-items:center;justify-content:center;padding:2rem;background:#000000aa;animation:wca-janela-entrada .2s ease-out}
+.salvos-dialog{width:min(100%,46rem);max-height:82vh;display:flex;flex-direction:column;padding:1.5rem;border:.14rem solid #285464;border-radius:1.4rem;background:#0b202a;box-shadow:0 .6rem 2rem #00000066}
+.salvos-dialog h2{margin:.5rem 0;flex:1}
+.salvos-lista{overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.8rem;margin:.8rem 0}
+.salvo-item{display:flex;align-items:center;gap:.8rem;padding:1rem;border:.14rem solid #285464;border-radius:1rem;background:#07151e}
+.salvo-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.2rem}
+.salvo-info strong{display:block;color:#eaffda;overflow-wrap:anywhere}
+.salvo-info small{display:block;color:#a8bdc1}
+.salvo-item button{margin:0;flex:none;padding:.9rem 1.1rem}
+/* Cabecalho da tarefa: numero, tipo em destaque e um resumo do conteudo,
+   para achar a tarefa certa sem abrir todas. */
+.task-type{margin:0 .8rem 0 .2rem;padding:.2rem .8rem;border:.14rem solid #5f8f2e;border-radius:2rem;background:#1b3521;color:#b5fb2a;font-size:1.4rem;font-weight:700;white-space:nowrap}
+.task-summary>span.muted{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 /* Painel de envio: lista por item (tarefa) e operacoes dentro, como o
    multi-envios-disparos-wca. Medidas na escala do app (html{font-size:1.7vw}):
    aqui 1rem vale ~7 unidades de tela, entao fracao de rem fica ilegivel. */
@@ -224,7 +241,7 @@ function cartaoGaleria(pai,a,md,item,ix,cfg,itens){
   pai.append(linha);
 }
 function abrirSeletorTarefa(e){if(!e||document.querySelector('.task-picker-overlay'))return;seletorTarefa=e;const fundo=el('div',undefined,'task-picker-overlay'),card=el('div',undefined,'task-picker-dialog');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label',tr('Escolha uma tarefa de envio'));card.append(el('h2',tr('Escolha uma tarefa de envio')));const grid=el('div',undefined,'task-picker-grid');function opcao(titulo,chaveIcone,tipo,descricao){const b=button('',()=>{adicionarTarefa(tipo);fecharSeletorTarefa()},'task-picker-tile');const icon=el('span',undefined,'task-picker-icon');icon.append(icone(chaveIcone));icon.setAttribute('aria-hidden','true');b.append(icon,el('strong',tr(titulo)),el('small',tr(descricao)));grid.append(b)}opcao('Texto','correio','TEXTO','Enviar uma mensagem');if(atual.tipoGatilho!=='HORARIO')opcao('Texto com citação','responder','CITACAO','Responder à mensagem recebida');opcao('Imagem','imagem','IMAGEM','Enviar uma imagem');opcao('Vídeo','video','VIDEO','Enviar um vídeo');opcao('Áudio','audio','AUDIO','Enviar um áudio');opcao('Arquivo','documento','DOCUMENTO','Enviar um arquivo');opcao('Link','link','LINK','Compartilhar um link');opcao('Localização','pin','LOCALIZACAO','Enviar a localização atual ou fixa');if(atual.tipoGatilho!=='HORARIO')opcao('Apagar mensagem','lixeira','APAGAR','Apagar uma mensagem para todos');opcao('Apagar todos os status','megafone','APAGAR_STATUS','Apagar todos os status ativos');opcao('Apagar status por ID','megafone','APAGAR_STATUS_ID','Apagar um status pelo identificador');if(atual.tipoGatilho!=='HORARIO')opcao('Enquete','enquete','ENQUETE','Criar uma enquete');card.append(grid,button(tr('CANCELAR'),()=>fecharSeletorTarefa()));fundo.append(card);fundo.onclick=ev=>{if(ev.target===fundo)fecharSeletorTarefa()};document.body.append(fundo);render();animarEntrada(fundo,'janela');const primeiro=grid.querySelector('button');if(primeiro)primeiro.focus()}function fecharSeletorTarefa(){const no=document.querySelector('.task-picker-overlay');seletorTarefa=null;if(no)fecharJanela(no);render();const novo=document.querySelector('.task-panel[data-tarefa-nova]');if(novo){novo.removeAttribute('data-tarefa-nova');animarEntrada(novo)}painelTarefaNova=null}
-const tarefasAbertas=new WeakSet(),blocosAbertos=new WeakSet(),gatilhosExpandidos=new WeakSet();
+let tarefasAbertas=new WeakSet(),blocosAbertos=new WeakSet(),gatilhosExpandidos=new WeakSet();
 function adicionarTarefa(tipo){if(!seletorTarefa)return;const citar=tipo==='CITACAO';const categoria=tipo==='USUARIOS'||tipo==='GRUPOS'?tipo:'';const tarefa={tipo:['IMAGEM','VIDEO','AUDIO','DOCUMENTO','ENQUETE','LINK','LOCALIZACAO','APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(tipo)?tipo:'TEXTO',conteudo:'',opcoes:[],tarefaTexto:{categoria,destino:'CONVERSA_DO_EVENTO',destinatarios:[],encaminhada:false,duracao:0,digitando:0,citarMensagem:citar}};if(tipo==='IMAGEM')tarefa.tarefaImagem={legenda:'',visualizacaoUnica:false,comprimir:true};if(tipo==='VIDEO')tarefa.tarefaVideo={legenda:'',visualizacaoUnica:false,comprimir:false};if(tipo==='AUDIO')tarefa.tarefaAudio={legenda:'',visualizacaoUnica:false,comprimir:false};if(tipo==='DOCUMENTO')tarefa.tarefaDocumento={legenda:'',visualizacaoUnica:false,comprimir:false};if(tipo==='ENQUETE'){tarefa.opcoes=['',''];tarefa.tarefaTexto={destino:'CONVERSA_DO_EVENTO',destinatarios:[],encaminhada:false,duracao:0,digitando:0}}if(tipo==='LINK'){tarefa.tarefaLink={};tarefa.tarefaTexto={destino:'CONVERSA_DO_EVENTO',destinatarios:[],encaminhada:false,duracao:0,digitando:0}}if(tipo==='LOCALIZACAO'){tarefa.localizacao={atual:true,latitude:'',longitude:''};tarefa.tarefaTexto={destino:'CONVERSA_DO_EVENTO',destinatarios:[],encaminhada:false,duracao:0,digitando:0}}if(tipo==='APAGAR'){tarefa.conteudo='EVENTO';tarefa.tarefaTexto={mensagem:''}}if(tipo==='APAGAR_STATUS'||tipo==='APAGAR_STATUS_ID'){delete tarefa.tarefaTexto;tarefa.conteudo='';tarefa.statusId={mensagem:''}}if(Number.isInteger(seletorTarefa.posicaoMenu)&&seletorTarefa.posicaoMenu===seletorTarefa.acoes.length)seletorTarefa.posicaoMenu++;seletorTarefa.acoes.push(tarefa);tarefasAbertas.add(tarefa);painelTarefaNova=tarefa;seletorTarefa=null;render()}
 function escolherConta(c){if(atual.dispositivo!==c.dispositivo&&((atual.origensPermitidas||[]).length||atual.etapas.some(e=>e.acoes.some(a=>a.tarefaTexto&&(a.tarefaTexto.destinatarios||[]).length)))&&!window.confirm(tr('Alterar a conta? As conversas e destinatários selecionados serão removidos.')))return;if(atual.dispositivo!==c.dispositivo){atual.dispositivo=c.dispositivo;atual.conta=c.conta;const tinhaOrigens=(atual.origensPermitidas||[]).length>0;atual.origensPermitidas=[];atual.modoOrigem=tinhaOrigens?'SELECIONADAS':(atual.modoOrigem||'TODAS');for(const e of atual.etapas)for(const a of e.acoes)if(a.tarefaTexto)a.tarefaTexto.destinatarios=[]}render()}
 function listaContas(parent,f){const lista=el('div',undefined,'accounts-list');lista.setAttribute('role','radiogroup');lista.setAttribute('aria-label',tr('Conta WhatsApp'));contas.forEach(c=>{const conectando=c.estado==='CONECTANDO';const row=el('button',undefined,'account-row'+(f.dispositivo===c.dispositivo?' selected':''));row.type='button';if(conectando)row.disabled=true;row.setAttribute('role','radio');row.setAttribute('aria-checked',String(f.dispositivo===c.dispositivo));const avatar=el('span',undefined,'account-avatar');if(c.avatar&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.avatar)){const img=el('img');img.src=c.avatar;img.alt='';avatar.append(img)}else avatar.textContent=(c.nome||'?').slice(0,1).toUpperCase();const info=el('span',undefined,'account-info');info.append(el('strong',c.nome),el('small',conectando?tr('Conectando…'):c.conta));const marcaConta=el('span',undefined,'account-check');if(!conectando)marcaConta.append(icone(f.dispositivo===c.dispositivo?'confirmar':'desmarcar'));row.append(avatar,info,marcaConta);row.onclick=()=>escolherConta(c);lista.append(row)});parent.append(lista);vincular(f,'conta',lista)}
@@ -415,7 +432,14 @@ function desenharEtapa(e,i,pai,nivel){if(nivel>100)return;
  // Na aba avulsa nao existe atendimento: o caminho e sempre o tronco.
  const atendendo=window.abaAvulsa?false:usandoAtendimento;
  const bloco=el('section',undefined,e.interno?'branch-node':'card');pai.append(bloco);const c=el('div',undefined,'stage-content');const cabecalho=el('div',undefined,'stage-header');if(atendendo&&!e.interno){const alternar=button('',()=>{const aberto=c.hidden;c.hidden=!aberto;alternar.setAttribute('aria-expanded',String(aberto));if(aberto)blocosAbertos.add(e);else blocosAbertos.delete(e)},'stage-toggle');alternar.setAttribute('aria-expanded',String(blocosAbertos.has(e)));alternar.append(el('h2',tr('Bloco ')+(i+1)),chevron());cabecalho.append(alternar);c.hidden=!blocosAbertos.has(e);cabecalho.append(lixeira(tr('REMOVER BLOCO'),()=>confirmarRemocao(tr('Remover bloco')+' '+(i+1)+'?',tr('As opções que apontam para este bloco também serão removidas.'),()=>{const ids=filhosPrivados(f,e);f.etapas=f.etapas.filter(x=>!ids.has(x.id));f.etapas.forEach(x=>x.opcoes=x.opcoes.filter(o=>!ids.has(o.destino)));if(ids.has(f.inicio))f.inicio=blocosVisiveis(f)[0]?.id||'';render()}),'danger icon-trash'))}else if(e.interno){cabecalho.append(el('h3',tr(e.modoRamo==='REGRA'?'Respostas deste caminho':'Tarefas deste caminho')));const trilha=el('div',undefined,'branch-path');trilha.setAttribute('aria-label',tr('Caminho'));trilha.dataset.etapa=e.id;trilha.append(el('b',tr('Nível ')+nivelInterno(f,e)),el('span','· '+trilhaCaminho(f,e)));cabecalho.append(trilha)}else cabecalho.append(el('h2',tr('Tarefas')));bloco.append(cabecalho,c);
- e.acoes.forEach((a,n)=>{const painel=el('details',undefined,'task-panel');painel.open=tarefasAbertas.has(a);if(painelTarefaNova===a)painel.dataset.tarefaNova='1';painel.addEventListener('toggle',()=>{if(painel.open)tarefasAbertas.add(a);else tarefasAbertas.delete(a)});const resumo=el('summary',undefined,'task-summary');resumo.addEventListener('click',ev=>{ev.preventDefault();if(painel.open){fecharPainel(painel);return}painel.open=true;tarefasAbertas.add(a);animarPainel(painel,true)});resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('span',a.tipo==='TEXTO'?tr(a.tarefaTexto&&a.tarefaTexto.citarMensagem?'Texto com citação':'Texto'):a.tipo==='IMAGEM'&&a.tarefaImagem?tr('Imagem'):a.tipo==='VIDEO'&&a.tarefaVideo?tr('Vídeo'):a.tipo==='AUDIO'&&a.tarefaAudio?tr('Áudio'):a.tipo==='DOCUMENTO'&&a.tarefaDocumento?tr('Arquivo'):a.tipo==='ENQUETE'?tr('Enquete'):a.tipo==='LINK'?tr('Link'):a.tipo==='LOCALIZACAO'?tr('Localização'):a.tipo==='APAGAR'?tr('Apagar mensagem'):a.tipo==='APAGAR_STATUS'?tr('Apagar todos os status'):a.tipo==='APAGAR_STATUS_ID'?tr('Apagar status por ID'):tr('Tarefa anterior indisponível'),'muted'));painel.append(resumo);const box=el('div',undefined,'sub');painel.append(box);c.append(painel);if(a.tipo!=='TEXTO'&&!(a.tipo==='IMAGEM'&&a.tarefaImagem&&a.tarefaTexto)&&!(a.tipo==='VIDEO'&&a.tarefaVideo&&a.tarefaTexto)&&!(a.tipo==='AUDIO'&&a.tarefaAudio&&a.tarefaTexto)&&!(a.tipo==='DOCUMENTO'&&a.tarefaDocumento&&a.tarefaTexto)&&a.tipo!=='ENQUETE'&&a.tipo!=='LINK'&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'){box.append(el('p',tr('Tarefa antiga indisponível; seus dados foram preservados.'),'notice'))}else{if(a.tipo==='TEXTO')vincular(a,'conteudo',input(box,tr('Mensagem'),a.conteudo,v=>a.conteudo=v,true));else if(a.tipo==='IMAGEM'){const b=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR IMAGENS':'SELECIONAR IMAGENS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('IMAGEM');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(b);resumoMidias(box,a,'tarefaImagem','imagens','Imagem selecionada','Nenhuma imagem selecionada');const im=a.tarefaImagem;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir imagem']]){const l=el('label',undefined,'forward-option'),cb=el('input');cb.type='checkbox';cb.checked=!!im[campo];cb.onchange=()=>im[campo]=cb.checked;l.append(cb,document.createTextNode(' '+tr(rotulo)));box.append(l)}}else if(a.tipo==='VIDEO'){const bv=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR VÍDEOS':'SELECIONAR VÍDEOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('VIDEO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(bv);resumoMidias(box,a,'tarefaVideo','videos','Vídeo selecionado','Nenhum vídeo selecionado');const vd=a.tarefaVideo;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir vídeo']]){const lv=el('label',undefined,'forward-option'),cbv=el('input');cbv.type='checkbox';cbv.checked=!!vd[campo];cbv.onchange=()=>vd[campo]=cbv.checked;lv.append(cbv,document.createTextNode(' '+tr(rotulo)));box.append(lv)}}else if(a.tipo==='AUDIO'){const ba=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ÁUDIOS':'SELECIONAR ÁUDIOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('AUDIO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(ba);resumoMidias(box,a,'tarefaAudio','audios','Áudio selecionado','Nenhum áudio selecionado');const au=a.tarefaAudio;}else if(a.tipo==='DOCUMENTO'){const bd=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ARQUIVOS':'SELECIONAR ARQUIVOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('DOCUMENTO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(bd);resumoMidias(box,a,'tarefaDocumento','documentos','Arquivo selecionado','Nenhum arquivo selecionado');const dc=a.tarefaDocumento;}else if(a.tipo==='ENQUETE'){const etapaAtual=()=>atual&&atual.etapas.find(x=>x.acoes.includes(a));vincular(a,'conteudo',input(box,tr('Pergunta da enquete'),a.conteudo||'',v=>a.conteudo=v,true));const lista=el('div',undefined,'poll-options');const desenhar=()=>{lista.replaceChildren();a.opcoes.forEach((op,ix)=>{const linha=el('div',undefined,'poll-option');linha.append(el('label',tr('Opção')+' '+(ix+1),'poll-label'));const acoesOpcao=el('div',undefined,'poll-option-row');const campo=el('input');campo.type='text';campo.value=op;campo.oninput=()=>{a.opcoes[ix]=campo.value;sincronizarEnquete(atual,etapaAtual(),a)};campo.setAttribute('aria-label',tr('Opção')+' '+(ix+1));const rem=button('×',()=>{a.opcoes.splice(ix,1);sincronizarEnquete(atual,etapaAtual(),a);desenhar();render()},'danger poll-remove');rem.setAttribute('aria-label',tr('Remover opção')+' '+(ix+1));acoesOpcao.append(campo,rem);linha.append(acoesOpcao);lista.append(linha)});if(a.opcoes.length<12)lista.append(button(tr('+ ADICIONAR OPÇÃO'),()=>{a.opcoes.push('');desenhar()}));};desenhar();box.append(lista,el('p',tr('Mínimo de duas opções. Cada opção vira uma resposta possível do bloco.'),'muted'));
+ e.acoes.forEach((a,n)=>{const painel=el('details',undefined,'task-panel');painel.open=tarefasAbertas.has(a);if(painelTarefaNova===a)painel.dataset.tarefaNova='1';painel.addEventListener('toggle',()=>{
+  if(painel.open){
+    // Uma tarefa aberta por vez: com varias, o usuario se perdia procurando a que queria.
+    // tarefasAbertas e um WeakSet (sem clear): recriado a cada troca.
+    tarefasAbertas=new WeakSet();
+    tarefasAbertas.add(a);
+    [...document.querySelectorAll('.task-panel')].forEach(outro=>{if(outro!==painel&&outro.open)outro.open=false});
+  } else tarefasAbertas.delete(a)});const resumo=el('summary',undefined,'task-summary');resumo.addEventListener('click',ev=>{ev.preventDefault();if(painel.open){fecharPainel(painel);return}painel.open=true;tarefasAbertas.add(a);animarPainel(painel,true)});resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('b',ROTULO_TIPO[a.tipo]?tr(ROTULO_TIPO[a.tipo]):tr('Tarefa'),'task-type'),el('span',resumoTarefa(a),'muted'));painel.append(resumo);const box=el('div',undefined,'sub');painel.append(box);c.append(painel);if(a.tipo!=='TEXTO'&&!(a.tipo==='IMAGEM'&&a.tarefaImagem&&a.tarefaTexto)&&!(a.tipo==='VIDEO'&&a.tarefaVideo&&a.tarefaTexto)&&!(a.tipo==='AUDIO'&&a.tarefaAudio&&a.tarefaTexto)&&!(a.tipo==='DOCUMENTO'&&a.tarefaDocumento&&a.tarefaTexto)&&a.tipo!=='ENQUETE'&&a.tipo!=='LINK'&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'){box.append(el('p',tr('Tarefa antiga indisponível; seus dados foram preservados.'),'notice'))}else{if(a.tipo==='TEXTO')vincular(a,'conteudo',input(box,tr('Mensagem'),a.conteudo,v=>a.conteudo=v,true));else if(a.tipo==='IMAGEM'){const b=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR IMAGENS':'SELECIONAR IMAGENS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('IMAGEM');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(b);resumoMidias(box,a,'tarefaImagem','imagens','Imagem selecionada','Nenhuma imagem selecionada');const im=a.tarefaImagem;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir imagem']]){const l=el('label',undefined,'forward-option'),cb=el('input');cb.type='checkbox';cb.checked=!!im[campo];cb.onchange=()=>im[campo]=cb.checked;l.append(cb,document.createTextNode(' '+tr(rotulo)));box.append(l)}}else if(a.tipo==='VIDEO'){const bv=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR VÍDEOS':'SELECIONAR VÍDEOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('VIDEO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(bv);resumoMidias(box,a,'tarefaVideo','videos','Vídeo selecionado','Nenhum vídeo selecionado');const vd=a.tarefaVideo;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir vídeo']]){const lv=el('label',undefined,'forward-option'),cbv=el('input');cbv.type='checkbox';cbv.checked=!!vd[campo];cbv.onchange=()=>vd[campo]=cbv.checked;lv.append(cbv,document.createTextNode(' '+tr(rotulo)));box.append(lv)}}else if(a.tipo==='AUDIO'){const ba=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ÁUDIOS':'SELECIONAR ÁUDIOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('AUDIO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(ba);resumoMidias(box,a,'tarefaAudio','audios','Áudio selecionado','Nenhum áudio selecionado');const au=a.tarefaAudio;}else if(a.tipo==='DOCUMENTO'){const bd=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ARQUIVOS':'SELECIONAR ARQUIVOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('DOCUMENTO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(bd);resumoMidias(box,a,'tarefaDocumento','documentos','Arquivo selecionado','Nenhum arquivo selecionado');const dc=a.tarefaDocumento;}else if(a.tipo==='ENQUETE'){const etapaAtual=()=>atual&&atual.etapas.find(x=>x.acoes.includes(a));vincular(a,'conteudo',input(box,tr('Pergunta da enquete'),a.conteudo||'',v=>a.conteudo=v,true));const lista=el('div',undefined,'poll-options');const desenhar=()=>{lista.replaceChildren();a.opcoes.forEach((op,ix)=>{const linha=el('div',undefined,'poll-option');linha.append(el('label',tr('Opção')+' '+(ix+1),'poll-label'));const acoesOpcao=el('div',undefined,'poll-option-row');const campo=el('input');campo.type='text';campo.value=op;campo.oninput=()=>{a.opcoes[ix]=campo.value;sincronizarEnquete(atual,etapaAtual(),a)};campo.setAttribute('aria-label',tr('Opção')+' '+(ix+1));const rem=button('×',()=>{a.opcoes.splice(ix,1);sincronizarEnquete(atual,etapaAtual(),a);desenhar();render()},'danger poll-remove');rem.setAttribute('aria-label',tr('Remover opção')+' '+(ix+1));acoesOpcao.append(campo,rem);linha.append(acoesOpcao);lista.append(linha)});if(a.opcoes.length<12)lista.append(button(tr('+ ADICIONAR OPÇÃO'),()=>{a.opcoes.push('');desenhar()}));};desenhar();box.append(lista,el('p',tr('Mínimo de duas opções. Cada opção vira uma resposta possível do bloco.'),'muted'));
  // Encerramento da votacao: um botao liga/desliga e so entao mostra o tempo.
  const ativoPrazo=(a.encerramentoMinutos||0)>0;
  const prazo=el('div',undefined,'poll-end');
@@ -665,13 +689,71 @@ function desenharEnvio(box){
   inte.oninput=()=>{AV.intervalo=Number(inte.value)||0};
   card.append(el('label',tr('Intervalo entre destinatários (segundos)')),inte,el('p',tr('De 0 a 10. Ajuda a não parecer disparo em massa.'),'muted'));
   const total=destinosFinais().length;
-  card.append(el('p',tr('Serão ') + total + tr(' destinatários. Nada fica salvo: ao sair, a lista some.'),'muted'));
+  card.append(el('p',tr('Serão ') + total + tr(' destinatários. Os envios ficam em TAREFAS SALVAS, prontos para repetir.'),'muted'));
   const disparar=button(AV.fase==='enviando'?tr('ENVIANDO…'):tr('ENVIAR AGORA'),()=>enviarTudo(),'primary');
   disparar.disabled=AV.fase==='enviando';
-  card.append(disparar);
+  const barra=el('div',undefined,'envio-acoes');
+  barra.append(disparar);
+  barra.append(button(tr('TAREFAS SALVAS'),()=>abrirSalvos()));
+  card.append(barra);
   if(AV.progresso)card.append(AV.progresso);
   if(AV.resultado)card.append(AV.resultado);
   box.append(card);
+}
+function abrirSalvos(){
+  if(document.querySelector('.salvos-overlay'))return;
+  const fundo=el('div',undefined,'salvos-overlay'),caixa=el('div',undefined,'salvos-dialog');
+  caixa.setAttribute('role','dialog');caixa.setAttribute('aria-modal','true');caixa.setAttribute('aria-label',tr('Tarefas salvas'));
+  const head=el('div',undefined,'galeria-head');
+  head.append(el('h2',tr('Tarefas salvas')));
+  caixa.append(head,el('p',tr('Envios que você já disparou ficam aqui prontos para repetir.'),'muted'));
+  const lista=el('div',undefined,'salvos-lista');caixa.append(lista);
+  const rodape=el('div',undefined,'catalog-actions');
+  rodape.append(button(tr('FECHAR'),()=>fecharJanela(fundo)));
+  caixa.append(rodape);
+  fundo.append(caixa);
+  fundo.addEventListener('click',ev=>{if(ev.target===fundo)fecharJanela(fundo)});
+  document.body.append(fundo);
+  renderSalvos(lista,fundo);
+  if(window.AvulsoBridge&&window.AvulsoBridge.listarEnvios)window.AvulsoBridge.listarEnvios();
+}
+function enviosSalvos(json){
+  let lista=[];try{lista=JSON.parse(json||'[]')}catch(e){}
+  AV.salvos=Array.isArray(lista)?lista:[];
+  const no=document.querySelector('.salvos-lista');
+  if(no)renderSalvos(no,document.querySelector('.salvos-overlay'));
+}
+function renderSalvos(no,fundo){
+  no.replaceChildren();
+  const lista=AV.salvos||[];
+  if(!lista.length){no.append(el('p',tr('Nenhum envio salvo ainda. Ao enviar, ele fica guardado aqui.'),'muted'));return}
+  lista.forEach(item=>{
+    const linha=el('div',undefined,'salvo-item');
+    const devolver=el('div',undefined,'salvo-info');
+    const acoes=Array.isArray(item.acoes)?item.acoes:[];
+    const destinos=Array.isArray(item.destinos)?item.destinos:[];
+    const quando=item.quando?new Date(item.quando):null;
+    devolver.append(el('strong',(item.nome||'').trim()||(acoes.length+' tarefa(s) · '+destinos.length+' destinatário(s)')));
+    devolver.append(el('small',tr(quando?quando.toLocaleDateString()+' '+quando.toLocaleTimeString().slice(0,5):'Envio salvo')));
+    const abrir=button(tr('USAR'),()=>{carregarEnvio(item);fecharJanela(fundo)});
+    const apagar=button(tr('APAGAR'),()=>{if(window.AvulsoBridge&&window.AvulsoBridge.apagarEnvio)window.AvulsoBridge.apagarEnvio(item.id)},'danger');
+    linha.append(devolver,abrir,apagar);
+    no.append(linha);
+  });
+}
+function carregarEnvio(item){
+  try{
+    const acoes=(item.acoes||[]).map(a=>{const cp=JSON.parse(JSON.stringify(a));return cp});
+    atual.etapas[0].acoes=acoes;
+    AV.destinos=(item.destinos||[]).map(d=>String(d.jid||''));
+    AV.escolhidos=[];AV.marcados=[];
+    if(item.dispositivo){AV.dispositivo=item.dispositivo;AV.conta=item.conta||AV.conta}
+    AV.intervalo=Number(item.intervaloSegundos)||0;
+    AV.resultado=null;AV.progresso=null;AV.painel=null;
+    tarefasAbertas=new WeakSet();
+    desenharAvulso();
+    aviso(tr('Envio carregado. Ajuste o que quiser e envie de novo.'));
+  }catch(e){aviso(e.message)}
 }
 function enviarTudo(){
   AV.resultado=null;
@@ -697,6 +779,10 @@ function enviarTudo(){
     acao:paraAcaoAvulsa(a),
     acoes:acoes.map(paraAcaoAvulsa)};
   AV.fase='enviando';AV.progresso=el('p',tr('Preparando…'),'muted');AV.resultado=null;desenharAvulso();
+  // Todo envio fica guardado: o botao TAREFAS SALVAS recarrega tudo pronto.
+  if(window.AvulsoBridge&&window.AvulsoBridge.salvarEnvio){
+    try{window.AvulsoBridge.salvarEnvio(JSON.stringify({...corpo,nome:AV.nomeEnvio||''}))}catch(e){}
+  }
   window.AvulsoBridge.enviar(JSON.stringify(corpo));
 }
 function paraAcaoAvulsa(a){
@@ -717,9 +803,7 @@ function paraAcaoAvulsa(a){
 // Painel de envio (modelo do multi-envios-disparos-wca): um bloco por TAREFA e,
 // dentro dele, uma linha por operacao (destinatario + midia). Antes era uma linha
 // por destinatario, sem dizer o que estava indo nem o resultado de cada envio.
-const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',DOCUMENTO:'Arquivo',
-  ENQUETE:'Enquete',LINK:'Link',LOCALIZACAO:'Localização',APAGAR:'Apagar mensagem',
-  APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID'};
+
 function painelEnvio(){
   if(AV.painel&&AV.painel.isConnected)return AV.painel;
   const fundo=el('div',undefined,'progresso-overlay'),caixa=el('div',undefined,'progresso-dialog');
@@ -735,6 +819,7 @@ function painelEnvio(){
   const rodape=el('div',undefined,'progresso-rodape');
   rodape.append(button(tr('FECHAR'),()=>{if(AV.painel)fecharJanela(AV.painel)}));
   caixa.append(head,trilha,AV.painelLista,rodape);fundo.append(caixa);
+  fundo.addEventListener('click',ev=>{if(ev.target===fundo&&AV.painel){fecharJanela(AV.painel);AV.painel=null}});
   document.body.append(fundo);
   AV.painel=fundo;AV.painelOps=0;AV.painelFeitas=0;
   return fundo;
@@ -811,7 +896,9 @@ function envioResultado(ok,erro,enviados,total,falhas){
   // Fecha o painel deixando o resumo no cartao de Envio.
   if(AV.painelBarra){AV.painelBarra.style.width='100%';AV.painelPct.textContent='100%'}
   if(AV.painelResumo)AV.painelResumo.textContent=tr(ok?'Concluído':'Envio interrompido');
-  if(AV.painel)setTimeout(()=>{if(AV.painel){fecharJanela(AV.painel);AV.painel=null}},1200);
+  // O painel so fecha no FECHAR ou clicando fora: fechar sozinho escondia o
+  // resultado justamente quando o usuario ia conferir o que falhou.
+  if(AV.painelPct)AV.painelPct.textContent='100%';
   AV.rotuloAtual='';
   const card=el('div',undefined,'card');
   card.append(el('h2',ok?tr('Envio concluído'):tr('Envio interrompido')));
@@ -905,6 +992,25 @@ function ponteAvulsa(){return window.AvulsoBridge||null}
   if(window.FluxosBridge&&window.FluxosBridge!==window.AvulsoBridge)return;
   try{window.FluxosBridge=window.AvulsoBridge}catch(e){}
 })();
+const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',DOCUMENTO:'Arquivo',
+  ENQUETE:'Enquete',LINK:'Link',LOCALIZACAO:'Localização',APAGAR:'Apagar mensagem',
+  APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID'};
+function resumoTarefa(a){
+  const t=a.tarefaTexto||{};
+  if(a.tipo==='TEXTO')return (a.conteudo||'').slice(0,60);
+  if(a.tipo==='IMAGEM'||a.tipo==='VIDEO'||a.tipo==='AUDIO'||a.tipo==='DOCUMENTO'){
+    const md=a.tarefaImagem||a.tarefaVideo||a.tarefaAudio||a.tarefaDocumento||{};
+    const chave=a.tipo==='IMAGEM'?'imagens':a.tipo==='VIDEO'?'videos':a.tipo==='AUDIO'?'audios':'documentos';
+    const n=Array.isArray(md[chave])&&md[chave].length?md[chave].length:(a.conteudo?1:0);
+    const nome=a.tipo==='IMAGEM'?(n>1?'imagens':'imagem'):a.tipo==='VIDEO'?(n>1?'vídeos':'vídeo'):
+      a.tipo==='AUDIO'?(n>1?'áudios':'áudio'):(n>1?'arquivos':'arquivo');
+    return n?(n+' '+tr(nome)):tr('Nenhuma mídia');
+  }
+  if(a.tipo==='LINK')return (a.conteudo||'').slice(0,60);
+  if(a.tipo==='ENQUETE')return (a.conteudo||'').slice(0,60);
+  if(a.tipo==='LOCALIZACAO')return tr(a.localizacao&&a.localizacao.atual?'Localização atual':'Localização fixa');
+  return (t.mensagem||'').slice(0,60);
+}
 function desenharAvulso(){
   if(!window.AvulsoBridge)return;
   const area=$('app');

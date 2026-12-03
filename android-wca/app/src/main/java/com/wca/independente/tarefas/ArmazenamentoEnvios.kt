@@ -1,0 +1,76 @@
+package com.wca.independente.tarefas
+
+import android.content.Context
+import android.util.AtomicFile
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Envios avulsos guardados para reutilizar. Fica separado do armazenamento de perfis:
+ * nada aqui vira gatilho nem aparece no editor de perfis.
+ *
+ * Guarda o pedido inteiro (destinos, tarefas, intervalo, conta), para o botao
+ * "TAREFAS SALVAS" poder recarregar tudo pronto e o usuario so ajustar o que quiser.
+ */
+object ArmazenamentoEnvios {
+    private const val MAX_ENVIOS = 40
+    private const val MAX_JSON = 400_000
+    private val lock = Any()
+
+    private fun pasta(c: Context) = File(c.filesDir, "tarefas")
+    private fun arquivo(c: Context) = File(pasta(c), "envios.json")
+
+    private fun ler(c: Context): JSONArray {
+        val f = arquivo(c)
+        if (!f.isFile || f.length() == 0L) return JSONArray()
+        if (f.length() > MAX_JSON) return JSONArray()
+        return runCatching { JSONObject(f.readText(Charsets.UTF_8)).optJSONArray("envios") ?: JSONArray() }
+            .getOrElse { JSONArray() }
+    }
+
+    private fun gravar(c: Context, lista: JSONArray) {
+        val dir = pasta(c); check(dir.isDirectory || dir.mkdirs()) { "Pasta de tarefas indisponível." }
+        val a = AtomicFile(arquivo(c))
+        val out = a.startWrite()
+        try {
+            out.write(JSONObject().put("versao", 1).put("envios", lista).toString().toByteArray(Charsets.UTF_8))
+            a.finishWrite(out)
+        } catch (e: Exception) {
+            a.failWrite(out); throw e
+        }
+    }
+
+    /** Salva um envio pronto. O mesmo id substitui o anterior (reenvio atualizado). */
+    fun salvar(c: Context, json: String): String = synchronized(lock) {
+        require(json.length <= MAX_JSON) { "Envio grande demais para guardar." }
+        val novo = JSONObject(json)
+        val id = novo.optString("id").ifBlank { java.util.UUID.randomUUID().toString().replace("-", "").take(16) }
+        novo.put("id", id)
+        if (!novo.has("quando")) novo.put("quando", System.currentTimeMillis())
+        require(novo.optJSONArray("acoes")?.length() ?: 0 in 1..30) { "Envio sem tarefas." }
+        require(novo.optJSONArray("destinos")?.length() ?: 0 in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Envio sem destinatários." }
+        val atual = ler(c)
+        val saida = JSONArray()
+        saida.put(novo)
+        for (i in 0 until atual.length()) {
+            val item = atual.optJSONObject(i) ?: continue
+            if (item.optString("id") != id && saida.length() < MAX_ENVIOS) saida.put(item)
+        }
+        gravar(c, saida)
+        return id
+    }
+
+    fun listar(c: Context): String = synchronized(lock) { ler(c).toString() }
+
+    fun apagar(c: Context, id: String): String = synchronized(lock) {
+        val atual = ler(c)
+        val saida = JSONArray()
+        for (i in 0 until atual.length()) {
+            val item = atual.optJSONObject(i) ?: continue
+            if (item.optString("id") != id) saida.put(item)
+        }
+        gravar(c, saida)
+        return saida.toString()
+    }
+}

@@ -131,6 +131,30 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
             main.post { if (!encerrada && !activity.isDestroyed) localizacao("configurar") { ok -> js("permissaoLocalizacaoResposta($ok)") } }
         }
         /** Dispara um destinatário por vez; o JS só manda o próximo depois do retorno. */
+        @JavascriptInterface fun salvarEnvio(json: String) {
+            val corpo=json.takeIf { it.length <= 400_000 } ?: run {
+                js("aviso(${JSONObject.quote("Envio grande demais para guardar.")})"); return
+            }
+            worker.execute {
+                runCatching { ArmazenamentoEnvios.salvar(activity.applicationContext, corpo) }
+                    .onSuccess { js("envioSalvo(${JSONObject.quote(it)})") }
+                    .onFailure { js("aviso(${JSONObject.quote(erro(it))})") }
+            }
+        }
+        @JavascriptInterface fun listarEnvios() {
+            worker.execute {
+                runCatching { ArmazenamentoEnvios.listar(activity.applicationContext) }
+                    .onSuccess { js("enviosSalvos(${JSONObject.quote(it)})") }
+                    .onFailure { js("aviso(${JSONObject.quote(erro(it))})") }
+            }
+        }
+        @JavascriptInterface fun apagarEnvio(id: String) {
+            worker.execute {
+                runCatching { ArmazenamentoEnvios.apagar(activity.applicationContext, id) }
+                    .onSuccess { js("enviosSalvos(${JSONObject.quote(it)})") }
+                    .onFailure { js("aviso(${JSONObject.quote(erro(it))})") }
+            }
+        }
         @JavascriptInterface fun enviar(json: String) {
             if (enviando) { js("envioResultado(false,${JSONObject.quote("Já existe um envio em andamento.")},0,0)"); return }
             if (json.length > 200_000) { js("envioResultado(false,${JSONObject.quote("Tarefa muito grande.")},0,0)"); return }
