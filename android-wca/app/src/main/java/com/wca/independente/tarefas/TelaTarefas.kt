@@ -120,12 +120,18 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
             consultas.execute {
                 runCatching {
                     val file=ArmazenamentoFluxos.arquivoMidia(activity.applicationContext,token)
-                    val bounds=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
-                    android.graphics.BitmapFactory.decodeFile(file.absolutePath,bounds)
-                    require(bounds.outWidth>0 && bounds.outHeight>0)
-                    var sample=1;while(bounds.outWidth/sample>240 || bounds.outHeight/sample>240) sample*=2
-                    val bitmap=android.graphics.BitmapFactory.decodeFile(file.absolutePath,android.graphics.BitmapFactory.Options().apply { inSampleSize=sample }) ?: error("Imagem inválida")
-                    val output=java.io.ByteArrayOutputStream();bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,65,output);bitmap.recycle()
+                    val quadro=runCatching {
+                        val bounds=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
+                        android.graphics.BitmapFactory.decodeFile(file.absolutePath,bounds)
+                        require(bounds.outWidth>0 && bounds.outHeight>0)
+                        var sample=1;while(bounds.outWidth/sample>240 || bounds.outHeight/sample>240) sample*=2
+                        android.graphics.BitmapFactory.decodeFile(file.absolutePath,android.graphics.BitmapFactory.Options().apply { inSampleSize=sample }) ?: error("Imagem inválida")
+                    }.getOrElse {
+                        val retriever=android.media.MediaMetadataRetriever()
+                        try { retriever.setDataSource(file.absolutePath);retriever.getFrameAtTime(0) ?: error("Vídeo inválido") } finally { runCatching { retriever.release() } }
+                    }
+                    val escala=if(quadro.width>240 || quadro.height>240) { val f=240f/Math.max(quadro.width,quadro.height);android.graphics.Bitmap.createScaledBitmap(quadro,(quadro.width*f).toInt().coerceAtLeast(1),(quadro.height*f).toInt().coerceAtLeast(1),true).also { if(it!==quadro) quadro.recycle() } } else quadro
+                    val output=java.io.ByteArrayOutputStream();escala.compress(android.graphics.Bitmap.CompressFormat.JPEG,65,output);escala.recycle()
                     android.util.Base64.encodeToString(output.toByteArray(),android.util.Base64.NO_WRAP)
                 }.onSuccess { js("miniaturaRecebida(${JSONObject.quote(token)},${JSONObject.quote(it)})") }
             }

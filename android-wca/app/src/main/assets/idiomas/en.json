@@ -1026,5 +1026,11 @@
  "REMOVER VÍDEO": "REMOVE VIDEO",
  "Vídeo selecionado": "Video selected",
  "Nenhum vídeo selecionado": "No video selected",
- "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Could not import the video. Choose MP4 or 3GP up to 50 MB."
+ "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Could not import the video. Choose MP4 or 3GP up to 50 MB.",
+ "ADICIONAR VÍDEOS": "ADD VIDEOS",
+ "SELECIONAR VÍDEOS": "SELECT VIDEOS",
+ "Usar a mesma legenda em todos os vídeos": "Use the same caption for all videos",
+ "Legenda para todos os vídeos": "Caption for all videos",
+ "Limite de 30 vídeos por tarefa.": "Maximum of 30 videos per task.",
+ "Visualizar vídeo": "View video"
 }

@@ -10,7 +10,7 @@ object LeitorFluxos {
     data class Config(val fluxo: MotorFluxo.Fluxo, val dispositivo: String, val revisao: String,
                       val horarioAtivo: Boolean, val inicio: String, val fim: String, val dias: Set<Int>, val origens: Set<String>, val horasInatividade: Int = 24, val intervaloFaixaMin: Int = 0) {
         fun textoSomente(): Boolean {
-            val acoesOk = fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.tarefaTexto!=null && it.imagem!=null) } }
+            val acoesOk = fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || ((it.tipo==MotorFluxo.TipoAcao.IMAGEM || it.tipo==MotorFluxo.TipoAcao.VIDEO) && it.tarefaTexto!=null && it.imagem!=null) } }
             if (fluxo.tipoGatilho==MotorFluxo.TipoEvento.HORARIO) return acoesOk
             if (fluxo.ehMulti()) return fluxo.gatilhos.all { it.tipo in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE) } && acoesOk
             return fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE) && acoesOk
@@ -52,16 +52,16 @@ object LeitorFluxos {
                 val acoes=mutableListOf<MotorFluxo.Acao>()
                 val posicaoSalva=e.optInt("posicaoMenu",aa.length()); var posicaoExpandida=0
                 for(k in 0 until aa.length()) {
-                    val a=aa.getJSONObject(k);val im=a.optJSONObject("tarefaImagem");val imagens=im?.optJSONArray("imagens")
+                    val a=aa.getJSONObject(k);val chaveMidia=if(a.has("tarefaVideo")) "tarefaVideo" else "tarefaImagem";val nomeLista=if(chaveMidia=="tarefaVideo") "videos" else "imagens";val im=a.optJSONObject(chaveMidia);val imagens=im?.optJSONArray(nomeLista)
                     if(k<posicaoSalva) posicaoExpandida+=imagens?.length() ?: 1
                     if(imagens!=null) {
                         for(z in 0 until imagens.length()) {
-                            val item=imagens.getJSONObject(z);val copia=JSONObject(a.toString());copia.put("conteudo",item.getString("token"));copia.getJSONObject("tarefaImagem").put("legenda",if(im.optBoolean("usarLegendaComum",false)) im.getString("legendaComum") else item.getString("legenda"))
+                            val item=imagens.getJSONObject(z);val copia=JSONObject(a.toString());copia.put("conteudo",item.getString("token"));copia.getJSONObject(chaveMidia).put("legenda",if(im.optBoolean("usarLegendaComum",false)) im.getString("legendaComum") else item.getString("legenda"))
                             val opts=copia.getJSONArray("opcoes")
-                            acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.IMAGEM,copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia)))
+                            acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(copia.getString("tipo")),copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia)))
                         }
                     } else {
-                        val copia=if(im?.optBoolean("usarLegendaComum",false)==true) JSONObject(a.toString()).also { it.getJSONObject("tarefaImagem").put("legenda",im.getString("legendaComum")) } else a
+                        val copia=if(im?.optBoolean("usarLegendaComum",false)==true) JSONObject(a.toString()).also { it.getJSONObject(chaveMidia).put("legenda",im.getString("legendaComum")) } else a
                         val opts=copia.getJSONArray("opcoes");acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(copia.getString("tipo")),copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia)))
                     }
                 }

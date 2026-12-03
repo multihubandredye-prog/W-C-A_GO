@@ -1026,5 +1026,11 @@
  "REMOVER VÍDEO": "RIMUOVI VIDEO",
  "Vídeo selecionado": "Video selezionato",
  "Nenhum vídeo selecionado": "Nessun video selezionato",
- "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Impossibile importare il video. Scegli MP4 o 3GP fino a 50 MB."
+ "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Impossibile importare il video. Scegli MP4 o 3GP fino a 50 MB.",
+ "ADICIONAR VÍDEOS": "AGGIUNGI VIDEO",
+ "SELECIONAR VÍDEOS": "SELEZIONA VIDEO",
+ "Usar a mesma legenda em todos os vídeos": "Usa la stessa didascalia per tutti i video",
+ "Legenda para todos os vídeos": "Didascalia per tutti i video",
+ "Limite de 30 vídeos por tarefa.": "Massimo 30 video per attività.",
+ "Visualizar vídeo": "Visualizza video"
 }

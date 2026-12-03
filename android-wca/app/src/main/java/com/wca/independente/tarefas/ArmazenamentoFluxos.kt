@@ -165,7 +165,18 @@ object ArmazenamentoFluxos {
                         }
                         require(imagens.getJSONObject(0).getString("token")==conteudo)
                     }
-                    val paraValidar=if(a.optJSONObject("tarefaImagem")?.optBoolean("usarLegendaComum",false)==true) JSONObject(a.toString()).also { copia -> copia.getJSONObject("tarefaImagem").put("legenda",a.getJSONObject("tarefaImagem").getString("legendaComum")) } else a
+                    if (a.has("tarefaVideo") && a.getJSONObject("tarefaVideo").has("videos")) {
+                        val videos=a.getJSONObject("tarefaVideo").getJSONArray("videos");require(videos.length() in 1..30)
+                        for (z in 0 until videos.length()) {
+                            val item=videos.getJSONObject(z);val idVideo=texto(item,"token",32);val legenda=texto(item,"legenda",5000,false)
+                            val vd=a.getJSONObject("tarefaVideo");val efetiva=if(vd.optBoolean("usarLegendaComum",false)) texto(vd,"legendaComum",5000,false) else legenda
+                            if(a.getJSONObject("tarefaTexto").getInt("digitando")>0) require(efetiva.isNotBlank()) { "Digitação exige legenda em cada vídeo." }
+                            require(token.matches(idVideo) && File(midias(c),idVideo).isFile)
+                        }
+                        require(videos.getJSONObject(0).getString("token")==conteudo)
+                    }
+                    val chaveComum=if(a.optJSONObject("tarefaVideo")?.optBoolean("usarLegendaComum",false)==true) "tarefaVideo" else if(a.optJSONObject("tarefaImagem")?.optBoolean("usarLegendaComum",false)==true) "tarefaImagem" else null
+                    val paraValidar=if(chaveComum!=null) JSONObject(a.toString()).also { copia -> copia.getJSONObject(chaveComum).put("legenda",a.getJSONObject(chaveComum).getString("legendaComum")) } else a
                     acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar)))
                 }
                 for (k in 0 until opcoesJson.length()) {

@@ -1026,5 +1026,11 @@
  "REMOVER VÍDEO": "SUPPRIMER LA VIDÉO",
  "Vídeo selecionado": "Vidéo sélectionnée",
  "Nenhum vídeo selecionado": "Aucune vidéo sélectionnée",
- "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Impossible d’importer la vidéo. Choisissez MP4 ou 3GP jusqu’à 50 Mo."
+ "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB.": "Impossible d’importer la vidéo. Choisissez MP4 ou 3GP jusqu’à 50 Mo.",
+ "ADICIONAR VÍDEOS": "AJOUTER DES VIDÉOS",
+ "SELECIONAR VÍDEOS": "CHOISIR DES VIDÉOS",
+ "Usar a mesma legenda em todos os vídeos": "Utiliser la même légende pour toutes les vidéos",
+ "Legenda para todos os vídeos": "Légende pour toutes les vidéos",
+ "Limite de 30 vídeos por tarefa.": "Maximum de 30 vidéos par tâche.",
+ "Visualizar vídeo": "Voir la vidéo"
 }
