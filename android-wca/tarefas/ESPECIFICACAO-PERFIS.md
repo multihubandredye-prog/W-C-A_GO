@@ -141,3 +141,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev105 — tarefas de áudio e arquivo, mesma lógica das mídias
 - O seletor ganha os tiles Áudio e Arquivo: até 30 por tarefa com seleção múltipla de verdade no aparelho (agora vale para imagem, áudio, vídeo e PDF), cartões com remoção individual e, no arquivo, legenda individual ou comum como no vídeo. O áudio não tem legenda (WhatsApp não anexa) e o "digitando" vira "gravando", dispensando legenda.
 - O nativo acompanha: ação DOCUMENTO nova com envio para /send/json/file (file_path, file_name, legenda, duração, encaminhada, sem view_once/compress), áudio restrito a MP3/OGG/M4A/WAV/AAC/AMR de até 25 MB, arquivo restrito a PDF de até 50 MB, e a validação de destinatários passa a cobrir vídeo, áudio e arquivo junto ao campo.
+
+### Prévia dev106 — galeria de mídias por tarefa
+- O cartão da tarefa de imagem, vídeo, áudio ou arquivo não estoura mais com 30 mídias: mostra só o status, o contador (N / 30) e o botão "Gerenciar mídias", que abre a galeria da tarefa em janela sobre o editor — os cartões com miniatura, legenda individual/comum e remoção individual moram lá, com o mesmo comportamento de antes.
+- A galeria segue o padrão das janelas do app (fundo escuro, diálogo 46rem, FECHAR dedicado), fecha pelo X do aparelho, pelo Escape, pelo clique fora ou pelo botão FECHAR, tem botão próprio de ADICIONAR/SELECIONAR que continua recebendo com ela aberta, mostra mensagem amigável quando vazia e tem contador próprio no topo (N / 30).

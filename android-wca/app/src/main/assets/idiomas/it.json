@@ -1058,5 +1058,7 @@
  "REMOVER ARQUIVO": "RIMUOVI FILE",
  "Mostrar gravando antes de enviar": "Mostra registrazione prima dell’invio",
  "Não foi possível importar o áudio. Escolha MP3, OGG, M4A, WAV, AAC ou AMR de até 25 MB.": "Impossibile importare l’audio. Scegli MP3, OGG, M4A, WAV, AAC o AMR fino a 25 MB.",
- "Não foi possível importar o arquivo. Escolha PDF de até 50 MB.": "Impossibile importare il file. Scegli PDF fino a 50 MB."
+ "Não foi possível importar o arquivo. Escolha PDF de até 50 MB.": "Impossibile importare il file. Scegli PDF fino a 50 MB.",
+ "Gerenciar mídias": "Gestisci media",
+ "Mídias da tarefa": "Media dell’attività"
 }

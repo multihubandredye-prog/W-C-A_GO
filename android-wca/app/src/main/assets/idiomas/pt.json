@@ -1058,5 +1058,7 @@
  "REMOVER ARQUIVO": "REMOVER ARQUIVO",
  "Mostrar gravando antes de enviar": "Mostrar gravando antes de enviar",
  "Não foi possível importar o áudio. Escolha MP3, OGG, M4A, WAV, AAC ou AMR de até 25 MB.": "Não foi possível importar o áudio. Escolha MP3, OGG, M4A, WAV, AAC ou AMR de até 25 MB.",
- "Não foi possível importar o arquivo. Escolha PDF de até 50 MB.": "Não foi possível importar o arquivo. Escolha PDF de até 50 MB."
+ "Não foi possível importar o arquivo. Escolha PDF de até 50 MB.": "Não foi possível importar o arquivo. Escolha PDF de até 50 MB.",
+ "Gerenciar mídias": "Gerenciar mídias",
+ "Mídias da tarefa": "Mídias da tarefa"
 }

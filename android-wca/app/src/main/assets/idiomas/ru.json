@@ -1058,5 +1058,7 @@
  "REMOVER ARQUIVO": "УДАЛИТЬ ФАЙЛ",
  "Mostrar gravando antes de enviar": "Показывать запись перед отправкой",
  "Não foi possível importar o áudio. Escolha MP3, OGG, M4A, WAV, AAC ou AMR de até 25 MB.": "Не удалось импортировать аудио. Выберите MP3, OGG, M4A, WAV, AAC или AMR до 25 МБ.",
- "Não foi possível importar o arquivo. Escolha PDF de até 50 MB.": "Не удалось импортировать файл. Выберите PDF до 50 МБ."
+ "Não foi possível importar o arquivo. Escolha PDF de até 50 MB.": "Не удалось импортировать файл. Выберите PDF до 50 МБ.",
+ "Gerenciar mídias": "Управление медиа",
+ "Mídias da tarefa": "Медиа задачи"
 }
