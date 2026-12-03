@@ -185,11 +185,13 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                         for ((indice, acao) in acoes.withIndex()) {
                             if (encerrada) break
                             val chave = "$indice|$i"
+                            // Diz ao painel qual tarefa e de que tipo esta indo.
+                            js("envioProgresso($i,$porDestino,${JSONObject.quote(nome)},${indice + 1},${acoes.size},${JSONObject.quote(acao.tipo.name)})")
                             // Uma tarefa com galeria envia TODAS as midias dela.
                             runCatching { ExecutorAvulso.enviarMidias(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
                                 { fase -> js("envioFase($i,${JSONObject.quote(fase)},${indice + 1},${JSONObject.quote(chave)})") },
                                 { pos, quantos ->
-                                    js("envioOperacao(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},$pos,$quantos)")
+                                    js("envioOperacao(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},$pos,$quantos,${JSONObject.quote(acao.tipo.name)})")
                                 }) }
                                 .onSuccess {
                                     enviados++

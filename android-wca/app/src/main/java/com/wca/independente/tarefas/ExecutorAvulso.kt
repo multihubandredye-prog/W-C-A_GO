@@ -44,7 +44,13 @@ object ExecutorAvulso {
         val loc = if (acao.tipo==ExecucaoTarefas.Tipo.LOCALIZACAO)
             (if (acao.localizacaoAtual) MotorFluxo.TarefaLocalizacao.atual()
              else MotorFluxo.TarefaLocalizacao.fixa(acao.latitude, acao.longitude)) else null
-        if (acao.tipo==ExecucaoTarefas.Tipo.TEXTO || acao.tipo==ExecucaoTarefas.Tipo.LINK || acao.tipo==ExecucaoTarefas.Tipo.LOCALIZACAO) {
+        // O MotorFluxo so aceita tarefaTexto em TEXTO e em midia. LINK e LOCALIZACAO
+        // vao sem ela: localizacao nem tem mensagem (e o texto sairia como "tarefa de
+        // texto incompleta"), e link tem o proprio campo.
+        if (acao.tipo==ExecucaoTarefas.Tipo.LINK || acao.tipo==ExecucaoTarefas.Tipo.LOCALIZACAO) {
+            return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, null, "", null, acao.encerramentoMinutos, loc)
+        }
+        if (acao.tipo==ExecucaoTarefas.Tipo.TEXTO) {
             // Tarefa avulsa nao cita nem escolhe destino: o destinatario vem da caixa,
             // e o DespachanteFluxos usa o chat informado no corpo.
             val tarefaTexto=TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(), acao.conteudo, acao.encaminhada, acao.duracaoSegundos, acao.digitandoSegundos)

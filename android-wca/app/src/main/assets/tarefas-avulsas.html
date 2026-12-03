@@ -868,23 +868,28 @@ function progressoAtualizar(){
   if(feitas>=total)AV.painelResumo.textContent=tr(AV.painelFalhou?'Concluído com pendências':'Concluído');
   else AV.painelResumo.textContent=tr('Enviando…')+' '+feitas+'/'+total;
 }
-function blocoTarefa(chave,indice){
+function blocoTarefa(chave,indice,tipo){
   painelEnvio();
+  if(!tipo&&AV.tiposPorTarefa)tipo=AV.tiposPorTarefa[indice];
   let bloco=[...AV.painelLista.children].find(x=>x.dataset.chave===chave);
   if(!bloco){
     bloco=el('div',undefined,'progresso-item');
     bloco.dataset.chave=chave;
     const cab=el('div',undefined,'progresso-titulo');
-    cab.append(el('span',tr('Tarefa')+' '+indice),el('span',tr('Aguardando'),'progresso-estado'));
+    const nomeBloco=el('span');
+    nomeBloco.append(document.createTextNode(tr('Tarefa')+' '+indice));
+    if(tipo&&ROTULO_TIPO[tipo])nomeBloco.append(el('b',tr(ROTULO_TIPO[tipo]),'task-type'));
+    cab.append(nomeBloco,el('span',tr('Aguardando'),'progresso-estado'));
     bloco.append(cab,el('div',undefined,'progresso-ops'));
     AV.painelLista.append(bloco);
     if(typeof bloco.scrollIntoView==='function')bloco.scrollIntoView({block:'nearest'});
   }
   return bloco;
 }
-function envioProgresso(i,total,rotulo,tarefa,qtd){
+function envioProgresso(i,total,rotulo,tarefa,qtd,tipo){
   AV.rotuloAtual=rotulo;
-  AV.painelTotalOps=(AV.painelTotalOps||0);
+  if(!AV.tiposPorTarefa)AV.tiposPorTarefa={};
+  if(tarefa&&tipo)AV.tiposPorTarefa[tarefa]=tipo;
 }
 function envioFase(i,fase,tarefa,chave){
   if(!chave)return;
@@ -892,15 +897,17 @@ function envioFase(i,fase,tarefa,chave){
   const estado=bloco.querySelector('.progresso-estado');
   if(estado)estado.textContent=tr(fase==='digitando'?'Digitando…':'Enviando…');
 }
-function envioOperacao(chave,tarefa,destino,pos,quantos){
-  const bloco=blocoTarefa(chave,tarefa);
+function envioOperacao(chave,tarefa,destino,pos,quantos,tipo){
+  const bloco=blocoTarefa(chave,tarefa,tipo);
   const ops=bloco.querySelector('.progresso-ops');
   const id=chave+'|'+pos;
   let linha=[...ops.children].find(x=>x.dataset.id===id);
   if(!linha){
     linha=el('div',undefined,'progresso-op');linha.dataset.id=id;
-    const alvo=destino+(quantos>1?' · mídia '+pos+'/'+quantos:'');
-    linha.append(el('span',alvo,'progresso-alvo'),el('span',tr('Enviando'),'progresso-res'));
+    // "Enviando imagem para @Fulano": antes so o destinatario aparecia, sem dizer o que ia.
+    const rotulo=ROTULO_TIPO[tipo]?tr(ROTULO_TIPO[tipo]).toLowerCase():tr('mensagem');
+    const alvo=(quantos>1?tr(rotulo)+' '+pos+'/'+quantos:tr(rotulo))+' → '+destino;
+    linha.append(el('span',alvo,'progresso-alvo'),el('span',tr('Enviando…'),'progresso-res'));
     ops.append(linha);
     AV.painelOps=(AV.painelOps||0)+1;progressoAtualizar();
   }
