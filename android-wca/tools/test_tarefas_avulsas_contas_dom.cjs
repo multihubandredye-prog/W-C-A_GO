@@ -21,8 +21,11 @@ assert.equal(opcoes.length,2,'deveriam aparecer as 2 contas: '+JSON.stringify(op
 assert(opcoes[0].includes('558197573129'),'conta principal ausente');
 assert.equal(doc.querySelector('#app').textContent.includes('Nenhuma conta conectada'),false,
   'tela ainda diz que não há conta conectada');
-// catálogo pedido para o dispositivo escolhido
-assert.deepEqual(pedidosCatalogo[0],['d1','contatos']);
+// o catálogo só é pedido quando o seletor abre (não mais ao carregar as contas)
+assert.deepEqual(pedidosCatalogo,[]);
+[...doc.querySelectorAll('button')].find(b=>b.textContent.includes('ESCOLHER CONTATOS')).click();
+assert.deepEqual(pedidosCatalogo,[['d1','contatos'],['d1','grupos']]);
+[...doc.querySelectorAll('button')].find(b=>b.textContent.includes('CANCELAR')).click();
 // lista vazia também é uma resposta válida (não pode quebrar)
 w.carregarContas(JSON.stringify([]));
 assert(doc.querySelector('#app').textContent.includes('Nenhuma conta conectada'));

@@ -9,15 +9,35 @@ const b=s=>[...doc.querySelectorAll('button')].find(x=>x.textContent.trim()===s)
 const contem=s=>[...doc.querySelectorAll('button')].find(x=>x.textContent.includes(s));
 // 1) contas
 w.carregarContas([{conta:'558197573129',dispositivo:'d1',nome:'Principal',estado:'CONECTADO',principal:true}]);
-assert(pedidosCatalogo.length>=1,'nao pediu catalogo');
-w.catalogoRecebido(1,JSON.stringify([{jid:'5581999999999@s.whatsapp.net',nome:'Fulano'}]));
-w.catalogoRecebido(2,JSON.stringify([{jid:'120363000000000000@g.us',nome:'Grupo X'}]));
-console.log('OK contas + catalogo:',pedidosCatalogo);
-// 2) caixa de destinatarios: numeros + grupo na mesma lista
-const caixa=doc.querySelector('#destinos-caixa'); assert(caixa,'sem caixa');
+// 2) numero avulso (discreto, dentro de "Numero ou grupo avulso")
+const caixa=doc.querySelector('#destinos-caixa'); assert(caixa,'sem caixa de avulso');
 caixa.value='5581888888888\n+55 (81) 97777-6666\n120363000000000000@g.us';
-b('ADICIONAR À LISTA').click();
-console.log('lista:', w.eval('JSON.stringify(destinosFinais())'));
+b('ADICIONAR ESTE DESTINO').click();
+assert.equal(w.eval('destinosFinais().length'),3,'avulsos nao entraram');
+// a tela principal nao pode virar mural de contatos: os unicos botoes por pessoa sao as lixeiras
+assert.equal(doc.querySelectorAll('#app .picker-row').length,0,'lista de contatos vazou para a tela principal');
+assert(doc.querySelector('#app').textContent.includes('ALTERAR SELEÇÃO')||doc.querySelector('#app').textContent.includes('ESCOLHER CONTATOS E GRUPOS'),'sem botao de selecao');
+console.log('OK avulsos: 2 numeros + 1 grupo');
+
+// 3) seletor de contatos e grupos (o mesmo do editor de perfis)
+b('ESCOLHER CONTATOS E GRUPOS').click();
+assert(doc.querySelector('#lista-catalogo'),'seletor nao abriu');
+assert.equal(pedidosCatalogo.length,2,'deveria pedir contatos e grupos: '+JSON.stringify(pedidosCatalogo));
+// assinatura real da ponte: catalogoRecebido(id, tipo, json, erro)
+const idCat=w.eval('seletor.id');
+w.catalogoRecebido(idCat,'contatos',JSON.stringify([{jid:'5581999999999@s.whatsapp.net',nome:'Fulano'},{jid:'5581966665555@s.whatsapp.net',nome:'Beltrano'}]));
+w.catalogoRecebido(idCat,'grupos',JSON.stringify([{jid:'120363000000000001@g.us',nome:'Grupo Y'}]));
+console.log('OK catalogo no seletor:',pedidosCatalogo);
+assert(doc.querySelector('#lista-catalogo').textContent.includes('Fulano'),'contatos nao apareceram');
+// marca Fulano e troca para a aba de grupos
+const linhaFulano=[...doc.querySelectorAll('#lista-catalogo .picker-row')].find(r=>r.textContent.includes('Fulano'));
+assert(linhaFulano,'linha do contato ausente');
+const check=linhaFulano.querySelector('input');check.checked=true;check.onchange();
+assert.equal(w.eval('seletor.selecionados.size'),4,'selecao deveria juntar 3 avulsos + Fulano');
+contem('CONCLUIR').click();
+const finais=w.eval('JSON.stringify(destinosFinais())');
+console.log('lista final:',finais);
+assert.equal(w.eval('destinosFinais().length'),4,'Fulano nao entrou na lista');
 // 3) adiciona uma tarefa de texto pelo seletor do editor
 b('+ ADICIONAR TAREFA DE ENVIO').click();
 const tiles=[...doc.querySelectorAll('.task-picker-tile strong')].map(x=>x.textContent);
@@ -30,16 +50,16 @@ const btn=[...doc.querySelectorAll('button')].find(x=>/ENVIAR AGORA/.test(x.text
 assert(btn,'sem botao enviar'); btn.click();
 console.log('payload:',JSON.stringify(enviado));
 assert(enviado,'nao enviou');
-assert.equal(enviado.destinos.length,3);
+assert.equal(enviado.destinos.length,4);
 assert.equal(enviado.acao.tipo,'TEXTO');
 assert.equal(enviado.acao.conteudo,'Olá a todos');
 assert.equal(enviado.conta,'558197573129');
 console.log('OK envio montado');
 // 5) resultado
-w.envioProgresso(0,3,'Fulano');
-w.envioResultado(true,'',2,3,JSON.stringify([{rotulo:'Grupo X',erro:'sem permissão'}]));
+w.envioProgresso(0,4,'Fulano');
+w.envioResultado(true,'',3,4,JSON.stringify([{rotulo:'Grupo X',erro:'sem permissão'}]));
 assert(doc.body.textContent.includes('Envio concluído'));
-assert(doc.body.textContent.includes('2/3'));
+assert(doc.body.textContent.includes('3/4'));
 // A aba avulsa nao herda a moldura do editor: sem rodape "SALVAR PERFIL" e sem o seletor
 // "Enviar ... para" (o destino e a lista de cima).
 const texto=doc.querySelector('#app').textContent;
@@ -47,4 +67,4 @@ assert.equal(texto.includes('SALVAR PERFIL'),false,'rodape do editor vazou para 
 assert.equal(texto.includes('Conversa que acionou'),false,'seletor de destino do editor vazou');
 assert.equal(texto.includes('Buscando contas'),false,'cabecalho de contas do editor vazou');
 assert.equal(doc.querySelector('#editor-footer').hidden,true,'rodape do editor deveria ficar oculto');
-console.log('DOM OK: destinatarios, tarefa, envio, resultado e moldura limpa');
+console.log('DOM OK: avulso, seletor do editor, tarefa, envio, resultado e moldura limpa');
