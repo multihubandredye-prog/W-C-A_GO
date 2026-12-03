@@ -31,21 +31,22 @@ assert([...w.document.querySelectorAll('label')].some(x=>x.textContent==='Enviar
 assert(![...w.document.querySelectorAll('label')].some(x=>x.textContent==='Expiração da mensagem'),'enquete nao deve ter expiracao de mensagem');
 const blocoPrazo=w.document.querySelector('.poll-end');
 assert(blocoPrazo,'bloco de encerramento da votacao');
-// Segue o padrao dos demais campos: rotulo, seletor, depois o campo com o sufixo.
-const filhosPrazo=[...blocoPrazo.children].map(x=>x.tagName);
-assert.deepEqual(filhosPrazo.slice(0,3),['LABEL','SELECT','DIV']);
-assert.equal(blocoPrazo.querySelector('label').textContent,'Encerrar a votação automaticamente');
+// Um unico botao liga/desliga; o tempo so aparece depois de ativado.
+const chavePrazo=blocoPrazo.querySelector('.opcao-box');
+assert(chavePrazo,'botao unico de ativar/desativar');
+assert.equal(chavePrazo.getAttribute('aria-pressed'),'false');
+assert.equal(chavePrazo.querySelector('.opcao-box-estado').textContent,'Desativado');
+assert(blocoPrazo.querySelector('.poll-end-extras').hidden,'tempo escondido enquanto desativado');
 assert(!blocoPrazo.querySelector('.toggle'),'nao usar o switch grande do app aqui');
-const escolhaPrazo=blocoPrazo.querySelector('select');
-const linhaMin=blocoPrazo.querySelector('.poll-end-minutos');
-const minutos=linhaMin.querySelector('input');
-assert(escolhaPrazo&&minutos,'seletor e campo de minutos');
-assert.deepEqual([...escolhaPrazo.options].map(o=>o.textContent),['Não encerrar','Sim, encerrar depois de']);
-assert(linhaMin.hidden,'campo de minutos só aparece com a opcao ativada');
-assert.equal(linhaMin.querySelector('span').textContent,'minutos');
+const minutos=blocoPrazo.querySelector('.poll-end-extras input');
+assert(minutos,'campo de minutos');
+assert.equal(blocoPrazo.querySelector('.poll-end-extras span').textContent,'minutos');
 assert(w.document.body.textContent.includes('Em conversas individuais o prazo é ignorado'));
-escolhaPrazo.value='sim';escolhaPrazo.dispatchEvent(new w.Event('change'));
-assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),60);assert(!linhaMin.hidden);
+chavePrazo.click();
+assert.equal(chavePrazo.getAttribute('aria-pressed'),'true');
+assert.equal(chavePrazo.querySelector('.opcao-box-estado').textContent,'Ativado');
+assert(!blocoPrazo.querySelector('.poll-end-extras').hidden,'tempo aparece ao ativar');
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),60);
 minutos.value='45';minutos.dispatchEvent(new w.Event('input'));
 assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),45);
 minutos.value='999999';minutos.dispatchEvent(new w.Event('input'));
