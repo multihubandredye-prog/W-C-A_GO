@@ -129,6 +129,12 @@ object ExecutorAvulso {
         require(intervaloSegundos in 0..10) { "Intervalo inválido." }
         verificarConta(c, conta, dispositivo)
         require(!c.getSharedPreferences("api_local", Context.MODE_PRIVATE).getBoolean("wca_pausado", false)) { "WCA está pausado." }
+        if (acao.tipo==ExecucaoTarefas.Tipo.LOCALIZACAO) {
+            // Falha explicita e cedo: sem permissao ou com o GPS desligado o envio
+            // nao pode sair, e o usuario precisa saber exatamente o que ajustar.
+            check(LocalizacaoDispositivo.permitida(c)) { "Ative a permissão de localização para o WCA nas configurações do Android." }
+            check(LocalizacaoDispositivo.ligada(c)) { "Ative a localização do aparelho (GPS) e tente de novo." }
+        }
         val efetiva = if (acao.tipo==ExecucaoTarefas.Tipo.APAGAR && acao.conteudo!="ID")
             throw IllegalArgumentException("Este alvo precisa de um perfil: a mensagem do evento ou a última enviada não existem em tarefa avulsa.")
         else acao
@@ -143,7 +149,15 @@ object ExecutorAvulso {
             presenca("start")
             try { Thread.sleep((motor.tarefaTexto?.digitandoSegundos ?: 0)*1000L) } finally { runCatching { presenca("stop") } }
         }
-        val (rota, corpo) = DespachanteFluxos.montar(c, chat, motor)
+        // "Obter a localização atual" precisa ser resolvida ANTES de montar: o montar
+        // recebe apenas coordenadas e recusa loc.atual. O editor de perfis faz isso em
+        // DespachanteFluxos.enviar; aqui a montagem e chamada direto, entao faltava.
+        val efetivo = if (motor.tipo==MotorFluxo.TipoAcao.LOCALIZACAO && motor.tarefaLocalizacao?.atual==true) {
+            val (lat,lon)=LocalizacaoDispositivo.obter(c)
+            MotorFluxo.Acao(motor.tipo, motor.conteudo, motor.opcoes, motor.tarefaTexto,
+                motor.respostaId, motor.imagem, 0, MotorFluxo.TarefaLocalizacao.fixa(lat,lon))
+        } else motor
+        val (rota, corpo) = DespachanteFluxos.montar(c, chat, efetivo)
         aoMudar("enviando")
         val resposta = ApiLocal.requisicao(c, "POST", rota, dispositivo, corpo.toString())
         check(resposta.optString("code")=="SUCCESS") { "A API não confirmou o envio." }
