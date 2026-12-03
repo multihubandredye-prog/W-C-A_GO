@@ -40,4 +40,11 @@ w.envioProgresso(0,3,'Fulano');
 w.envioResultado(true,'',2,3,JSON.stringify([{rotulo:'Grupo X',erro:'sem permissão'}]));
 assert(doc.body.textContent.includes('Envio concluído'));
 assert(doc.body.textContent.includes('2/3'));
-console.log('DOM OK: destinatarios, tarefa, envio e resultado');
+// A aba avulsa nao herda a moldura do editor: sem rodape "SALVAR PERFIL" e sem o seletor
+// "Enviar ... para" (o destino e a lista de cima).
+const texto=doc.querySelector('#app').textContent;
+assert.equal(texto.includes('SALVAR PERFIL'),false,'rodape do editor vazou para a aba avulsa');
+assert.equal(texto.includes('Conversa que acionou'),false,'seletor de destino do editor vazou');
+assert.equal(texto.includes('Buscando contas'),false,'cabecalho de contas do editor vazou');
+assert.equal(doc.querySelector('#editor-footer').hidden,true,'rodape do editor deveria ficar oculto');
+console.log('DOM OK: destinatarios, tarefa, envio, resultado e moldura limpa');

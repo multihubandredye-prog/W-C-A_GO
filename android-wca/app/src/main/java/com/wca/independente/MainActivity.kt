@@ -90,6 +90,7 @@ class MainActivity : Activity() {
     private var abaAtual = 0
     private var selecionarAba: ((Int) -> Unit)? = null
     private var dialogoReceiver: android.app.Dialog? = null
+    private var dialogoEnvios: android.app.Dialog? = null
     private var telaRecebimentos: com.wca.independente.receiver.TelaReceiver? = null
     private var restaurarRecebimentos = false
     private var trocarAba: ((Boolean) -> Unit)? = null
@@ -206,10 +207,8 @@ class MainActivity : Activity() {
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val tarefasPanel=FrameLayout(this).apply { visibility=View.GONE }
-        val enviosPanel=FrameLayout(this).apply { visibility=View.GONE }
         card.addView(panel); card.addView(connectionPanel)
         card.addView(tarefasPanel,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels*0.72f).toInt().coerceAtLeast((360*resources.displayMetrics.density).toInt())))
-        card.addView(enviosPanel,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels*0.72f).toInt().coerceAtLeast((360*resources.displayMetrics.density).toInt())))
         val logo = LogoWhatsAnimado(this)
         conteudo.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (90 * resources.displayMetrics.density).toInt()).apply {
             topMargin = (20 * resources.displayMetrics.density).toInt(); bottomMargin = (12 * resources.displayMetrics.density).toInt()
@@ -217,18 +216,16 @@ class MainActivity : Activity() {
         fun showTab(index: Int) {
             require(index in 0..4)
             if (index == 4) { abrirRecebimentos(); return }
+            if (index == 3) { abrirEnvios(); return }
             if (index == 2) { abrirListaPerfis(); return }
-            val paineis = listOf(panel,connectionPanel,tarefasPanel,enviosPanel)
+            val paineis = listOf(panel,connectionPanel,tarefasPanel)
             if (index == abaAtual && paineis[index].visibility == View.VISIBLE) return
             abaAtual = index; tabConexoes = index == 1
             panel.visibility = if (index == 0) View.VISIBLE else View.GONE
             connectionPanel.visibility = if (index == 1) View.VISIBLE else View.GONE
             tarefasPanel.visibility = if (index == 2) View.VISIBLE else View.GONE
-            enviosPanel.visibility = if (index == 3) View.VISIBLE else View.GONE
             if (index == 2 && telaTarefas == null) telaTarefas=com.wca.independente.tarefas.TelaTarefas(this,tarefasPanel,worker,
                 escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, localizacao={ acao,cb -> tratarLocalizacao(acao,cb) }, abrirPerfil={ id -> abrirEditorPerfil(id) })
-            if (index == 3 && telaEnvios == null) telaEnvios=com.wca.independente.tarefas.TelaEnvioAvulso(this,enviosPanel,worker,
-                escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, localizacao={ acao,cb -> tratarLocalizacao(acao,cb) })
             val activePanel = paineis[index]
             activePanel.alpha=0f;activePanel.translationY=8f*resources.displayMetrics.density
             activePanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
@@ -823,6 +820,36 @@ class MainActivity : Activity() {
         tela.ativar(true)
     }
 
+    private fun abrirEnvios() {
+        if (dialogoEnvios?.isShowing == true || isFinishing || isDestroyed) return
+        val dialog = DialogoAnimado(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val density = resources.displayMetrics.density
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xff091922.toInt()) }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((16*density).toInt(), 0, (8*density).toInt(), 0); setBackgroundColor(0xff0d212b.toInt()) }
+        bar.addView(TextView(this).apply {
+            text = IdiomaWca.t(this@MainActivity, "ENVIOS"); textSize = 18f; setTextColor(0xffb5fb2a.toInt()); setTypeface(null, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(TextView(this).apply {
+            text = "×"; textSize = 30f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xff65cee0.toInt()); contentDescription = IdiomaWca.t(this@MainActivity, "Fechar envios")
+            isClickable = true; isFocusable = true; setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams((48*density).toInt(), (48*density).toInt()))
+        root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val body = FrameLayout(this)
+        root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val tela = com.wca.independente.tarefas.TelaEnvioAvulso(this, body, worker,
+            escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, localizacao={ acao,cb -> tratarLocalizacao(acao,cb) })
+        val moldura = BordaDialogo(this)
+        moldura.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        dialog.setContentView(moldura)
+        dialog.setOnDismissListener { tela.encerrar(); if (dialogoEnvios === dialog) { dialogoEnvios = null; telaEnvios = null } }
+        dialogoEnvios = dialog; telaEnvios = tela
+        dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout((resources.displayMetrics.widthPixels*.99f).toInt(), ViewGroup.LayoutParams.MATCH_PARENT) }
+        tela.atualizar()
+    }
+
     private fun abrirListaPerfis() {
         if (dialogoListaPerfis?.isShowing == true || isFinishing || isDestroyed) return
         val dialog=DialogoAnimado(this);dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
@@ -865,6 +892,7 @@ class MainActivity : Activity() {
     @Deprecated("Compatibilidade com o botão voltar do Android")
     override fun onBackPressed() {
         if (abaAtual == 2 && telaTarefas != null) telaTarefas?.voltar { selecionarAba?.invoke(0) }
+        if (abaAtual == 3 && dialogoEnvios?.isShowing == true) { dialogoEnvios?.dismiss(); return true }
         else super.onBackPressed()
     }
     /** Pedido de localização vindo do editor de tarefas: permissão, depois a tela do sistema. */
@@ -923,5 +951,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { if (::premium.isInitialized) premium.encerrar(); dialogoEditorPerfil?.dismiss(); dialogoListaPerfis?.dismiss(); telaTarefas?.encerrar(); telaTarefas=null; telaEnvios?.encerrar(); telaEnvios=null; midiaTarefaCallback=null; dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { if (::premium.isInitialized) premium.encerrar(); dialogoEditorPerfil?.dismiss(); dialogoListaPerfis?.dismiss(); telaTarefas?.encerrar(); telaTarefas=null; telaEnvios?.encerrar(); telaEnvios=null; dialogoEnvios?.dismiss(); dialogoEnvios=null; midiaTarefaCallback=null; dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
 }
