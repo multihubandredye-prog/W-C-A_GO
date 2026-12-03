@@ -97,11 +97,13 @@ object ExecutorAvulso {
      * sua legenda. Antes só o primeiro token saía, e as outras imagens ficavam no rascunho.
      */
     fun enviarMidias(c: Context, conta: String, dispositivo: String, destino: ExecucaoTarefas.Destinatario,
-                     acao: ExecucaoTarefas.Acao, intervaloSegundos: Int, aoMudar: (String) -> Unit): Int {
+                     acao: ExecucaoTarefas.Acao, intervaloSegundos: Int, aoMudar: (String) -> Unit,
+                     aoOperar: (Int, Int) -> Unit = { _, _ -> }): Int {
         val tokens = acao.tokensMidia()
-        if (tokens.size <= 1) { executar(c, conta, dispositivo, destino, acao, intervaloSegundos, aoMudar); return 1 }
+        if (tokens.size <= 1) { aoOperar(1, 1); executar(c, conta, dispositivo, destino, acao, intervaloSegundos, aoMudar); return 1 }
         var enviados = 0
         tokens.forEachIndexed { posicao, token ->
+            aoOperar(posicao + 1, tokens.size)
             val uma = ExecucaoTarefas.Acao(acao.tipo, token, acao.opcoes, acao.legendaDe(posicao),
                 acao.visualizacaoUnica, acao.comprimir, acao.encaminhada, acao.duracaoSegundos,
                 acao.digitandoSegundos, acao.encerramentoMinutos, acao.localizacaoAtual,

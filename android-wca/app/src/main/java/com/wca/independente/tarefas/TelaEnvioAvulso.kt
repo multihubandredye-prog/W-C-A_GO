@@ -160,12 +160,25 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                         val nome=(if(destino.rotulo.isBlank()) destino.jid else destino.rotulo) as String
                         for ((indice, acao) in acoes.withIndex()) {
                             if (encerrada) break
-                            js("envioProgresso($i,$porDestino,${JSONObject.quote(nome)},${indice + 1},${acoes.size})")
+                            val chave = "$indice|$i"
                             // Uma tarefa com galeria envia TODAS as midias dela.
                             runCatching { ExecutorAvulso.enviarMidias(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
-                                { fase -> js("envioFase($i,${JSONObject.quote(fase)},${indice + 1})") }) }
-                                .onSuccess { enviados++ }
-                                .onFailure { falhas.put(JSONObject().put("rotulo","Tarefa ${indice + 1} · $nome").put("erro",erro(it))) }
+                                { fase -> js("envioFase($i,${JSONObject.quote(fase)},${indice + 1},${JSONObject.quote(chave)})") },
+                                { pos, quantos ->
+                                    js("envioOperacao(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},$pos,$quantos)")
+                                }) }
+                                .onSuccess {
+                                    enviados++
+                                    // Uma linha por midia: fecha todas as operacoes desta tarefa.
+                                    repeat(acao.tokensMidia().size.coerceAtLeast(1)) {
+                                        js("envioOperacaoFim(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},1,true,${JSONObject.quote("")})")
+                                    }
+                                }
+                                .onFailure {
+                                    val motivo=erro(it)
+                                    falhas.put(JSONObject().put("rotulo","Tarefa ${indice + 1} · $nome").put("erro",motivo))
+                                    js("envioOperacaoFim(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},1,false,${JSONObject.quote(motivo)})")
+                                }
                         }
                     }
                 }
