@@ -451,7 +451,7 @@ box.append(el('p',tr('Os status somem para todos os contatos, como no WhatsApp.'
    destinatários numa caixa unica (numeros e grupos), conta, intervalo e o disparo. */
 window.abaAvulsa=true;
 const AV={contas:[],conta:null,dispositivo:'',destinos:[],escolhidos:[],catalogo:{contatos:[],grupos:[]},
-  carregandoCat:false,pedidosCat:{},fase:'',progresso:null,resultado:null,contasEstado:'carregando',tentativas:0,marcados:[]};
+  carregandoCat:false,pedidosCat:{},fase:'',progresso:null,resultado:null,contasEstado:'carregando',tentativas:0,marcados:[],timerContas:null};
 // Um "perfil" temporario em memoria: o editor inteiro funciona sobre ele, nada e salvo.
 atual={id:'avulso',nome:'Tarefa avulsa',conta:'',dispositivo:'',ativo:true,origem:'INDIVIDUAL',tipoGatilho:'QUALQUER',
   gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}],operadorGatilhos:'OU',etapas:[{id:'unica',acoes:[],opcoes:[]}],inicio:'unica'};
@@ -556,9 +556,10 @@ function desenharContaAvulsa(box){
   const card=el('div',undefined,'card');
   card.append(el('h2',tr('Conta que envia')));
   if(!AV.contas.length){
-    card.append(el('p',AV.contasEstado==='carregando'?tr('Buscando contas…'):AV.contasEstado==='erro'?tr('Não foi possível carregar as contas.'):tr('Nenhuma conta conectada.'),'muted'));
+    const tentando=AV.contasEstado==='carregando'||!!AV.timerContas;
+    card.append(el('p',tentando?tr('Buscando contas…'):AV.contasEstado==='erro'?tr('Não foi possível carregar as contas.'):tr('Nenhuma conta conectada.'),'muted'));
     card.append(button(AV.contasEstado==='carregando'?tr('BUSCANDO CONTAS…'):tr('TENTAR NOVAMENTE'),()=>{
-      AV.contasEstado='carregando';AV.tentativas=0;desenharAvulso();
+      AV.contasEstado='carregando';AV.tentativas=0;clearTimeout(AV.timerContas);AV.timerContas=null;desenharAvulso();
       if(window.AvulsoBridge&&window.AvulsoBridge.carregarContas)window.AvulsoBridge.carregarContas();
     }),AV.contasEstado==='carregando'?undefined:el('p',tr('Confira Conexões e se há um aparelho conectado.'),'muted'));
     box.append(card);return;
@@ -692,18 +693,29 @@ function carregarContas(lista){
     const escolhida=AV.contas.find(c=>c.principal)||AV.contas.find(c=>c.estado==='CONECTADO')||AV.contas[0];
     AV.dispositivo=escolhida?escolhida.dispositivo:'';AV.conta=escolhida?escolhida.conta:'';
   }
-  AV.contasEstado='pronta';
-  AV.tentativas=0;
+  // Lista vazia nao e resposta final: com o nucleo subindo, a API devolve "sem contas" por
+  // alguns segundos. Antes isso parava o ciclo e a tela ficava em "Nenhuma conta conectada"
+  // ate sair e voltar. Agora continua tentando enquanto estiver vazio.
+  AV.contasEstado='pronto';
+  if(AV.contas.length){AV.tentativas=0;clearTimeout(AV.timerContas);AV.timerContas=null}
+  else repetirContasAvulso();
   if(!AV.dispositivo&&AV.contas.length){const c=AV.contas.find(x=>x.principal)||AV.contas[0];AV.dispositivo=c.dispositivo;AV.conta=c.conta}
   desenharAvulso();
 }
-function erroContas(){
-  AV.contasEstado='erro';desenharAvulso();
-  // A API pode estar subindo: tenta de novo algumas vezes antes de desistir.
-  if(AV.tentativas<10&&window.AvulsoBridge&&window.AvulsoBridge.carregarContas){
-    AV.tentativas=(AV.tentativas||0)+1;
-    setTimeout(()=>{if(window.AvulsoBridge)window.AvulsoBridge.carregarContas()},2500);
-  }
+function erroContas(){AV.contasEstado='erro';desenharAvulso();repetirContasAvulso()}
+function repetirContasAvulso(){
+  if(AV.timerContas)return;
+  if(AV.tentativas>=20)return;
+  if(!window.AvulsoBridge||!window.AvulsoBridge.carregarContas)return;
+  AV.tentativas=(AV.tentativas||0)+1;
+  // Espera cresce um pouco (1,5s ate 4s) para nao martelar a API enquanto ela sobe.
+  const atraso=Math.min(4000,1500+AV.tentativas*250);
+  AV.timerContas=setTimeout(()=>{
+    AV.timerContas=null;
+    if(!window.AvulsoBridge)return;
+    // Se o usuario esta no seletor, nao redesenha a aba: so busca.
+    window.AvulsoBridge.carregarContas();
+  },atraso);
 }
 function midiasRecebidas(lista,msg){
   let itens=[];try{itens=JSON.parse(lista||'[]')}catch(e){}

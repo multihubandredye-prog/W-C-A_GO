@@ -763,6 +763,7 @@ class MainActivity : Activity() {
         telaVisivel = true
         if (restaurarRecebimentos) { restaurarRecebimentos = false; abrirRecebimentos() }
         else telaRecebimentos?.ativar(true)
+        if (dialogoEnvios?.isShowing == true) telaEnvios?.atualizar()
         if (::avisos.isInitialized) avisos.iniciar()
         timer.removeCallbacks(poll); timer.post(poll)
         if (apiOnlineReported) iniciarAviso()
@@ -919,7 +920,7 @@ class MainActivity : Activity() {
         catch (_: Exception) { midiaTarefaCallback=null; callback(emptyList()) }
     }
 
-    override fun onPause() { telaVisivel = false; telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); if (::overlay.isInitialized) pararAviso(); super.onPause() }
+    override fun onPause() { telaVisivel = false; telaEnvios?.pausar(); telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); if (::overlay.isInitialized) pararAviso(); super.onPause() }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("recebimentos_abertos", dialogoReceiver?.isShowing == true || restaurarRecebimentos)
         super.onSaveInstanceState(outState)

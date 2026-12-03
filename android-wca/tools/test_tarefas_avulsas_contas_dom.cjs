@@ -27,9 +27,10 @@ assert.deepEqual(pedidosCatalogo,[]);
 [...doc.querySelectorAll('button')].find(b=>b.textContent.includes('ESCOLHER CONTATOS')).click();
 assert.deepEqual(pedidosCatalogo,[['d1','contatos'],['d1','grupos']]);
 [...doc.querySelectorAll('button')].find(b=>b.textContent.includes('CANCELAR')).click();
-// lista vazia também é uma resposta válida (não pode quebrar)
+// lista vazia não é resposta final: a tela continua buscando (o núcleo pode estar subindo)
 w.carregarContas(JSON.stringify([]));
-assert(doc.querySelector('#app').textContent.includes('Nenhuma conta conectada'));
+assert(doc.querySelector('#app').textContent.includes('Buscando contas…'),'deveria continuar buscando');
+assert.equal(doc.querySelector('#app').textContent.includes('Nenhuma conta conectada'),false);
 // e o formato antigo (array) segue aceito, para a ponte antiga
 w.carregarContas([{conta:'5581900000000',dispositivo:'d9',nome:'Terceira',estado:'CONECTADO'}]);
 assert.equal(doc.querySelectorAll('#app .account-row').length,1);

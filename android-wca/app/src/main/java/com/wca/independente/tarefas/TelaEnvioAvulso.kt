@@ -32,6 +32,14 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
     private val web=WebView(activity)
     private val consultas=java.util.concurrent.Executors.newFixedThreadPool(2)
     @Volatile private var encerrada=false
+    @Volatile private var vivo=false
+    private val atualizacao=object: Runnable {
+        override fun run() {
+            if(encerrada||!vivo)return
+            js("if(window.AvulsoBridge)window.AvulsoBridge.carregarContas()")
+            main.postDelayed(this,5000)
+        }
+    }
     @Volatile private var enviando=false
     private var confirmacao: android.app.Dialog?=null
     private var resultadoConfirmacao: JsResult?=null
@@ -168,6 +176,15 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
         val html=original.replace("<script>","<script>window.wcaAnimacoes=${IdiomaWca.animacoes(activity)};</script><script>")
         web.loadDataWithBaseURL("https://tarefas.wca.invalid/",IdiomaWca.html(activity,html),"text/html","UTF-8",null)
     }
-    fun atualizar() { js("if(window.AvulsoBridge)window.AvulsoBridge.carregarContas()") }
-    fun encerrar() { encerrada=true; consultas.shutdownNow(); resultadoConfirmacao?.cancel();resultadoConfirmacao=null;confirmacao?.dismiss();confirmacao=null; web.removeJavascriptInterface("AvulsoBridge"); (web.parent as? ViewGroup)?.removeView(web); web.destroy() }
+    /** Abre a aba: busca agora e segue buscando enquanto ela estiver aberta.
+     *  O nucleo pode levar alguns segundos para subir, e antes a tela parava na primeira resposta vazia. */
+    fun atualizar() {
+        vivo=true
+        js("if(window.AvulsoBridge)window.AvulsoBridge.carregarContas()")
+        main.removeCallbacks(atualizacao)
+        main.postDelayed(atualizacao,5000)
+    }
+    /** Chamado quando a tela sai de primeiro plano: para o ciclo. */
+    fun pausar() { vivo=false; main.removeCallbacks(atualizacao) }
+    fun encerrar() { encerrada=true; vivo=false; main.removeCallbacks(atualizacao); consultas.shutdownNow(); resultadoConfirmacao?.cancel();resultadoConfirmacao=null;confirmacao?.dismiss();confirmacao=null; web.removeJavascriptInterface("AvulsoBridge"); (web.parent as? ViewGroup)?.removeView(web); web.destroy() }
 }
