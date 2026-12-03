@@ -76,11 +76,40 @@ object ExecutorAvulso {
         val lista = (0 until opcoes.length()).map { require(opcoes.opt(it) is String); opcoes.getString(it) }
         val localizacao = json.optJSONObject("localizacao") ?: JSONObject()
         require(localizacao.opt("atual")==null || localizacao.opt("atual") is Boolean)
+        val midiasJson = json.optJSONArray("midias") ?: JSONArray()
+        require(midiasJson.length()<=30) { "Muitas mídias." }
+        val midias = (0 until midiasJson.length()).map { require(midiasJson.opt(it) is String); midiasJson.getString(it) }
+        val legendasJson = json.optJSONArray("legendas") ?: JSONArray()
+        require(legendasJson.length()<=30) { "Muitas legendas." }
+        val legendas = (0 until legendasJson.length()).map { require(legendasJson.opt(it) is String); legendasJson.getString(it) }
         return ExecucaoTarefas.Acao(tipo, texto("conteudo",5000), lista, texto("legenda",5000),
             json.optBoolean("visualizacaoUnica",false), json.optBoolean("comprimir",false), json.optBoolean("encaminhada",false),
             inteiro("duracao"), inteiro("digitando"), inteiro("encerramentoMinutos"),
             localizacao.optBoolean("atual",false), localizacao.optString("latitude",""), localizacao.optString("longitude",""),
-            texto("statusId",200))
+            texto("statusId",200), midias, legendas)
+    }
+
+    /**
+     * Dispara a lista inteira. Cada destinatário é independente: uma falha não
+     * interrompe os demais, e o resultado diz quantos foram e quais falharam.
+     *
+     * Uma tarefa com galeria manda TODAS as mídias: cada token vira um envio com a
+     * sua legenda. Antes só o primeiro token saía, e as outras imagens ficavam no rascunho.
+     */
+    fun enviarMidias(c: Context, conta: String, dispositivo: String, destino: ExecucaoTarefas.Destinatario,
+                     acao: ExecucaoTarefas.Acao, intervaloSegundos: Int, aoMudar: (String) -> Unit): Int {
+        val tokens = acao.tokensMidia()
+        if (tokens.size <= 1) { executar(c, conta, dispositivo, destino, acao, intervaloSegundos, aoMudar); return 1 }
+        var enviados = 0
+        tokens.forEachIndexed { posicao, token ->
+            val uma = ExecucaoTarefas.Acao(acao.tipo, token, acao.opcoes, acao.legendaDe(posicao),
+                acao.visualizacaoUnica, acao.comprimir, acao.encaminhada, acao.duracaoSegundos,
+                acao.digitandoSegundos, acao.encerramentoMinutos, acao.localizacaoAtual,
+                acao.latitude, acao.longitude, acao.statusId)
+            executar(c, conta, dispositivo, destino, uma, intervaloSegundos, aoMudar)
+            enviados++
+        }
+        return enviados
     }
 
     /**

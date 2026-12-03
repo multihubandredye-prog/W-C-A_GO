@@ -36,6 +36,24 @@ body.editing{padding-bottom:12rem}#editor-footer:not([hidden]){position:fixed;z-
 body.aba-avulsa .card{animation:none!important}
 body.aba-avulsa .account-row{animation:none!important}
 body.aba-avulsa .view-enter{animation:none!important}
+/* Painel de envio: lista por destinatario, no modelo do multi-envios-disparos-wca. */
+.progresso-overlay{position:fixed;inset:0;z-index:60;background:rgba(2,12,17,.82);display:flex;align-items:center;justify-content:center;padding:1rem}
+.progresso-dialog{width:min(34rem,100%);max-height:86vh;display:flex;flex-direction:column;gap:.7rem;padding:1.1rem;background:#08222c;border:.14rem solid #2b6376;border-radius:1rem}
+.progresso-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.progresso-head h2{margin:0;font-size:1.05rem;color:#b5fb2a}
+.progresso-pct{color:#11a5c0;font-weight:700;font-size:.85rem;flex:none}
+.progresso-trilha{height:.4rem;background:#16394a;border-radius:.3rem;overflow:hidden}
+.progresso-barra{height:100%;width:0;background:linear-gradient(90deg,#0f9dcb,#b5fb2a);transition:width .25s ease}
+.progresso-lista{display:flex;flex-direction:column;gap:.5rem;overflow-y:auto;max-height:52vh}
+.progresso-item{padding:.6rem .7rem;background:#041a21;border:.14rem solid #205064;border-radius:.6rem;font-size:.82rem}
+.progresso-item.done{border-color:#477b3a}
+.progresso-item.failed{border-color:#a84b55}
+.progresso-item.ignored{border-color:#806b3b}
+.progresso-titulo{font-weight:700;color:#e6f6fb;overflow-wrap:anywhere}
+.progresso-estado{margin-top:.25rem;font-size:.74rem;color:#96acb8}
+.progresso-item.done .progresso-estado{color:#b5fb2a}
+.progresso-item.failed .progresso-estado{color:#ffaaaa}
+.progresso-rodape{display:flex;justify-content:flex-end}
 </style></head><body><div id="area-contas"></div><div id="app"></div><p class="status" id="status" role="status"></p><div id="editor-footer" hidden></div>
 <script>
 'use strict';
@@ -662,24 +680,91 @@ function enviarTudo(){
   const a=acoes[0];
   if(a.tipo==='APAGAR'&&(a.conteudo||'EVENTO')!=='ID'){aviso(tr('Em tarefa avulsa, escolha "Uma mensagem pelo identificador".'));return}
   try{validar({...atual,conta:AV.conta,dispositivo:AV.dispositivo,gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}]})}catch(e){if(!mostrarErroCampo(e))aviso(e.message);return}
+  // Todas as tarefas seguem juntas: antes ia so a primeira ("acao") e as outras eram
+  // descartadas no envio, mesmo aparecendo na tela.
   const corpo={conta:AV.conta,dispositivo:AV.dispositivo,intervaloSegundos:Math.max(0,Math.min(10,Number(AV.intervalo)||0)),
     destinos:destinos,
-    acao:paraAcaoAvulsa(a)};
+    acao:paraAcaoAvulsa(a),
+    acoes:acoes.map(paraAcaoAvulsa)};
   AV.fase='enviando';AV.progresso=el('p',tr('Preparando…'),'muted');AV.resultado=null;desenharAvulso();
   window.AvulsoBridge.enviar(JSON.stringify(corpo));
 }
 function paraAcaoAvulsa(a){
   const t=a.tarefaTexto||{};
-  return {tipo:a.tipo,conteudo:a.conteudo||'',opcoes:a.opcoes||[],legenda:(a.tarefaImagem||a.tarefaVideo||a.tarefaAudio||a.tarefaDocumento||{}).legenda||'',
+  // A galeria guarda varias midias; sem isso so a primeira imagem saia no envio.
+  const md=a.tarefaImagem||a.tarefaVideo||a.tarefaAudio||a.tarefaDocumento;
+  let midias=[],legendas=[];
+  if(md){const chave=a.tipo==='IMAGEM'?'imagens':a.tipo==='VIDEO'?'videos':a.tipo==='AUDIO'?'audios':'documentos';
+    const lista=Array.isArray(md[chave])?md[chave]:(a.conteudo?[{token:a.conteudo,legenda:md.legenda||''}]:[]);
+    midias=lista.map(x=>x.token).filter(t=>/^[a-f0-9]{32}$/.test(t));
+    legendas=lista.map(x=>x.legenda||'').slice(0,midias.length);}
+  return {tipo:a.tipo,conteudo:a.conteudo||'',opcoes:a.opcoes||[],legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
     visualizacaoUnica:!!(a.tarefaImagem||a.tarefaVideo||{}).visualizacaoUnica,comprimir:!!(a.tarefaImagem||a.tarefaVideo||{}).comprimir,
     encaminhada:!!t.encaminhada,duracao:Number(t.duracao)||0,digitando:Number(t.digitando)||0,encerramentoMinutos:Number(a.encerramentoMinutos)||0,
     localizacao:a.localizacao?{atual:!!a.localizacao.atual,latitude:String(a.localizacao.latitude||'').replace(',','.'),longitude:String(a.localizacao.longitude||'').replace(',','.')}:{atual:false},
     statusId:(a.statusId&&a.statusId.mensagem)||(a.tipo==='APAGAR'?(a.tarefaTexto&&a.tarefaTexto.mensagem)||'':'')};
 }
-function envioFase(i,fase){const p=AV.progresso;if(p)p.textContent=tr(fase==='digitando'?'Digitando para ':'Enviando para ')+(AV.progresso&&AV.progresso.dataset.rotulo||'')}
-function envioProgresso(i,total,rotulo){AV.progresso=el('p',tr('Enviando ')+(i+1)+'/'+total+' · '+rotulo,'muted');AV.progresso.dataset.rotulo=rotulo;desenharAvulso()}
+// Painel de envio (modelo do multi-envios-disparos-wca): cada destinatario vira uma
+// linha, com a operacao atual e o resultado. Fecha sozinho quando termina.
+function painelEnvio(){
+  if(AV.painel&&AV.painel.isConnected)return AV.painel;
+  const fundo=el('div',undefined,'progresso-overlay'),caixa=el('div',undefined,'progresso-dialog');
+  caixa.setAttribute('role','dialog');caixa.setAttribute('aria-modal','true');caixa.setAttribute('aria-label',tr('Progresso do envio'));
+  const head=el('div',undefined,'progresso-head');
+  head.append(el('h2',tr('Progresso do envio')),el('span','0%','progresso-pct'));
+  const trilha=el('div',undefined,'progresso-trilha'),barra=el('div',undefined,'progresso-barra');
+  trilha.append(barra);
+  const lista=el('div',undefined,'progresso-lista');
+  const rodape=el('div',undefined,'progresso-rodape');
+  const fechar=button(tr('FECHAR'),()=>{if(AV.painel)fecharJanela(AV.painel)});
+  rodape.append(fechar);
+  caixa.append(head,trilha,lista,rodape);fundo.append(caixa);
+  document.body.append(fundo);
+  AV.painel=fundo;AV.painelLista=lista;AV.painelBarra=barra;AV.painelPct=head.querySelector('.progresso-pct');
+  return fundo;
+}
+function linhaEnvio(rotulo){
+  painelEnvio();
+  // Sem CSS.escape: WebViews antigos nao tem, e o rotulo pode ter aspas.
+  let linha=[...AV.painelLista.children].find(x=>x.dataset.rotulo===rotulo);
+  if(!linha){
+    linha=el('div',undefined,'progresso-item');
+    linha.dataset.rotulo=rotulo;
+    linha.append(el('div',rotulo,'progresso-titulo'),el('div',tr('Aguardando'),'progresso-estado'),el('div','','progresso-ops'));
+    AV.painelLista.append(linha);
+  }
+  return linha;
+}
+function marcarProgresso(rotulo,estado,texto,classe){
+  const linha=linhaEnvio(rotulo);const alvo=linha.querySelector('.progresso-estado');
+  alvo.textContent=tr(texto);linha.className='progresso-item'+(classe?' '+classe:'');
+  const total=AV.painelLista.children.length;
+  const prontas=[...AV.painelLista.children].filter(x=>!x.classList.contains('pending')).length;
+  const pct=total?Math.floor(prontas*100/total):0;
+  AV.painelBarra.style.width=pct+'%';AV.painelPct.textContent=pct+'%';
+}
+function envioFase(i,fase,tarefa){
+  const rotulo=AV.rotuloAtual||'';
+  if(rotulo)marcarProgresso(rotulo,'andamento',(fase==='digitando'?'Digitando…':'Enviando…')+(tarefa?' (tarefa '+tarefa+')':''),'pending');
+}
+function envioProgresso(i,total,rotulo,tarefa,qtd){
+  AV.rotuloAtual=rotulo;
+  const linha=linhaEnvio(rotulo);
+  linha.querySelector('.progresso-estado').textContent=tr('Enviando')+' '+((tarefa||1))+'/'+(qtd||1);
+  linha.className='progresso-item pending';
+}
 function envioResultado(ok,erro,enviados,total,falhas){
   AV.fase='';let lista=[];try{lista=JSON.parse(falhas||'[]')}catch(e){}
+  // Fecha o painel deixando o resumo no cartao de Envio.
+  const falhou={};lista.forEach(f=>{falhou[f.rotulo]=f.erro});
+  if(AV.painelLista)[...AV.painelLista.children].forEach(linha=>{
+    const erro=falhou[linha.dataset.rotulo];
+    linha.className='progresso-item '+(erro?'failed':'done');
+    linha.querySelector('.progresso-estado').textContent=tr(erro?erro:'Enviado');
+  });
+  if(AV.painelBarra){AV.painelBarra.style.width='100%';AV.painelPct.textContent='100%'}
+  if(AV.painel)setTimeout(()=>{if(AV.painel){fecharJanela(AV.painel);AV.painel=null}},600);
+  AV.rotuloAtual='';
   const card=el('div',undefined,'card');
   card.append(el('h2',ok?tr('Envio concluído'):tr('Envio interrompido')));
   card.append(el('p',tr('Enviados: ')+enviados+'/'+total));

@@ -34,10 +34,22 @@ public final class ExecucaoTarefas {
         public final boolean localizacaoAtual;
         public final String latitude, longitude;
         public final String statusId;
+        /** Várias mídias na MESMA tarefa (a galeria da aba avulsa); vazio usa só o conteudo. */
+        public final List<String> midias;
+        public final List<String> legendas;
 
         public Acao(Tipo tipo, String conteudo, List<String> opcoes, String legenda, boolean visualizacaoUnica,
                     boolean comprimir, boolean encaminhada, int duracaoSegundos, int digitandoSegundos,
                     int encerramentoMinutos, boolean localizacaoAtual, String latitude, String longitude, String statusId) {
+            this(tipo, conteudo, opcoes, legenda, visualizacaoUnica, comprimir, encaminhada,
+                 duracaoSegundos, digitandoSegundos, encerramentoMinutos, localizacaoAtual, latitude, longitude, statusId,
+                 List.of(), List.of());
+        }
+
+        public Acao(Tipo tipo, String conteudo, List<String> opcoes, String legenda, boolean visualizacaoUnica,
+                    boolean comprimir, boolean encaminhada, int duracaoSegundos, int digitandoSegundos,
+                    int encerramentoMinutos, boolean localizacaoAtual, String latitude, String longitude, String statusId,
+                    List<String> midias, List<String> legendas) {
             this.tipo = Objects.requireNonNull(tipo);
             this.conteudo = conteudo == null ? "" : conteudo;
             this.opcoes = Collections.unmodifiableList(new ArrayList<>(opcoes == null ? List.of() : opcoes));
@@ -51,7 +63,26 @@ public final class ExecucaoTarefas {
             this.encerramentoMinutos = encerramentoMinutos;
             this.localizacaoAtual = localizacaoAtual; this.latitude = latitude == null ? "" : latitude; this.longitude = longitude == null ? "" : longitude;
             this.statusId = statusId == null ? "" : statusId;
+            this.midias = Collections.unmodifiableList(new ArrayList<>(midias == null ? List.of() : midias));
+            this.legendas = Collections.unmodifiableList(new ArrayList<>(legendas == null ? List.of() : legendas));
+            if (this.midias.size() > 30) throw new IllegalArgumentException("Mídias demais");
+            if (this.legendas.size() > this.midias.size()) throw new IllegalArgumentException("Legendas demais");
+            for (String m : this.midias) if (m == null || !m.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Mídia inválida");
             validar();
+        }
+
+        /** Tokens a enviar nesta tarefa: a lista da galeria ou, sem ela, o token unico. */
+        public List<String> tokensMidia() {
+            if (!midias.isEmpty()) return midias;
+            return conteudo.isEmpty() ? List.of() : List.of(conteudo);
+        }
+        /** Legenda que acompanha o token na posicao indicada. */
+        public String legendaDe(int posicao) {
+            if (!midias.isEmpty() && posicao >= 0 && posicao < legendas.size()) {
+                String l = legendas.get(posicao);
+                return l == null ? "" : l;
+            }
+            return posicao <= 0 ? legenda : "";
         }
 
         private void validar() {

@@ -141,21 +141,32 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     val pedido=JSONObject(json)
                     val conta=pedido.getString("conta"); val dispositivo=pedido.getString("dispositivo")
                     val intervalo=pedido.optInt("intervaloSegundos",0)
-                    val acao=ExecutorAvulso.lerAcao(pedido.getJSONObject("acao"))
+                    // A aba pode ter varias tarefas. Antes vinha so uma ("acao") e as outras
+                    // eram ignoradas; agora vem "acoes" e todas rodam, em ordem, por destinatario.
+                    val acoesJson = pedido.optJSONArray("acoes")
+                    val acoes = if (acoesJson != null) (0 until acoesJson.length()).map { ExecutorAvulso.lerAcao(acoesJson.getJSONObject(it)) }
+                                else listOf(ExecutorAvulso.lerAcao(pedido.getJSONObject("acao")))
+                    check(acoes.isNotEmpty()) { "Adicione pelo menos uma tarefa." }
+                    check(acoes.size <= 30) { "Tarefas demais." }
                     val destinos=pedido.getJSONArray("destinos")
-                    total=destinos.length()
-                    check(total in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Informe de 1 a ${ExecucaoTarefas.MAX_DESTINATARIOS} destinatários." }
+                    val porDestino=destinos.length()
+                    total=porDestino * acoes.size
+                    check(porDestino in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Informe de 1 a ${ExecucaoTarefas.MAX_DESTINATARIOS} destinatários." }
                     ExecutorAvulso.verificarConta(activity.applicationContext, conta, dispositivo)
                     for (i in 0 until destinos.length()) {
                         if (encerrada) break
                         val d=destinos.getJSONObject(i)
                         val destino=ExecucaoTarefas.Destinatario(d.getString("jid"), d.optString("rotulo",""))
-                        js("envioProgresso($i,$total,${JSONObject.quote(destino.rotulo.ifBlank { destino.jid })})")
-                        runCatching { ExecutorAvulso.executar(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
-                            { fase -> js("envioFase($i,${JSONObject.quote(fase)})") }) }
-                            .onSuccess { enviados++ }
-                            .onFailure { val nome=(if(destino.rotulo.isBlank()) destino.jid else destino.rotulo) as String
-                            falhas.put(JSONObject().put("rotulo",nome).put("erro",erro(it))) }
+                        val nome=(if(destino.rotulo.isBlank()) destino.jid else destino.rotulo) as String
+                        for ((indice, acao) in acoes.withIndex()) {
+                            if (encerrada) break
+                            js("envioProgresso($i,$porDestino,${JSONObject.quote(nome)},${indice + 1},${acoes.size})")
+                            // Uma tarefa com galeria envia TODAS as midias dela.
+                            runCatching { ExecutorAvulso.enviarMidias(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
+                                { fase -> js("envioFase($i,${JSONObject.quote(fase)},${indice + 1})") }) }
+                                .onSuccess { enviados++ }
+                                .onFailure { falhas.put(JSONObject().put("rotulo","Tarefa ${indice + 1} · $nome").put("erro",erro(it))) }
+                        }
                     }
                 }
                 enviando=false
