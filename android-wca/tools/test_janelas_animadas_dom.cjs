@@ -35,7 +35,7 @@ for(const regra of ['.task-picker-grid{animation:wca-cartao-entrada','.task-pick
 '.task-picker-grid>.task-picker-tile:nth-child(2){animation-delay:.05s','.task-picker-overlay{position:fixed','.task-picker-overlay>.task-picker-dialog','.picker-card{animation:wca-cartao-entrada',
 'details[open]>.help-bubble{animation:wca-cartao-entrada','.catalog-icon{display:grid;place-items:center',
 '.catalog-dialog>input{margin-bottom:1.4rem}','.trigger-icon{display:grid;place-items:center',
-"transform:'scale(.96)'",'no.firstElementChild'])assert(html.includes(regra),regra);
+"transform:'translateY(1.4rem) scale(.55)'","{duration:480,easing:'ease-out'}",'no.firstElementChild'])assert(html.includes(regra),regra);
 assert.equal(w.document.querySelectorAll('.catalog-overlay').length,0);
 // abertura por WAAPI: o WebView do aparelho nao toca a animacao CSS de entrada
 assert(html.includes('function animarEntrada'),'helper animarEntrada');

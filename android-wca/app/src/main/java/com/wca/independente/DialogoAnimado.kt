@@ -19,7 +19,7 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
     protected open fun aoFechar() {}
     private fun conteudo(): View? = window?.findViewById(android.R.id.content)
     private fun zoom(view: View, abrindo: Boolean, ticket: Int, aoTerminar: () -> Unit) {
-        val duracao = if (abrindo) 480L else 320L
+        val duracao = if (abrindo) 480L else 400L
         val inicialEscala = if (abrindo) .55f else view.scaleX
         val inicialAlpha = if (abrindo) 0f else view.alpha
         val inicio = SystemClock.uptimeMillis()
@@ -42,7 +42,10 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
         window?.setWindowAnimations(0)
         super.show()
         val content=conteudo() ?: return
-        if(content.findViewWithTag<View>("wca_theme_manual")==null) TemaWca.instalarEm(content)
+        // Conteudo HTML puro ja traz as cores do tema dentro da propria pagina: re-tematizar
+        // aqui reescreve a cor no meio do zoom e engasga a animacao de abertura/fechamento.
+        val htmlPuro = content is ViewGroup && content.childCount == 1 && content.getChildAt(0) is WebView
+        if(!htmlPuro && content.findViewWithTag<View>("wca_theme_manual")==null) TemaWca.instalarEm(content)
         // Páginas HTML iniciam o zoom somente depois de terem conteúdo visível.
         val htmlDireto = content is ViewGroup && content.childCount == 1 && content.getChildAt(0) is WebView
         if (htmlDireto || !IdiomaWca.animacoes(owner)) { content.alpha=1f;content.scaleX=1f;content.scaleY=1f }
@@ -55,7 +58,7 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
         if (!isShowing || content==null || owner.isFinishing || owner.isDestroyed || !IdiomaWca.animacoes(owner)) { finalizar();return }
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         zoom(content,false,ticket) { finalizar() }
-        main.postDelayed({ if (ticket==sequencia) finalizar() },700)
+        main.postDelayed({ if (ticket==sequencia) finalizar() },780)
     }
     private fun finalizar() {
         if (finalizado) return
