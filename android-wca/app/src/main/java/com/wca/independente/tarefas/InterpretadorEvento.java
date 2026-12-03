@@ -29,9 +29,11 @@ public final class InterpretadorEvento {
         String evento=body.optString("Event", ""), tipo=p.optString("Type", "");
         MotorFluxo.TipoEvento t;
         if ("message.poll_vote".equals(evento) && "PollResponseMessage".equals(tipo)) t=MotorFluxo.TipoEvento.RESPOSTA_ENQUETE;
-        else if ("message".equals(evento)) {
+        // A referencia do Tasker entrega link e enquete tambem com nomes proprios (e a variante de grupo).
+        else if ("message".equals(evento) || "message_group".equals(evento) || "link_message".equals(evento) || "link_message_group".equals(evento) || "poll_message".equals(evento)) {
             switch (tipo) {
-                case "Message": case "LinkMessage": t=MotorFluxo.TipoEvento.TEXTO; break;
+                case "Message": t=MotorFluxo.TipoEvento.TEXTO; break;
+                case "LinkMessage": t=MotorFluxo.TipoEvento.LINK; break;
                 case "QuoteMessage": t=tipoResposta(p); break;
                 case "ImageMessage": t=MotorFluxo.TipoEvento.IMAGEM; break;
                 case "AudioMessage": t=MotorFluxo.TipoEvento.AUDIO; break;

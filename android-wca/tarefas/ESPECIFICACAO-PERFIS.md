@@ -171,3 +171,14 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev111 — correção: tela de contatos em branco
 - Corrige a regressão da dev110: ao abrir "Escolher contatos e grupos" a lista não aparecia (tela vazia com o CONCLUIR). A animação de saída da tela anterior usava `fill: forwards` e não era cancelada, deixando o `#app` com opacidade 0 durante toda a tela seguinte. Agora a transição cancela a animação e limpa a opacidade antes de renderizar a nova tela, tanto ao abrir quanto ao voltar.
 - Teste `test_animacoes_sem_reduced_motion_dom` passa a exigir o cancelamento explícito em `trocarTela`, para a tela nunca mais poder ficar invisível.
+
+### Prévia dev112 — tarefas Link e Enquete, gatilhos "Link recebido" e "Resposta de enquete"
+- O seletor de tarefas de envio ganhou dois cartões ao lado de Texto, Texto com citação, Imagem, Vídeo, Áudio e Arquivo: **Link** e **Enquete** (a enquete não aparece em perfis por horário marcado, como as tarefas de mensagem já não apareciam).
+- **Link**: campo do endereço (aceita `https://…` e `www.…`, recusa esquemas perigosos como `javascript:`), título e descrição opcionais da prévia, além do destino (conversa de origem, usuários, grupos) e do indicador de digitação que as demais tarefas já usam. O envio sai em `POST /send/json/link` com `link`, `title`, `description`, `is_forwarded` e `duration`, seguindo o formato da referência do Tasker.
+- **Enquete**: pergunta e de 2 a 12 opções, com adicionar e remover opção. Cada opção vira automaticamente uma resposta do bloco, então os caminhos da enquete são montados como os de qualquer menu; remover uma opção remove a resposta correspondente. O envio usa `POST /send/poll` com `question`, `options`, `max_answer: 1` e `duration: 86400`.
+- **Gatilho "Link recebido"**: dispara em `LinkMessage` (individual e grupo) e aceita filtrar por trecho do endereço — Qualquer link, Contém, Começa com ou Igual —, no mesmo formato do gatilho de texto.
+- **Gatilho "Resposta de enquete"**: dispara em `message.poll_vote`/`PollResponseMessage` com as opções escolhidas. No meio de um fluxo, o voto agora também avança o menu da enquete efetivamente enviada naquela etapa.
+- O webhook passou a aceitar os nomes próprios de evento que a referência entrega (`link_message`, `link_message_group`, `poll_message`) além de `message`; o link deixa de ser rebaixado a texto.
+- Correções de base que destravam tudo isso: o leitor de perfis não descartava mais perfis por terem enquete ou link (`textoSomente` aceita as duas ações e os dois gatilhos novos) e o armazenamento valida 2 a 12 opções na enquete e o endereço do link.
+- Painel da tarefa: enquete e link não mostram mais "Tarefa antiga indisponível" e exibem os próprios campos.
+- Teste `test_tarefas_link_enquete_dom` cobre as duas tarefas, o salvamento, as respostas da enquete e os dois gatilhos.

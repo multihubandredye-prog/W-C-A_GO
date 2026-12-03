@@ -21,7 +21,23 @@ object DespachanteFluxos {
         val body=JSONObject().put("phone",chat)
         val route=when(acao.tipo) {
             MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada).put("duration",it.duracaoSegundos); if(it.citarMensagem) { require(acao.respostaId.isNotBlank()) { "Mensagem para citação indisponível." }; body.put("reply_message_id",acao.respostaId) } }; "/send/message" }
-            MotorFluxo.TipoAcao.ENQUETE -> { body.put("question",acao.conteudo).put("options",JSONArray(acao.opcoes)).put("max_answer",1); "/send/poll" }
+            MotorFluxo.TipoAcao.ENQUETE -> {
+                // Mesmo payload da referencia do Tasker: pergunta, opcoes, no maximo 1 voto e 24 h de validade.
+                body.put("question",acao.conteudo).put("options",JSONArray(acao.opcoes)).put("max_answer",1).put("duration",86400)
+                acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada) }
+                "/send/poll"
+            }
+            MotorFluxo.TipoAcao.LINK -> {
+                // opcoes[0] = titulo do preview, opcoes[1] = descricao (podem ficar vazias).
+                body.put("link",acao.conteudo)
+                if(acao.opcoes.isNotEmpty() && acao.opcoes[0].isNotBlank()) body.put("title",acao.opcoes[0])
+                if(acao.opcoes.size>1 && acao.opcoes[1].isNotBlank()) body.put("description",acao.opcoes[1])
+                acao.tarefaTexto?.let { t ->
+                    body.put("is_forwarded",t.encaminhada).put("duration",t.duracaoSegundos)
+                    if(t.citarMensagem) { require(acao.respostaId.isNotBlank()) { "Mensagem para citação indisponível." }; body.put("reply_message_id",acao.respostaId) }
+                }
+                "/send/json/link"
+            }
             MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO,MotorFluxo.TipoAcao.DOCUMENTO -> {
                 val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); val maxMidia=if(acao.tipo==MotorFluxo.TipoAcao.VIDEO || acao.tipo==MotorFluxo.TipoAcao.DOCUMENTO) 50L*1024*1024 else 25L*1024*1024; require(f.length() in 1..maxMidia)
                 val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";MotorFluxo.TipoAcao.DOCUMENTO->"file";else->"video" }

@@ -58,7 +58,7 @@ w.carregar(JSON.stringify({versao:1,fluxos:[{id:'h',nome:'Legado',conta:'c',disp
 w.eval('solicitarEditor(documento.fluxos[0])');assert.match(w.document.body.textContent,/Horário marcado/);
 b('USAR GATILHOS DE MENSAGEM').click();assert.deepEqual([...w.eval('atual.gatilhos.map(g=>g.tipo)')],['QUALQUER']);
 // legado desconhecido oferece substituição
-w.carregar(JSON.stringify({versao:1,fluxos:[{id:'l',nome:'Antigo',conta:'c',dispositivo:'d',origem:'INDIVIDUAL',tipoGatilho:'RESPOSTA_ENQUETE',comparacao:'IGUAL',gatilho:'A',inicio:'e',ativo:false,etapas:[{id:'e',acoes:[{tipo:'TEXTO',conteudo:'x',opcoes:[]}],opcoes:[]}]}]}));
+w.carregar(JSON.stringify({versao:1,fluxos:[{id:'l',nome:'Antigo',conta:'c',dispositivo:'d',origem:'INDIVIDUAL',tipoGatilho:'TIPO_REMOVIDO',comparacao:'IGUAL',gatilho:'A',inicio:'e',ativo:false,etapas:[{id:'e',acoes:[{tipo:'TEXTO',conteudo:'x',opcoes:[]}],opcoes:[]}]}]}));
 w.eval('solicitarEditor(documento.fluxos[0])');assert(!w.eval('perfilTexto(atual)'));
 b('ESCOLHER GATILHOS').click();[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Qualquer mensagem').click();
 b('SUBSTITUIR GATILHOS').click();assert(w.eval('perfilTexto(atual)'));

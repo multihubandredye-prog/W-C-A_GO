@@ -7,8 +7,8 @@ public final class MotorFluxo {
     private MotorFluxo() {}
     public enum Comparacao { IGUAL, CONTEM, INICIA }
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
-    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPOSTA_ENQUETE, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
-    public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE }
+    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPOSTA_ENQUETE, LINK, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
+    public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK }
     public enum Operador { E, OU }
 
     /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
@@ -55,6 +55,8 @@ public final class MotorFluxo {
             this.opcoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(opcoes)));
             if (tipo == TipoAcao.ENQUETE && (this.opcoes.size() < 2 || this.opcoes.stream().anyMatch(x -> x == null || x.trim().isEmpty())))
                 throw new IllegalArgumentException("Enquete precisa de pelo menos duas opções");
+            if (tipo == TipoAcao.LINK && !this.conteudo.matches("(?i)^(https?://|www\\.)\\S{3,}$"))
+                throw new IllegalArgumentException("Link inválido");
         }
     }
     public static final class Imagem {
@@ -115,6 +117,13 @@ public final class MotorFluxo {
                     break;
                 case MIDIA:
                     if (!this.texto.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
+                    break;
+                case LINK:
+                    if (this.texto.length() > 1000) throw new IllegalArgumentException("Texto do gatilho inválido");
+                    if (!fs.isEmpty()) throw new IllegalArgumentException("Link não usa formatos");
+                    if (this.comparacao != Comparacao.IGUAL || !this.texto.isEmpty()) {
+                        if (this.texto.isEmpty()) throw new IllegalArgumentException("Texto do gatilho inválido");
+                    }
                     break;
                 case QUALQUER: case BOAS_VINDAS: case FIGURINHA: case ENQUETE:
                     if (!this.texto.isEmpty() || !fs.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
@@ -232,7 +241,7 @@ public final class MotorFluxo {
         if (b.isEmpty()) return false;
         switch (modo) { case IGUAL: return a.equals(b); case CONTEM: return a.contains(b); case INICIA: return a.startsWith(b); default: return false; }
     }
-    private static final EnumSet<TipoEvento> MENSAGENS = EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO,TipoEvento.FIGURINHA,TipoEvento.ENQUETE);
+    private static final EnumSet<TipoEvento> MENSAGENS = EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO,TipoEvento.FIGURINHA,TipoEvento.ENQUETE,TipoEvento.LINK);
     private static final EnumSet<TipoEvento> MIDIAS = EnumSet.of(TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO);
     private static boolean confere(Gatilho g, Evento evento, boolean boasVindasPermitidas) {
         switch (g.tipo) {
@@ -287,8 +296,10 @@ public final class MotorFluxo {
         // Um voto só pode avançar o menu da enquete efetivamente enviada nesta sessão.
         if (evento.tipo == TipoEvento.RESPOSTA_ENQUETE && (enqueteAguardada == null || enqueteAguardada.trim().isEmpty()
             || !enqueteAguardada.equals(evento.enqueteOriginal))) return Optional.empty();
+        // O texto do menu pode chegar como mensagem ou como voto na enquete enviada nesta etapa.
         List<String> respostas = evento.tipo == TipoEvento.TEXTO ? Collections.singletonList(evento.texto)
-            : evento.tipo == TipoEvento.RESPOSTA_ENQUETE ? evento.escolhasEnquete : Collections.emptyList();
+            : evento.tipo == TipoEvento.RESPOSTA_ENQUETE ? evento.escolhasEnquete
+            : evento.tipo == TipoEvento.LINK ? Collections.singletonList(evento.texto) : Collections.emptyList();
         Set<String> destinos = new HashSet<>();
         for (String r : respostas) for (Opcao o : atual.opcoes) if (compara(r, o.resposta, Comparacao.IGUAL)) destinos.add(o.destino);
         if (destinos.size() != 1) return Optional.empty(); // múltiplas escolhas incompatíveis não seguem um ramo arbitrário

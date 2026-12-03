@@ -202,6 +202,8 @@ object ArmazenamentoFluxos {
                     val o=opcoesJson.getJSONObject(k); opcoes.add(MotorFluxo.Opcao(texto(o,"resposta",200), texto(o,"destino",80), if (o.has("descricao")) texto(o,"descricao",200,false) else ""))
                 }
                 require(acoes.count { it.tipo == MotorFluxo.TipoAcao.ENQUETE } <= 1) { "Cada etapa aceita no máximo uma enquete." }
+                require(acoes.filter { it.tipo == MotorFluxo.TipoAcao.ENQUETE }.all { it.opcoes.size in 2..12 }) { "A enquete precisa de 2 a 12 opções." }
+                require(acoes.filter { it.tipo == MotorFluxo.TipoAcao.LINK }.all { it.conteudo.matches("(?i)^(https?://|www\\.)\\S{3,}$") }) { "Link inválido." }
                 val enquete=acoes.firstOrNull { it.tipo == MotorFluxo.TipoAcao.ENQUETE }
                 if (enquete != null && opcoes.isNotEmpty()) require(opcoes.all { o -> enquete.opcoes.any { it.trim().equals(o.resposta.trim(),true) } }) { "As respostas da etapa devem corresponder às opções da enquete." }
                 require(!e.has("mostrarMenu") || e.opt("mostrarMenu") is Boolean) { "Opção de menu inválida." }

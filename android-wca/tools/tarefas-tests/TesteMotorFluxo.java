@@ -68,6 +68,16 @@ public class TesteMotorFluxo {
   ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.DOCUMENTO,"",".doc",true),null,null).isEmpty());
   ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.DOCUMENTO,"",".pdf",false),null,null).isEmpty());
   ok(MotorFluxo.avaliar(ou,evx("conta",TipoEvento.TEXTO,"olá","",false),null,null).isEmpty());
+  // Link: gatilho por trecho do endereco, link dentro de "qualquer mensagem" e acao de envio.
+  Fluxo linkTrecho=new Fluxo("lk","conta",true,Origem.INDIVIDUAL,TipoEvento.LINK,Comparacao.CONTEM,"youtube","unica",List.of(unica));
+  ok(MotorFluxo.avaliar(linkTrecho,evx("conta",TipoEvento.LINK,"https://youtube.com/x","",false),null,null).isPresent());
+  ok(MotorFluxo.avaliar(linkTrecho,evx("conta",TipoEvento.LINK,"https://exemplo.com","",false),null,null).isEmpty());
+  ok(MotorFluxo.avaliar(linkTrecho,evx("conta",TipoEvento.TEXTO,"https://youtube.com/x","",false),null,null).isEmpty());
+  Fluxo qualquerLink=new Fluxo("ql","conta",true,Origem.INDIVIDUAL,TipoEvento.QUALQUER,Comparacao.IGUAL,"","unica",List.of(unica));
+  ok(MotorFluxo.avaliar(qualquerLink,evx("conta",TipoEvento.LINK,"https://exemplo.com","",false),null,null).isPresent());
+  ok(new Acao(TipoAcao.LINK,"https://exemplo.com/p",List.of("Titulo","Descricao")).conteudo.equals("https://exemplo.com/p"));
+  try { new Acao(TipoAcao.LINK,"exemplo.com",List.of());throw new AssertionError("link sem protocolo aceito"); } catch (IllegalArgumentException esperado) {}
+  try { new Acao(TipoAcao.LINK,"javascript:alert(1)",List.of());throw new AssertionError("esquema perigoso aceito"); } catch (IllegalArgumentException esperado) {}
   Fluxo e=new Fluxo("e","conta",true,Origem.INDIVIDUAL,"unica",List.of(unica),
    List.of(new Gatilho(TipoEvento.IMAGEM,Comparacao.IGUAL,"",List.of()),new Gatilho(TipoEvento.BOAS_VINDAS,Comparacao.IGUAL,"",List.of())),Operador.E,false,false);
   ok(e.temBoasVindas());
