@@ -145,3 +145,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev106 — galeria de mídias por tarefa
 - O cartão da tarefa de imagem, vídeo, áudio ou arquivo não estoura mais com 30 mídias: mostra só o status, o contador (N / 30) e o botão "Gerenciar mídias", que abre a galeria da tarefa em janela sobre o editor — os cartões com miniatura, legenda individual/comum e remoção individual moram lá, com o mesmo comportamento de antes.
 - A galeria segue o padrão das janelas do app (fundo escuro, diálogo 46rem, FECHAR dedicado), fecha pelo X do aparelho, pelo Escape, pelo clique fora ou pelo botão FECHAR, tem botão próprio de ADICIONAR/SELECIONAR que continua recebendo com ela aberta, mostra mensagem amigável quando vazia e tem contador próprio no topo (N / 30).
+
+### Prévia dev107 — janelas do editor abrem com animação no aparelho
+- O seletor de tarefas, o catálogo de gatilhos, a galeria de mídias, o mapa do fluxo, a visualização da imagem e o aviso de alterações passam a entrar por `animarEntrada()` (Web Animations), o mesmo mecanismo do fechamento que já funcionava no aparelho: a animação CSS de entrada deixou de ser a única via, então a janela não abre mais "seca" no WebView.
+- A tarefa recém-adicionada anima uma única vez ao aparecer no editor: o `render()` do editor marca o painel novo e a animação só roda depois do render final, de modo que digitar, abrir o seletor de contatos ou mudar qualquer campo não reanima o painel. Com a chave "Animação ao abrir e fechar janelas" desligada, nada anima.

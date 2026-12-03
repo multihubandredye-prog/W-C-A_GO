@@ -37,4 +37,28 @@ for(const regra of ['.task-picker-grid{animation:wca-cartao-entrada','.task-pick
 '.catalog-dialog>input{margin-bottom:1.4rem}','.trigger-icon{display:grid;place-items:center',
 "transform:'scale(.96)'",'no.firstElementChild'])assert(html.includes(regra),regra);
 assert.equal(w.document.querySelectorAll('.catalog-overlay').length,0);
+// abertura por WAAPI: o WebView do aparelho nao toca a animacao CSS de entrada
+assert(html.includes('function animarEntrada'),'helper animarEntrada');
+for(const trecho of ["animarEntrada(fundo,'janela');const primeiro=grid.querySelector",
+ "document.body.append(fundo);animarEntrada(fundo,'janela');renderListaCatalogoGatilhos()",
+ "if(painelTarefaNova===a)painel.dataset.tarefaNova='1'",
+ "novo.removeAttribute('data-tarefa-nova');animarEntrada(novo)"])assert(html.includes(trecho),trecho);
+const chamadas=[];
+w.Element.prototype.animate=function(){chamadas.push(this.className);return{}};
+w.eval('abrirSeletorTarefa(atual.etapas[0])');
+assert(chamadas.includes('task-picker-overlay'),'fundo do seletor animado');
+assert(chamadas.includes('task-picker-dialog'),'cartao do seletor animado');
+chamadas.length=0;
+const antes=w.eval('seletorTarefa.acoes.length');
+[...w.document.querySelectorAll('.task-picker-tile')][0].click();
+assert.equal(w.eval('atual.etapas[0].acoes.length'),antes+1);
+assert(chamadas.includes('task-panel'),'painel novo animado');
+assert(!w.document.querySelector('.task-panel[data-tarefa-nova]'),'marca consumida');
+chamadas.length=0;w.eval('render()');
+assert.equal(chamadas.length,0,'re-render nao reanima');
+w.wcaAnimacoes=false;chamadas.length=0;
+w.eval("painelTarefaNova=atual.etapas[0].acoes[1];render()");
+w.eval('fecharSeletorTarefa()');
+assert.equal(chamadas.length,0,'chave do app desliga a animacao');
+w.wcaAnimacoes=true;
 d.window.close();console.log('Abertura e fechamento animados em todas as janelas OK');
