@@ -36,6 +36,12 @@ body.editing{padding-bottom:12rem}#editor-footer:not([hidden]){position:fixed;z-
 body.aba-avulsa .card{animation:none!important}
 body.aba-avulsa .account-row{animation:none!important}
 body.aba-avulsa .view-enter{animation:none!important}
+/* O #status do editor (faixa amarela fixa) nao serve aqui: as mensagens vao em toast. */
+body.aba-avulsa #status{display:none!important}
+/* Toast: mensagens passageiras (carregou, salvou, falhou) sem empurrar a tela. */
+.toast{position:fixed;left:1.7rem;right:1.7rem;top:8rem;z-index:90;margin:0 auto;max-width:46rem;padding:1.1rem 1.4rem;border:.14rem solid #2b6376;border-radius:1rem;background:#0d2b36;color:#e6f6fb;font-size:1.7rem;line-height:1.35;box-shadow:0 .8rem 2rem #00000099;animation:wca-cartao-entrada .18s ease-out}
+.toast[data-tipo=erro]{border-color:#a84b55;background:#331b1f;color:#ffd9d9}
+.toast[data-tipo=ok]{border-color:#477b3a;background:#16281a;color:#dff7d0}
 /* Envio: dois botoes lado a lado (ENVIAR AGORA e TAREFAS SALVAS). */
 .envio-acoes{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}
 .envio-acoes button{margin:0;flex:1 1 auto;min-width:0}
@@ -204,7 +210,7 @@ function renderGaleria(){
   const head=el('div',undefined,'galeria-head');
   head.append(el('h2',tr('Mídias da tarefa')),el('span',itens.length+' / 30','muted'));
   caixa.append(head);
-  caixa.append(vincular(a,'conteudo',button(tr(a.conteudo?cfg.add[0]:cfg.add[1]),()=>{pendente=a;const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia(cfg.tipo);else aviso(tr('Seletor de arquivos indisponível.'))})));
+  caixa.append(vincular(a,'conteudo',button(tr(a.conteudo?cfg.add[0]:cfg.add[1]),()=>{pendente=a;const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia(cfg.tipo);else aviso(tr('Seletor de arquivos indisponível.'),'erro')})));
   const corpo=el('div',undefined,'galeria-list');caixa.append(corpo);
   if(!itens.length)corpo.append(el('p',tr('Nenhuma mídia selecionada.'),'muted'));
   if(cfg.comum){
@@ -439,7 +445,7 @@ function desenharEtapa(e,i,pai,nivel){if(nivel>100)return;
     tarefasAbertas=new WeakSet();
     tarefasAbertas.add(a);
     [...document.querySelectorAll('.task-panel')].forEach(outro=>{if(outro!==painel&&outro.open)outro.open=false});
-  } else tarefasAbertas.delete(a)});const resumo=el('summary',undefined,'task-summary');resumo.addEventListener('click',ev=>{ev.preventDefault();if(painel.open){fecharPainel(painel);return}painel.open=true;tarefasAbertas.add(a);animarPainel(painel,true)});resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('b',ROTULO_TIPO[a.tipo]?tr(ROTULO_TIPO[a.tipo]):tr('Tarefa'),'task-type'),el('span',resumoTarefa(a),'muted'));painel.append(resumo);const box=el('div',undefined,'sub');painel.append(box);c.append(painel);if(a.tipo!=='TEXTO'&&!(a.tipo==='IMAGEM'&&a.tarefaImagem&&a.tarefaTexto)&&!(a.tipo==='VIDEO'&&a.tarefaVideo&&a.tarefaTexto)&&!(a.tipo==='AUDIO'&&a.tarefaAudio&&a.tarefaTexto)&&!(a.tipo==='DOCUMENTO'&&a.tarefaDocumento&&a.tarefaTexto)&&a.tipo!=='ENQUETE'&&a.tipo!=='LINK'&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'){box.append(el('p',tr('Tarefa antiga indisponível; seus dados foram preservados.'),'notice'))}else{if(a.tipo==='TEXTO')vincular(a,'conteudo',input(box,tr('Mensagem'),a.conteudo,v=>a.conteudo=v,true));else if(a.tipo==='IMAGEM'){const b=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR IMAGENS':'SELECIONAR IMAGENS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('IMAGEM');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(b);resumoMidias(box,a,'tarefaImagem','imagens','Imagem selecionada','Nenhuma imagem selecionada');const im=a.tarefaImagem;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir imagem']]){const l=el('label',undefined,'forward-option'),cb=el('input');cb.type='checkbox';cb.checked=!!im[campo];cb.onchange=()=>im[campo]=cb.checked;l.append(cb,document.createTextNode(' '+tr(rotulo)));box.append(l)}}else if(a.tipo==='VIDEO'){const bv=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR VÍDEOS':'SELECIONAR VÍDEOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('VIDEO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(bv);resumoMidias(box,a,'tarefaVideo','videos','Vídeo selecionado','Nenhum vídeo selecionado');const vd=a.tarefaVideo;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir vídeo']]){const lv=el('label',undefined,'forward-option'),cbv=el('input');cbv.type='checkbox';cbv.checked=!!vd[campo];cbv.onchange=()=>vd[campo]=cbv.checked;lv.append(cbv,document.createTextNode(' '+tr(rotulo)));box.append(lv)}}else if(a.tipo==='AUDIO'){const ba=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ÁUDIOS':'SELECIONAR ÁUDIOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('AUDIO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(ba);resumoMidias(box,a,'tarefaAudio','audios','Áudio selecionado','Nenhum áudio selecionado');const au=a.tarefaAudio;}else if(a.tipo==='DOCUMENTO'){const bd=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ARQUIVOS':'SELECIONAR ARQUIVOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('DOCUMENTO');else aviso(tr('Seletor de arquivos indisponível.'))}}));box.append(bd);resumoMidias(box,a,'tarefaDocumento','documentos','Arquivo selecionado','Nenhum arquivo selecionado');const dc=a.tarefaDocumento;}else if(a.tipo==='ENQUETE'){const etapaAtual=()=>atual&&atual.etapas.find(x=>x.acoes.includes(a));vincular(a,'conteudo',input(box,tr('Pergunta da enquete'),a.conteudo||'',v=>a.conteudo=v,true));const lista=el('div',undefined,'poll-options');const desenhar=()=>{lista.replaceChildren();a.opcoes.forEach((op,ix)=>{const linha=el('div',undefined,'poll-option');linha.append(el('label',tr('Opção')+' '+(ix+1),'poll-label'));const acoesOpcao=el('div',undefined,'poll-option-row');const campo=el('input');campo.type='text';campo.value=op;campo.oninput=()=>{a.opcoes[ix]=campo.value;sincronizarEnquete(atual,etapaAtual(),a)};campo.setAttribute('aria-label',tr('Opção')+' '+(ix+1));const rem=button('×',()=>{a.opcoes.splice(ix,1);sincronizarEnquete(atual,etapaAtual(),a);desenhar();render()},'danger poll-remove');rem.setAttribute('aria-label',tr('Remover opção')+' '+(ix+1));acoesOpcao.append(campo,rem);linha.append(acoesOpcao);lista.append(linha)});if(a.opcoes.length<12)lista.append(button(tr('+ ADICIONAR OPÇÃO'),()=>{a.opcoes.push('');desenhar()}));};desenhar();box.append(lista,el('p',tr('Mínimo de duas opções. Cada opção vira uma resposta possível do bloco.'),'muted'));
+  } else tarefasAbertas.delete(a)});const resumo=el('summary',undefined,'task-summary');resumo.addEventListener('click',ev=>{ev.preventDefault();if(painel.open){fecharPainel(painel);return}painel.open=true;tarefasAbertas.add(a);animarPainel(painel,true)});resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('b',ROTULO_TIPO[a.tipo]?tr(ROTULO_TIPO[a.tipo]):tr('Tarefa'),'task-type'),el('span',resumoTarefa(a),'muted'));painel.append(resumo);const box=el('div',undefined,'sub');painel.append(box);c.append(painel);if(a.tipo!=='TEXTO'&&!(a.tipo==='IMAGEM'&&a.tarefaImagem&&a.tarefaTexto)&&!(a.tipo==='VIDEO'&&a.tarefaVideo&&a.tarefaTexto)&&!(a.tipo==='AUDIO'&&a.tarefaAudio&&a.tarefaTexto)&&!(a.tipo==='DOCUMENTO'&&a.tarefaDocumento&&a.tarefaTexto)&&a.tipo!=='ENQUETE'&&a.tipo!=='LINK'&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'){box.append(el('p',tr('Tarefa antiga indisponível; seus dados foram preservados.'),'notice'))}else{if(a.tipo==='TEXTO')vincular(a,'conteudo',input(box,tr('Mensagem'),a.conteudo,v=>a.conteudo=v,true));else if(a.tipo==='IMAGEM'){const b=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR IMAGENS':'SELECIONAR IMAGENS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('IMAGEM');else aviso(tr('Seletor de arquivos indisponível.'),'erro')}}));box.append(b);resumoMidias(box,a,'tarefaImagem','imagens','Imagem selecionada','Nenhuma imagem selecionada');const im=a.tarefaImagem;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir imagem']]){const l=el('label',undefined,'forward-option'),cb=el('input');cb.type='checkbox';cb.checked=!!im[campo];cb.onchange=()=>im[campo]=cb.checked;l.append(cb,document.createTextNode(' '+tr(rotulo)));box.append(l)}}else if(a.tipo==='VIDEO'){const bv=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR VÍDEOS':'SELECIONAR VÍDEOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('VIDEO');else aviso(tr('Seletor de arquivos indisponível.'),'erro')}}));box.append(bv);resumoMidias(box,a,'tarefaVideo','videos','Vídeo selecionado','Nenhum vídeo selecionado');const vd=a.tarefaVideo;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir vídeo']]){const lv=el('label',undefined,'forward-option'),cbv=el('input');cbv.type='checkbox';cbv.checked=!!vd[campo];cbv.onchange=()=>vd[campo]=cbv.checked;lv.append(cbv,document.createTextNode(' '+tr(rotulo)));box.append(lv)}}else if(a.tipo==='AUDIO'){const ba=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ÁUDIOS':'SELECIONAR ÁUDIOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('AUDIO');else aviso(tr('Seletor de arquivos indisponível.'),'erro')}}));box.append(ba);resumoMidias(box,a,'tarefaAudio','audios','Áudio selecionado','Nenhum áudio selecionado');const au=a.tarefaAudio;}else if(a.tipo==='DOCUMENTO'){const bd=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ARQUIVOS':'SELECIONAR ARQUIVOS'),()=>{pendente=a;{const p=ponteAvulsa();if(p&&p.escolherMidia)p.escolherMidia('DOCUMENTO');else aviso(tr('Seletor de arquivos indisponível.'),'erro')}}));box.append(bd);resumoMidias(box,a,'tarefaDocumento','documentos','Arquivo selecionado','Nenhum arquivo selecionado');const dc=a.tarefaDocumento;}else if(a.tipo==='ENQUETE'){const etapaAtual=()=>atual&&atual.etapas.find(x=>x.acoes.includes(a));vincular(a,'conteudo',input(box,tr('Pergunta da enquete'),a.conteudo||'',v=>a.conteudo=v,true));const lista=el('div',undefined,'poll-options');const desenhar=()=>{lista.replaceChildren();a.opcoes.forEach((op,ix)=>{const linha=el('div',undefined,'poll-option');linha.append(el('label',tr('Opção')+' '+(ix+1),'poll-label'));const acoesOpcao=el('div',undefined,'poll-option-row');const campo=el('input');campo.type='text';campo.value=op;campo.oninput=()=>{a.opcoes[ix]=campo.value;sincronizarEnquete(atual,etapaAtual(),a)};campo.setAttribute('aria-label',tr('Opção')+' '+(ix+1));const rem=button('×',()=>{a.opcoes.splice(ix,1);sincronizarEnquete(atual,etapaAtual(),a);desenhar();render()},'danger poll-remove');rem.setAttribute('aria-label',tr('Remover opção')+' '+(ix+1));acoesOpcao.append(campo,rem);linha.append(acoesOpcao);lista.append(linha)});if(a.opcoes.length<12)lista.append(button(tr('+ ADICIONAR OPÇÃO'),()=>{a.opcoes.push('');desenhar()}));};desenhar();box.append(lista,el('p',tr('Mínimo de duas opções. Cada opção vira uma resposta possível do bloco.'),'muted'));
  // Encerramento da votacao: um botao liga/desliga e so entao mostra o tempo.
  const ativoPrazo=(a.encerramentoMinutos||0)>0;
  const prazo=el('div',undefined,'poll-end');
@@ -514,7 +520,32 @@ const AV={contas:[],conta:null,dispositivo:'',destinos:[],escolhidos:[],catalogo
 atual={id:'avulso',nome:'Tarefa avulsa',conta:'',dispositivo:'',ativo:true,origem:'INDIVIDUAL',tipoGatilho:'QUALQUER',
   gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}],operadorGatilhos:'OU',etapas:[{id:'unica',acoes:[],opcoes:[]}],inicio:'unica'};
 documento={versao:1,fluxos:[atual]};
-function aviso(msg){const s=$('status');s.textContent=msg||''}
+// O #status herdado do editor fica oculto nesta aba (visibility:hidden), entao
+// tudo que era "aviso" nunca aparecia. Agora vira toast na base da tela.
+function aviso(msg,tipo){
+  const s=$('status');if(s)s.textContent=msg||'';
+  toast(msg,tipo);
+}
+let toastTimer=null,toastAtual=null;
+function toast(msg,tipo){
+  const texto=String(msg||'').trim();
+  if(!texto)return;
+  const corpo=tr(texto);
+  if(toastAtual&&toastAtual.isConnected&&toastAtual.textContent===corpo){
+    // Mesma mensagem repetida: so reinicia o relogio, sem piscar.
+    clearTimeout(toastTimer);
+  }else{
+    if(toastAtual&&toastAtual.isConnected)toastAtual.remove();
+    const no=el('div',undefined,'toast');
+    no.setAttribute('role','status');
+    no.setAttribute('aria-live','polite');
+    if(tipo)no.dataset.tipo=tipo;
+    no.textContent=corpo;
+    document.body.append(no);
+    toastAtual=no;
+  }
+  toastTimer=setTimeout(()=>{if(toastAtual){toastAtual.remove();toastAtual=null}},tipo==='erro'?6000:3200);
+}
 function normalizaDestino(v){
   let t=String(v||'').trim();
   if(!t)return '';
@@ -752,20 +783,26 @@ function carregarEnvio(item){
     AV.resultado=null;AV.progresso=null;AV.painel=null;
     tarefasAbertas=new WeakSet();
     desenharAvulso();
-    aviso(tr('Envio carregado. Ajuste o que quiser e envie de novo.'));
+    aviso(tr('Envio carregado. Ajuste o que quiser e envie de novo.'),'ok');
   }catch(e){aviso(e.message)}
+}
+function envioSalvo(id){
+  if(!id)return;
+  AV.ultimoSalvo=id;
+  toast(tr('Envio salvo em TAREFAS SALVAS.'),'ok');
+  if(document.querySelector('.salvos-overlay')&&window.AvulsoBridge&&window.AvulsoBridge.listarEnvios)window.AvulsoBridge.listarEnvios();
 }
 function enviarTudo(){
   AV.resultado=null;
-  if(!AV.contas.length){aviso(tr('Nenhuma conta conectada.'));return}
-  if(!AV.dispositivo||!AV.conta){aviso(tr('Escolha a conta que envia.'));return}
+  if(!AV.contas.length){aviso(tr('Nenhuma conta conectada.'),'erro');return}
+  if(!AV.dispositivo||!AV.conta){aviso(tr('Escolha a conta que envia.'),'erro');return}
   const contaAtual=AV.contas.find(c=>c.dispositivo===AV.dispositivo);
-  if(!contaAtual||contaAtual.estado!=='CONECTADO'){aviso(tr('A conta escolhida ainda está conectando. Aguarde ela ficar conectada e atualize.'));return}
+  if(!contaAtual||contaAtual.estado!=='CONECTADO'){aviso(tr('A conta escolhida ainda está conectando. Aguarde ela ficar conectada e atualize.'),'erro');return}
   const caixa=$('destinos-caixa');if(caixa&&caixa.value.trim()&&!lerCaixa())return;
   const destinos=destinosFinais();
-  if(!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'));return}
+  if(!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
   const acoes=atual.etapas[0].acoes;
-  if(!acoes.length){aviso(tr('Adicione pelo menos uma tarefa.'));return}
+  if(!acoes.length){aviso(tr('Adicione pelo menos uma tarefa.'),'erro');return}
   // Apagar mensagem e status agem sobre algo existente: sozinhos e um por vez.
   if(acoes.length>1&&acoes.some(a=>['APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(a.tipo))){aviso(tr('Apagar não combina com outras tarefas no mesmo envio.'));return}
   if(acoes.some(a=>['APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(a.tipo))&&destinos.length>1){aviso(tr('Apagar age em uma coisa só: use um destinatário por vez.'));return}
