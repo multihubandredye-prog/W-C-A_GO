@@ -40,18 +40,42 @@ assert(blocoPrazo.querySelector('.poll-end-extras').hidden,'tempo escondido enqu
 assert(!blocoPrazo.querySelector('.toggle'),'nao usar o switch grande do app aqui');
 const minutos=blocoPrazo.querySelector('.poll-end-extras input');
 assert(minutos,'campo de minutos');
-assert.equal(blocoPrazo.querySelector('.poll-end-extras span').textContent,'minutos');
+assert.equal(blocoPrazo.querySelector('.poll-end-unidade').textContent,'minutos');
+// Um unico botao alterna a unidade: m <-> h, convertendo o valor.
+const btnUnidade=blocoPrazo.querySelector('.unit-toggle');
+assert(btnUnidade,'botao de unidade');assert.equal(btnUnidade.textContent,'m');
+const campoMin=blocoPrazo.querySelector('.poll-end-linha input');
+campoMin.value='90';campoMin.dispatchEvent(new w.Event('input'));
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),90);
+btnUnidade.click();
+assert.equal(btnUnidade.textContent,'h');
+assert.equal(blocoPrazo.querySelector('.poll-end-unidade').textContent,'horas');
+assert.equal(campoMin.value,'2','90 minutos viram 2 horas');
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),90,'alternar unidade nao pode mudar o total');
+campoMin.value='3';campoMin.dispatchEvent(new w.Event('input'));
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),180,'3 horas = 180 minutos');
+btnUnidade.click();
+assert.equal(btnUnidade.textContent,'m');assert.equal(campoMin.value,'180');
+campoMin.value='30';campoMin.dispatchEvent(new w.Event('input'));
 assert(w.document.body.textContent.includes('Em conversas individuais o prazo é ignorado'));
+// Ativar mostra o tempo com 1 minuto padrao.
 chavePrazo.click();
 assert.equal(chavePrazo.getAttribute('aria-pressed'),'true');
 assert.equal(chavePrazo.querySelector('.opcao-box-estado').textContent,'Ativado');
 assert(!blocoPrazo.querySelector('.poll-end-extras').hidden,'tempo aparece ao ativar');
-assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),60);
-minutos.value='45';minutos.dispatchEvent(new w.Event('input'));
-assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),45);
-minutos.value='999999';minutos.dispatchEvent(new w.Event('input'));
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),30,'ativar mantem o ultimo tempo digitado');
+// Desativar esconde tudo e zera o total; reativar volta a mostrar.
+chavePrazo.click();
+assert.equal(chavePrazo.getAttribute('aria-pressed'),'false');
+assert.equal(chavePrazo.querySelector('.opcao-box-estado').textContent,'Desativado');
+assert(blocoPrazo.querySelector('.poll-end-extras').hidden,'tempo esconde ao desativar');
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),0);
+chavePrazo.click();
+assert(!blocoPrazo.querySelector('.poll-end-extras').hidden,'tempo volta ao reativar');
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),30,'reativar devolve o valor anterior');
+campoMin.value='999999';campoMin.dispatchEvent(new w.Event('input'));
 assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),525599,'teto de 1 ano');
-minutos.value='30';minutos.dispatchEvent(new w.Event('input'));
+campoMin.value='30';campoMin.dispatchEvent(new w.Event('input'));
 w.eval("atual.etapas[0].acoes[0].conteudo='Qual o melhor horário?';atual.etapas[0].acoes[0].opcoes=['Manhã','Tarde'];sincronizarEnquete(atual,atual.etapas[0],atual.etapas[0].acoes[0]);render()");
 assert.deepEqual([...w.eval('atual.etapas[0].opcoes.map(o=>o.resposta)')],['Manhã','Tarde']);
 botao('+ ADICIONAR OPÇÃO').click();assert.equal(all('.poll-option').length,3);
