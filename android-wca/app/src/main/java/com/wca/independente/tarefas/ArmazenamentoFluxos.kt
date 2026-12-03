@@ -260,11 +260,13 @@ object ArmazenamentoFluxos {
     fun importar(c: Context, uri: Uri, mimeEsperado: String): String {
         require(uri.scheme == "content" && mimeEsperado in setOf("image", "audio", "video", "document"))
         val mime = c.contentResolver.getType(uri).orEmpty().lowercase(java.util.Locale.ROOT)
-        require(mime.startsWith("$mimeEsperado/")) { "Tipo de arquivo não corresponde à ação." }
+        // "document" nao e uma familia de MIME: o PDF chega como application/pdf,
+        // entao o startsWith("document/") recusava 100% dos arquivos.
+        if (mimeEsperado=="document") require(mime=="application/pdf" || mime.isEmpty() || mime=="application/octet-stream") { "Selecione um documento PDF." }
+        else require(mime.startsWith("$mimeEsperado/")) { "Tipo de arquivo não corresponde à ação." }
         if (mimeEsperado=="image") require(mime in setOf("image/jpeg", "image/png")) { "Selecione uma imagem PNG ou JPEG." }
         if (mimeEsperado=="video") require(mime in setOf("video/mp4", "video/3gpp", "video/3gp")) { "Selecione um vídeo MP4 ou 3GP." }
         if (mimeEsperado=="audio") require(mime in setOf("audio/mpeg", "audio/mp3", "audio/ogg", "audio/opus", "audio/m4a", "audio/x-m4a", "audio/mp4", "audio/aac", "audio/wav", "audio/x-wav", "audio/amr", "audio/3gpp")) { "Selecione um áudio MP3, OGG, M4A, WAV, AAC ou AMR." }
-        if (mimeEsperado=="document") require(mime=="application/pdf") { "Selecione um documento PDF." }
         val dir=midias(c); check(dir.isDirectory || dir.mkdirs())
         val id=UUID.randomUUID().toString().replace("-", ""); val destino=File(dir,id); val temporario=File(dir,".$id.tmp")
         try {
@@ -276,6 +278,12 @@ object ArmazenamentoFluxos {
                 }
                 require(total>0) { "Arquivo vazio." }; out.fd.sync()
             } }
+            // Alguns gerenciadores mandam MIME generico para PDF. Vale o conteudo: "%PDF".
+            if (mimeEsperado=="document") {
+                val cabecalho=ByteArray(4)
+                val lidos=java.io.FileInputStream(temporario).use { it.read(cabecalho) }
+                require(lidos==4 && String(cabecalho,Charsets.US_ASCII)=="%PDF") { "Selecione um documento PDF." }
+            }
             check(temporario.renameTo(destino)) { "Não foi possível guardar a mídia." }
             return id
         } finally { if (temporario.exists()) temporario.delete() }
