@@ -78,6 +78,14 @@ public class TesteMotorFluxo {
   ok(new Acao(TipoAcao.LINK,"https://exemplo.com/p",List.of("Titulo","Descricao")).conteudo.equals("https://exemplo.com/p"));
   try { new Acao(TipoAcao.LINK,"exemplo.com",List.of());throw new AssertionError("link sem protocolo aceito"); } catch (IllegalArgumentException esperado) {}
   try { new Acao(TipoAcao.LINK,"javascript:alert(1)",List.of());throw new AssertionError("esquema perigoso aceito"); } catch (IllegalArgumentException esperado) {}
+  // Encerramento automatico da enquete: so na enquete, de 1 minuto a 1 ano.
+  Acao enqPrazo=new Acao(TipoAcao.ENQUETE,"Escolha",List.of("A","B"),null,"",null,30);
+  ok(enqPrazo.encerramentoMinutos==30);
+  ok(new Acao(TipoAcao.ENQUETE,"Escolha",List.of("A","B")).encerramentoMinutos==0);
+  ok(new Acao(TipoAcao.ENQUETE,"Escolha",List.of("A","B"),null,"",null,MotorFluxo.MAX_ENCERRAMENTO_MINUTOS).encerramentoMinutos==525599);
+  try { new Acao(TipoAcao.ENQUETE,"Escolha",List.of("A","B"),null,"",null,525600);throw new AssertionError("prazo acima de 1 ano aceito"); } catch (IllegalArgumentException esperado) {}
+  try { new Acao(TipoAcao.TEXTO,"texto",List.of(),null,"",null,30);throw new AssertionError("prazo fora da enquete aceito"); } catch (IllegalArgumentException esperado) {}
+  try { new Acao(TipoAcao.ENQUETE,"Escolha",List.of("A","B"),null,"",null,-1);throw new AssertionError("prazo negativo aceito"); } catch (IllegalArgumentException esperado) {}
   Fluxo e=new Fluxo("e","conta",true,Origem.INDIVIDUAL,"unica",List.of(unica),
    List.of(new Gatilho(TipoEvento.IMAGEM,Comparacao.IGUAL,"",List.of()),new Gatilho(TipoEvento.BOAS_VINDAS,Comparacao.IGUAL,"",List.of())),Operador.E,false,false);
   ok(e.temBoasVindas());

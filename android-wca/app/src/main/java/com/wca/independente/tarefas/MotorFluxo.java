@@ -32,6 +32,8 @@ public final class MotorFluxo {
         public final TarefaTexto tarefaTexto;
         public final String respostaId;
         public final Imagem imagem;
+        /** Encerramento automatico da enquete em minutos; 0 dispensa o prazo. */
+        public final int encerramentoMinutos;
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes) {
             this(tipo,conteudo,opcoes,null);
         }
@@ -42,6 +44,9 @@ public final class MotorFluxo {
             this(tipo,conteudo,opcoes,tarefaTexto,respostaId,null);
         }
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem) {
+            this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,0);
+        }
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos) {
             this.imagem=imagem;
             if (imagem!=null && (tipo!=TipoAcao.IMAGEM && tipo!=TipoAcao.VIDEO && tipo!=TipoAcao.AUDIO && tipo!=TipoAcao.DOCUMENTO || tarefaTexto==null || tarefaTexto.citarMensagem)) throw new IllegalArgumentException("Imagem inválida");
             if (imagem!=null && tipo!=TipoAcao.AUDIO && tarefaTexto.digitandoSegundos>0 && imagem.legenda.trim().isEmpty()) throw new IllegalArgumentException("Digitação exige legenda");
@@ -57,6 +62,10 @@ public final class MotorFluxo {
                 throw new IllegalArgumentException("Enquete precisa de pelo menos duas opções");
             if (tipo == TipoAcao.LINK && !this.conteudo.matches("(?i)^(https?://|www\\.)\\S{3,}$"))
                 throw new IllegalArgumentException("Link inválido");
+            this.encerramentoMinutos = encerramentoMinutos;
+            // O prazo de votacao existe somente na enquete: no minimo 1 minuto e no maximo 1 ano.
+            if (encerramentoMinutos < 0 || encerramentoMinutos > MAX_ENCERRAMENTO_MINUTOS) throw new IllegalArgumentException("Prazo da enquete inválido");
+            if (encerramentoMinutos > 0 && tipo != TipoAcao.ENQUETE) throw new IllegalArgumentException("Prazo só existe em enquete");
         }
     }
     public static final class Imagem {
@@ -241,6 +250,8 @@ public final class MotorFluxo {
         if (b.isEmpty()) return false;
         switch (modo) { case IGUAL: return a.equals(b); case CONTEM: return a.contains(b); case INICIA: return a.startsWith(b); default: return false; }
     }
+    /** Teto do prazo da enquete: 1 ano, o mesmo limite que a API aceita em end_time. */
+    public static final int MAX_ENCERRAMENTO_MINUTOS = 525599;
     private static final EnumSet<TipoEvento> MENSAGENS = EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO,TipoEvento.FIGURINHA,TipoEvento.ENQUETE,TipoEvento.LINK);
     private static final EnumSet<TipoEvento> MIDIAS = EnumSet.of(TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO);
     private static boolean confere(Gatilho g, Evento evento, boolean boasVindasPermitidas) {

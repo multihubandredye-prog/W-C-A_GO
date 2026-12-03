@@ -105,6 +105,16 @@ class ArmazenamentoEBancoTest {
         }
         val poll=DespachanteFluxos.montar(c,chat,MotorFluxo.Acao(MotorFluxo.TipoAcao.ENQUETE,"Pergunta",listOf("A","B")))
         assertEquals("/send/poll",poll.first);assertEquals(1,poll.second.getInt("max_answer"));assertEquals("B",poll.second.getJSONArray("options").getString(1))
+        // Enquete nao expira: sem prazo nao manda duration nem end_time.
+        assertFalse(poll.second.has("duration"));assertFalse(poll.second.has("end_time"))
+        // Encerramento automatico: individual ignora, grupo manda end_time em ms; duration sempre 0.
+        val prazo=MotorFluxo.Acao(MotorFluxo.TipoAcao.ENQUETE,"Pergunta",listOf("A","B"),null,"",null,30)
+        val individual=DespachanteFluxos.montar(c,"5581999999999@s.whatsapp.net",prazo).second
+        assertFalse(individual.has("end_time"));assertFalse(individual.has("duration"))
+        val grupo=DespachanteFluxos.montar(c,"120363000000000000@g.us",prazo).second
+        assertTrue(grupo.has("end_time"));assertEquals(0,grupo.getInt("duration"))
+        val emMillis=grupo.getLong("end_time");val agora=System.currentTimeMillis()
+        assertTrue(emMillis in agora+30*60_000L-5_000L..agora+30*60_000L+5_000L)
     }
     @Test fun tarefaTextoConfiguradaPreparaOpcoesEDestinosERecusaDadosInvalidos() {
         val j=dados();val a=j.getJSONArray("fluxos").getJSONObject(0).getJSONArray("etapas").getJSONObject(0).getJSONArray("acoes").getJSONObject(0)

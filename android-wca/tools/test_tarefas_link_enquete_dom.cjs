@@ -27,6 +27,20 @@ all('.poll-option').forEach((linha,ix)=>{
   assert(row.querySelector('input'));assert(row.querySelector('.poll-remove'));
 });
 assert([...w.document.querySelectorAll('label')].some(x=>x.textContent==='Enviar enquete para'));
+// Enquete nao tem expiracao de mensagem: tem o encerramento da votacao (so vale em grupo)
+assert(![...w.document.querySelectorAll('label')].some(x=>x.textContent==='Expiração da mensagem'),'enquete nao deve ter expiracao de mensagem');
+const togglePrazo=w.document.querySelector('.poll-end input[type=checkbox]');
+const minutos=w.document.querySelector('.poll-end input[type=number]');
+assert(togglePrazo&&minutos,'encerramento da votacao');
+assert(minutos.hidden,'campo de minutos só aparece com a opcao ativada');
+assert(w.document.body.textContent.includes('Em conversas individuais o prazo é ignorado'));
+togglePrazo.checked=true;togglePrazo.dispatchEvent(new w.Event('change'));
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),60);assert(!minutos.hidden);
+minutos.value='45';minutos.dispatchEvent(new w.Event('input'));
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),45);
+minutos.value='999999';minutos.dispatchEvent(new w.Event('input'));
+assert.equal(w.eval('atual.etapas[0].acoes[0].encerramentoMinutos'),525599,'teto de 1 ano');
+minutos.value='30';minutos.dispatchEvent(new w.Event('input'));
 w.eval("atual.etapas[0].acoes[0].conteudo='Qual o melhor horário?';atual.etapas[0].acoes[0].opcoes=['Manhã','Tarde'];sincronizarEnquete(atual,atual.etapas[0],atual.etapas[0].acoes[0]);render()");
 assert.deepEqual([...w.eval('atual.etapas[0].opcoes.map(o=>o.resposta)')],['Manhã','Tarde']);
 botao('+ ADICIONAR OPÇÃO').click();assert.equal(all('.poll-option').length,3);
@@ -46,9 +60,11 @@ w.eval('validar(atual)');
 
 // 4) salvar preserva as duas tarefas e as respostas
 w.eval('salvar()');
+assert.equal(saved.fluxos[0].etapas[0].acoes[0].encerramentoMinutos,30,'o prazo da votacao precisa ser salvo');
 const acoes=saved.fluxos[0].etapas[0].acoes;
 assert.equal(acoes[0].tipo,'ENQUETE');assert.deepEqual(acoes[0].opcoes,['Manhã','Tarde']);
 assert.equal(acoes[1].tipo,'LINK');assert.equal(acoes[1].conteudo,'https://exemplo.com/pagina');
+assert(!('encerramentoMinutos' in acoes[1])||acoes[1].encerramentoMinutos===0,'link nao tem prazo de enquete');
 assert.equal(acoes[1].tarefaLink.titulo,'Site');
 assert.equal(acoes[0].tarefaTexto.destino,'CONVERSA_DO_EVENTO');
 assert.equal(acoes[1].tarefaTexto.destino,'CONVERSA_DO_EVENTO');

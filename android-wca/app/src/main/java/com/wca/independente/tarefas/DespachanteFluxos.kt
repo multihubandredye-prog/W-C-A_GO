@@ -22,8 +22,14 @@ object DespachanteFluxos {
         val route=when(acao.tipo) {
             MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada).put("duration",it.duracaoSegundos); if(it.citarMensagem) { require(acao.respostaId.isNotBlank()) { "Mensagem para citação indisponível." }; body.put("reply_message_id",acao.respostaId) } }; "/send/message" }
             MotorFluxo.TipoAcao.ENQUETE -> {
-                // Mesmo payload da referencia do Tasker: pergunta, opcoes, no maximo 1 voto e 24 h de validade.
-                body.put("question",acao.conteudo).put("options",JSONArray(acao.opcoes)).put("max_answer",1).put("duration",86400)
+                // Mesmo payload da referencia: pergunta e opcoes, no maximo 1 voto por pessoa.
+                body.put("question",acao.conteudo).put("options",JSONArray(acao.opcoes)).put("max_answer",1)
+                // Enquete nao expira: o prazo desta tarefa e o encerramento da votacao.
+                // O WhatsApp so aceita esse encerramento em grupo; em conversa individual o prazo e ignorado.
+                if(acao.encerramentoMinutos>0 && chat.endsWith("@g.us")) {
+                    body.put("duration",0)
+                    body.put("end_time",System.currentTimeMillis()+acao.encerramentoMinutos*60_000L)
+                }
                 acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada) }
                 "/send/poll"
             }

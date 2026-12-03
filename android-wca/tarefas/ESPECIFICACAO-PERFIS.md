@@ -187,3 +187,11 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - Na tarefa de enquete, o rótulo de cada opção ("Opção 1", "Opção 2") ficava na mesma linha do campo, como se fosse uma primeira coluna: o campo nascia espremido e o número quebrava em duas linhas. Agora o rótulo ocupa a própria linha e o campo com o botão de remover ficam alinhados logo abaixo, no mesmo padrão das demais tarefas.
 - O seletor de destino da enquete passou a dizer "Enviar enquete para" (antes herdava "Enviar texto para"), e o do link, "Enviar link para".
 - `test_tarefas_link_enquete_dom` passou a travar o layout: rótulo fora da linha de controles e campo/botão dentro dela.
+
+### Prévia dev114 — enquete: encerramento automático da votação (só em grupos)
+- A enquete deixou de mostrar "Expiração da mensagem": enquete não expira. No lugar dela há **"Encerrar a votação automaticamente"**: o usuário liga a opção e informa **em quantos minutos** a votação fecha.
+- Regra do WhatsApp (e a mesma do projeto de referência `multi-envios-disparos-wca`): o encerramento só é aplicado a **grupos**. Se a tarefa também envia para conversas individuais, o prazo é ignorado nesses destinos — o texto abaixo do campo avisa isso, e o valor não é enviado.
+- Aceita de **1 a 525599 minutos** (um ano), o mesmo teto que a API valida em `end_time`; com a opção desligada vale 60 minutos como sugestão inicial. O valor é gravado como `encerramentoMinutos` na tarefa.
+- No envio, o app manda `end_time` em milissegundos (`agora + minutos`) e `duration: 0` **somente quando a conversa é grupo** (`@g.us`); sem prazo, nenhum dos dois campos vai. A enquete deixou de mandar `duration: 86400`, que não se aplica a enquete.
+- Validações: o motor recusa prazo negativo, acima de um ano ou fora de uma enquete; o armazenamento valida o campo antes de gravar; o editor mostra o erro no campo do bloco.
+- Testes: `test_tarefas_link_enquete_dom` cobre o toggle, o campo oculto, o teto de um ano e a gravação; `TesteMotorFluxo` cobre os limites; `ArmazenamentoEBancoTest` cobre individual (sem `end_time`) e grupo (`end_time` em ms com `duration: 0`).
