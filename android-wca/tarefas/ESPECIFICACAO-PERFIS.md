@@ -182,3 +182,8 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 - Correções de base que destravam tudo isso: o leitor de perfis não descartava mais perfis por terem enquete ou link (`textoSomente` aceita as duas ações e os dois gatilhos novos) e o armazenamento valida 2 a 12 opções na enquete e o endereço do link.
 - Painel da tarefa: enquete e link não mostram mais "Tarefa antiga indisponível" e exibem os próprios campos.
 - Teste `test_tarefas_link_enquete_dom` cobre as duas tarefas, o salvamento, as respostas da enquete e os dois gatilhos.
+
+### Prévia dev113 — correção: opções da enquete alinhadas
+- Na tarefa de enquete, o rótulo de cada opção ("Opção 1", "Opção 2") ficava na mesma linha do campo, como se fosse uma primeira coluna: o campo nascia espremido e o número quebrava em duas linhas. Agora o rótulo ocupa a própria linha e o campo com o botão de remover ficam alinhados logo abaixo, no mesmo padrão das demais tarefas.
+- O seletor de destino da enquete passou a dizer "Enviar enquete para" (antes herdava "Enviar texto para"), e o do link, "Enviar link para".
+- `test_tarefas_link_enquete_dom` passou a travar o layout: rótulo fora da linha de controles e campo/botão dentro dela.

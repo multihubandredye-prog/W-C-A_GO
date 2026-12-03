@@ -18,6 +18,15 @@ const enq=w.eval('atual.etapas[0].acoes[0]');
 assert.equal(enq.tipo,'ENQUETE');assert.deepEqual([...w.eval('atual.etapas[0].acoes[0].opcoes')],['','']);
 assert.equal(all('.poll-option').length,2);
 assert.equal(all('.poll-option input').length,2);
+// Layout: rotulo na propria linha; campo e botao alinhados na linha de baixo
+all('.poll-option').forEach((linha,ix)=>{
+  const lab=linha.querySelector('label');assert(lab,'rotulo da opcao '+(ix+1));
+  assert.equal(lab.textContent,'Opção '+(ix+1));
+  assert(!linha.querySelector(':scope > input'),'campo nao pode ficar solto na linha do rotulo');
+  const row=linha.querySelector('.poll-option-row');assert(row,'linha de controles');
+  assert(row.querySelector('input'));assert(row.querySelector('.poll-remove'));
+});
+assert([...w.document.querySelectorAll('label')].some(x=>x.textContent==='Enviar enquete para'));
 w.eval("atual.etapas[0].acoes[0].conteudo='Qual o melhor horário?';atual.etapas[0].acoes[0].opcoes=['Manhã','Tarde'];sincronizarEnquete(atual,atual.etapas[0],atual.etapas[0].acoes[0]);render()");
 assert.deepEqual([...w.eval('atual.etapas[0].opcoes.map(o=>o.resposta)')],['Manhã','Tarde']);
 botao('+ ADICIONAR OPÇÃO').click();assert.equal(all('.poll-option').length,3);
