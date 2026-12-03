@@ -153,7 +153,7 @@ object ArmazenamentoFluxos {
                         require(escolhas.opt(n) is String); val valor = escolhas.getString(n)
                         require(valor.isNotBlank() && valor.length <= 200); lista.add(valor)
                     }
-                    if (tipoAcao in setOf(MotorFluxo.TipoAcao.IMAGEM, MotorFluxo.TipoAcao.AUDIO, MotorFluxo.TipoAcao.VIDEO)) {
+                    if (tipoAcao in setOf(MotorFluxo.TipoAcao.IMAGEM, MotorFluxo.TipoAcao.AUDIO, MotorFluxo.TipoAcao.VIDEO, MotorFluxo.TipoAcao.DOCUMENTO)) {
                         require(token.matches(conteudo) && File(midias(c), conteudo).isFile) { "Mídia privada não encontrada." }
                     }
                     if (a.has("tarefaImagem") && a.getJSONObject("tarefaImagem").has("imagens")) {
@@ -176,7 +176,25 @@ object ArmazenamentoFluxos {
                         }
                         require(videos.getJSONObject(0).getString("token")==conteudo)
                     }
-                    val chaveComum=if(a.optJSONObject("tarefaVideo")?.optBoolean("usarLegendaComum",false)==true) "tarefaVideo" else if(a.optJSONObject("tarefaImagem")?.optBoolean("usarLegendaComum",false)==true) "tarefaImagem" else null
+                    if (a.has("tarefaAudio") && a.getJSONObject("tarefaAudio").has("audios")) {
+                        val audios=a.getJSONObject("tarefaAudio").getJSONArray("audios");require(audios.length() in 1..30)
+                        for (z in 0 until audios.length()) {
+                            val item=audios.getJSONObject(z);val idAudio=texto(item,"token",32);texto(item,"legenda",5000,false)
+                            require(token.matches(idAudio) && File(midias(c),idAudio).isFile)
+                        }
+                        require(audios.getJSONObject(0).getString("token")==conteudo)
+                    }
+                    if (a.has("tarefaDocumento") && a.getJSONObject("tarefaDocumento").has("documentos")) {
+                        val documentos=a.getJSONObject("tarefaDocumento").getJSONArray("documentos");require(documentos.length() in 1..30)
+                        for (z in 0 until documentos.length()) {
+                            val item=documentos.getJSONObject(z);val idArquivo=texto(item,"token",32);val legenda=texto(item,"legenda",5000,false)
+                            val dc=a.getJSONObject("tarefaDocumento");val efetiva=if(dc.optBoolean("usarLegendaComum",false)) texto(dc,"legendaComum",5000,false) else legenda
+                            if(a.getJSONObject("tarefaTexto").getInt("digitando")>0) require(efetiva.isNotBlank()) { "Digitação exige legenda em cada arquivo." }
+                            require(token.matches(idArquivo) && File(midias(c),idArquivo).isFile)
+                        }
+                        require(documentos.getJSONObject(0).getString("token")==conteudo)
+                    }
+                    val chaveComum=if(a.optJSONObject("tarefaVideo")?.optBoolean("usarLegendaComum",false)==true) "tarefaVideo" else if(a.optJSONObject("tarefaDocumento")?.optBoolean("usarLegendaComum",false)==true) "tarefaDocumento" else if(a.optJSONObject("tarefaImagem")?.optBoolean("usarLegendaComum",false)==true) "tarefaImagem" else null
                     val paraValidar=if(chaveComum!=null) JSONObject(a.toString()).also { copia -> copia.getJSONObject(chaveComum).put("legenda",a.getJSONObject(chaveComum).getString("legendaComum")) } else a
                     acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar)))
                 }
@@ -196,26 +214,28 @@ object ArmazenamentoFluxos {
             if(tipo==MotorFluxo.TipoEvento.HORARIO) {
                 val inicial=fluxo.etapas[inicio]!!
                 require(etapas.size==1 && inicial.opcoes.isEmpty() && inicial.acoes.isNotEmpty()) { "Agendamento requer tarefas sem atendimento." }
-                require(inicial.acoes.all { (it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.VIDEO && it.imagem!=null)) && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de envio com destinatários definidos." }
+                require(inicial.acoes.all { (it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.VIDEO && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.AUDIO && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.DOCUMENTO && it.imagem!=null)) && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de envio com destinatários definidos." }
             }
         }
     }
 
     /** Copia URI escolhida pelo usuário; o token não revela nome nem caminho de origem. */
     fun importar(c: Context, uri: Uri, mimeEsperado: String): String {
-        require(uri.scheme == "content" && mimeEsperado in setOf("image", "audio", "video"))
+        require(uri.scheme == "content" && mimeEsperado in setOf("image", "audio", "video", "document"))
         val mime = c.contentResolver.getType(uri).orEmpty().lowercase(java.util.Locale.ROOT)
         require(mime.startsWith("$mimeEsperado/")) { "Tipo de arquivo não corresponde à ação." }
         if (mimeEsperado=="image") require(mime in setOf("image/jpeg", "image/png")) { "Selecione uma imagem PNG ou JPEG." }
         if (mimeEsperado=="video") require(mime in setOf("video/mp4", "video/3gpp", "video/3gp")) { "Selecione um vídeo MP4 ou 3GP." }
+        if (mimeEsperado=="audio") require(mime in setOf("audio/mpeg", "audio/mp3", "audio/ogg", "audio/opus", "audio/m4a", "audio/x-m4a", "audio/mp4", "audio/aac", "audio/wav", "audio/x-wav", "audio/amr", "audio/3gpp")) { "Selecione um áudio MP3, OGG, M4A, WAV, AAC ou AMR." }
+        if (mimeEsperado=="document") require(mime=="application/pdf") { "Selecione um documento PDF." }
         val dir=midias(c); check(dir.isDirectory || dir.mkdirs())
         val id=UUID.randomUUID().toString().replace("-", ""); val destino=File(dir,id); val temporario=File(dir,".$id.tmp")
         try {
             val input=c.contentResolver.openInputStream(uri) ?: error("Arquivo indisponível.")
             input.use { source -> FileOutputStream(temporario).use { out ->
-                val buffer=ByteArray(32 * 1024); var total=0L; val limiteMidia=if(mimeEsperado=="video") 50L*1024L*1024L else MAX_MEDIA
+                val buffer=ByteArray(32 * 1024); var total=0L; val limiteMidia=if(mimeEsperado=="video" || mimeEsperado=="document") 50L*1024L*1024L else MAX_MEDIA
                 while (true) { val n=source.read(buffer); if(n<0) break; if(n==0) continue; total+=n
-                    require(total <= limiteMidia) { if(mimeEsperado=="video") "Arquivo excede 50 MB." else "Arquivo excede 25 MB." }; out.write(buffer,0,n)
+                    require(total <= limiteMidia) { if(mimeEsperado=="video" || mimeEsperado=="document") "Arquivo excede 50 MB." else "Arquivo excede 25 MB." }; out.write(buffer,0,n)
                 }
                 require(total>0) { "Arquivo vazio." }; out.fd.sync()
             } }

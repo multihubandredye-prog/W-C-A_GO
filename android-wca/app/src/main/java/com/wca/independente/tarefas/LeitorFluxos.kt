@@ -10,7 +10,7 @@ object LeitorFluxos {
     data class Config(val fluxo: MotorFluxo.Fluxo, val dispositivo: String, val revisao: String,
                       val horarioAtivo: Boolean, val inicio: String, val fim: String, val dias: Set<Int>, val origens: Set<String>, val horasInatividade: Int = 24, val intervaloFaixaMin: Int = 0) {
         fun textoSomente(): Boolean {
-            val acoesOk = fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || ((it.tipo==MotorFluxo.TipoAcao.IMAGEM || it.tipo==MotorFluxo.TipoAcao.VIDEO) && it.tarefaTexto!=null && it.imagem!=null) } }
+            val acoesOk = fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || ((it.tipo==MotorFluxo.TipoAcao.IMAGEM || it.tipo==MotorFluxo.TipoAcao.VIDEO || it.tipo==MotorFluxo.TipoAcao.AUDIO || it.tipo==MotorFluxo.TipoAcao.DOCUMENTO) && it.tarefaTexto!=null && it.imagem!=null) } }
             if (fluxo.tipoGatilho==MotorFluxo.TipoEvento.HORARIO) return acoesOk
             if (fluxo.ehMulti()) return fluxo.gatilhos.all { it.tipo in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.MIDIA,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE) } && acoesOk
             return fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.MIDIA,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE) && acoesOk
@@ -27,7 +27,7 @@ object LeitorFluxos {
     }
     fun lerTarefaTexto(a: JSONObject): TarefaTexto? {
         if (!a.has("tarefaTexto")) return null
-        require(a.opt("tarefaTexto") is JSONObject && a.getString("tipo") in setOf("TEXTO","IMAGEM","VIDEO"))
+        require(a.opt("tarefaTexto") is JSONObject && a.getString("tipo") in setOf("TEXTO","IMAGEM","VIDEO","AUDIO","DOCUMENTO"))
         val t=a.getJSONObject("tarefaTexto");val alvos=t.getJSONArray("destinatarios")
         require(t.opt("encaminhada") is Boolean && t.opt("duracao") is Int && t.opt("digitando") is Int)
         require(!t.has("citarMensagem") || t.opt("citarMensagem") is Boolean)
@@ -35,8 +35,8 @@ object LeitorFluxos {
         return TarefaTexto(TarefaTexto.Destino.valueOf(t.getString("destino")),lista,a.getString("conteudo"),t.getBoolean("encaminhada"),t.getInt("duracao"),t.getInt("digitando"),t.optString("categoria",""),t.optBoolean("citarMensagem",false))
     }
     fun lerImagem(a: JSONObject): MotorFluxo.Imagem? {
-        val chave=if(a.has("tarefaImagem")) "tarefaImagem" else if(a.has("tarefaVideo")) "tarefaVideo" else return null
-        require(((a.getString("tipo")=="IMAGEM" && chave=="tarefaImagem") || (a.getString("tipo")=="VIDEO" && chave=="tarefaVideo")) && a.opt(chave) is JSONObject)
+        val chave=when { a.has("tarefaImagem") -> "tarefaImagem"; a.has("tarefaVideo") -> "tarefaVideo"; a.has("tarefaAudio") -> "tarefaAudio"; a.has("tarefaDocumento") -> "tarefaDocumento"; else -> return null }
+        require(((a.getString("tipo")=="IMAGEM" && chave=="tarefaImagem") || (a.getString("tipo")=="VIDEO" && chave=="tarefaVideo") || (a.getString("tipo")=="AUDIO" && chave=="tarefaAudio") || (a.getString("tipo")=="DOCUMENTO" && chave=="tarefaDocumento")) && a.opt(chave) is JSONObject)
         val im=a.getJSONObject(chave)
         require(im.opt("legenda") is String && im.opt("visualizacaoUnica") is Boolean && im.opt("comprimir") is Boolean)
         require(!im.has("usarLegendaComum") || im.opt("usarLegendaComum") is Boolean)
@@ -52,7 +52,7 @@ object LeitorFluxos {
                 val acoes=mutableListOf<MotorFluxo.Acao>()
                 val posicaoSalva=e.optInt("posicaoMenu",aa.length()); var posicaoExpandida=0
                 for(k in 0 until aa.length()) {
-                    val a=aa.getJSONObject(k);val chaveMidia=if(a.has("tarefaVideo")) "tarefaVideo" else "tarefaImagem";val nomeLista=if(chaveMidia=="tarefaVideo") "videos" else "imagens";val im=a.optJSONObject(chaveMidia);val imagens=im?.optJSONArray(nomeLista)
+                    val a=aa.getJSONObject(k);val chaveMidia=when { a.has("tarefaVideo") -> "tarefaVideo"; a.has("tarefaAudio") -> "tarefaAudio"; a.has("tarefaDocumento") -> "tarefaDocumento"; else -> "tarefaImagem" };val nomeLista=when(chaveMidia) { "tarefaVideo" -> "videos"; "tarefaAudio" -> "audios"; "tarefaDocumento" -> "documentos"; else -> "imagens" };val im=a.optJSONObject(chaveMidia);val imagens=im?.optJSONArray(nomeLista)
                     if(k<posicaoSalva) posicaoExpandida+=imagens?.length() ?: 1
                     if(imagens!=null) {
                         for(z in 0 until imagens.length()) {

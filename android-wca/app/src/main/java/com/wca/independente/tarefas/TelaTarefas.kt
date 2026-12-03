@@ -137,7 +137,7 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
             }
         }
         @JavascriptInterface fun escolherMidia(tipo: String) {
-            val mime=when(tipo){"IMAGEM"->"image";"AUDIO"->"audio";"VIDEO"->"video";else->return}
+            val mime=when(tipo){"IMAGEM"->"image";"AUDIO"->"audio";"VIDEO"->"video";"DOCUMENTO"->"document";else->return}
             main.post {
                 if (!encerrada && !activity.isDestroyed) escolher(mime) { uris ->
                     if (uris.isEmpty()) js("midiasRecebidas('[]',${JSONObject.quote("Nenhuma mídia selecionada.")})")
@@ -145,7 +145,7 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
                         val resultado=JSONArray();var erros=if(uris.size>30) 1 else 0
                         for(uri in uris.take(30)) runCatching { ArmazenamentoFluxos.importar(activity.applicationContext,uri,mime) }
                             .onSuccess { resultado.put(it) }.onFailure { erros++ }
-                        val msg=if(erros>0) if(mime=="video") "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB." else "Algumas imagens não foram importadas. Escolha PNG ou JPEG de até 25 MB." else ""
+                        val msg=if(erros>0) when(mime) { "video" -> "Não foi possível importar o vídeo. Escolha MP4 ou 3GP de até 50 MB."; "audio" -> "Não foi possível importar o áudio. Escolha MP3, OGG, M4A, WAV, AAC ou AMR de até 25 MB."; "document" -> "Não foi possível importar o arquivo. Escolha PDF de até 50 MB."; else -> "Algumas imagens não foram importadas. Escolha PNG ou JPEG de até 25 MB." } else ""
                         js("midiasRecebidas(${JSONObject.quote(resultado.toString())},${JSONObject.quote(msg)})")
                     }
                 }

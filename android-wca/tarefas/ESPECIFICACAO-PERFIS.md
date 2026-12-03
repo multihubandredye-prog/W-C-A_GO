@@ -137,3 +137,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev104 — gatilho único de Mídias
 - O catálogo troca os 4 gatilhos separados (Imagem, Áudio, Vídeo, Documento) por um só, "Mídias": 28 chips (.jpg, .mp3, .mp4, .pdf e etc.) mais campo livre para outras extensões; vazio aceita qualquer foto, áudio, vídeo ou arquivo. Perfis antigos com os gatilhos separados continuam funcionando.
 - O motor ganha o tipo MIDIA, que dispara para os 4 tipos de evento com filtro de extensão confiável; a combinação com E trata as mídias como um grupo (MÍDIA com IMAGEM .jpg e MP4 não combinam; com lista vazia combina) e o limite de 10 formatos por gatilho virou erro junto ao campo.
+
+### Prévia dev105 — tarefas de áudio e arquivo, mesma lógica das mídias
+- O seletor ganha os tiles Áudio e Arquivo: até 30 por tarefa com seleção múltipla de verdade no aparelho (agora vale para imagem, áudio, vídeo e PDF), cartões com remoção individual e, no arquivo, legenda individual ou comum como no vídeo. O áudio não tem legenda (WhatsApp não anexa) e o "digitando" vira "gravando", dispensando legenda.
+- O nativo acompanha: ação DOCUMENTO nova com envio para /send/json/file (file_path, file_name, legenda, duração, encaminhada, sem view_once/compress), áudio restrito a MP3/OGG/M4A/WAV/AAC/AMR de até 25 MB, arquivo restrito a PDF de até 50 MB, e a validação de destinatários passa a cobrir vídeo, áudio e arquivo junto ao campo.

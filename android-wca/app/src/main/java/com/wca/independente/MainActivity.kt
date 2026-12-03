@@ -864,9 +864,9 @@ class MainActivity : Activity() {
     }
     private fun escolherMidiaTarefa(tipo: String, callback: (List<Uri>) -> Unit) {
         if (midiaTarefaCallback != null) { callback(emptyList()); return }
-        if (tipo !in setOf("image","audio","video")) { callback(emptyList()); return }
+        if (tipo !in setOf("image","audio","video","document")) { callback(emptyList()); return }
         midiaTarefaCallback=callback
-        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("$tipo/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, tipo=="image"),MIDIA_TAREFA_REQUEST) }
+        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if(tipo=="document") "application/pdf" else "$tipo/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),MIDIA_TAREFA_REQUEST) }
         catch (_: Exception) { midiaTarefaCallback=null; callback(emptyList()) }
     }
 

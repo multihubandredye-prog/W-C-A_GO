@@ -53,6 +53,32 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_tarefas_audio_arquivo_ponta_a_ponta(self):
+  J="java/com/wca/independente/tarefas/"
+  motor=(ROOT/(J+"MotorFluxo.java")).read_text()
+  for v in ("IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE","tipo!=TipoAcao.AUDIO && tarefaTexto.digitandoSegundos>0","(tipo==TipoAcao.AUDIO && imagem!=null)","(tipo==TipoAcao.DOCUMENTO && imagem!=null)"):
+   self.assertIn(v,motor)
+  leitor=(ROOT/(J+"LeitorFluxos.kt")).read_text()
+  for v in ('"tarefaAudio"','"tarefaDocumento"','"audios"','"documentos"'):
+   self.assertIn(v,leitor)
+  arm=(ROOT/(J+"ArmazenamentoFluxos.kt")).read_text()
+  for v in ('"audios"','"documentos"',"Digitação exige legenda em cada arquivo.",'"audio/mpeg", "audio/mp3"','mime=="application/pdf"','mimeEsperado=="document") 50L'):
+   self.assertIn(v,arm)
+  desp=(ROOT/(J+"DespachanteFluxos.kt")).read_text()
+  for v in ('TipoAcao.DOCUMENTO->"file"','body.put("file_name","arquivo.pdf")','acao.tipo!=MotorFluxo.TipoAcao.DOCUMENTO'):
+   self.assertIn(v,desp)
+  tela=(ROOT/(J+"TelaTarefas.kt")).read_text()
+  for v in ('"DOCUMENTO"->"document"','Não foi possível importar o áudio.','Não foi possível importar o arquivo.'):
+   self.assertIn(v,tela)
+  main=(ROOT/"java/com/wca/independente/MainActivity.kt").read_text()
+  for v in ('"document")','"application/pdf"',"EXTRA_ALLOW_MULTIPLE, true"):
+   self.assertIn(v,main)
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ("opcao('Áudio'","opcao('Arquivo'","au.audios","dc.documentos","'ADICIONAR ÁUDIOS'","'ADICIONAR ARQUIVOS'","Mostrar gravando antes de enviar"):
+   self.assertIn(v,editor)
+  pt=json.loads((ROOT/"assets/idiomas/pt.json").read_text())
+  for k in ('Arquivo','Enviar um áudio','Enviar um arquivo','SELECIONAR ÁUDIOS','SELECIONAR ARQUIVOS','Nenhum áudio selecionado','Nenhum arquivo selecionado','Limite de 30 áudios por tarefa.','Limite de 30 arquivos por tarefa.','Usar a mesma legenda em todos os arquivos','Selecione um áudio.','Selecione um arquivo.','Enviar áudio para','Enviar arquivo para','REMOVER ÁUDIO','REMOVER ARQUIVO','Mostrar gravando antes de enviar'):
+   self.assertIn(k,pt)
  def test_gatilho_midias_unificado(self):
   motor=(ROOT/"java/com/wca/independente/tarefas/MotorFluxo.java").read_text()
   for v in ("BOAS_VINDAS, MIDIA","EnumSet.of(TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO)","case MIDIA:"):

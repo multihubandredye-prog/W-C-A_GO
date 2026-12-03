@@ -22,13 +22,14 @@ object DespachanteFluxos {
         val route=when(acao.tipo) {
             MotorFluxo.TipoAcao.TEXTO -> { body.put("message",acao.conteudo); acao.tarefaTexto?.let { body.put("is_forwarded",it.encaminhada).put("duration",it.duracaoSegundos); if(it.citarMensagem) { require(acao.respostaId.isNotBlank()) { "Mensagem para citação indisponível." }; body.put("reply_message_id",acao.respostaId) } }; "/send/message" }
             MotorFluxo.TipoAcao.ENQUETE -> { body.put("question",acao.conteudo).put("options",JSONArray(acao.opcoes)).put("max_answer",1); "/send/poll" }
-            MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO -> {
-                val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); val maxMidia=if(acao.tipo==MotorFluxo.TipoAcao.VIDEO) 50L*1024*1024 else 25L*1024*1024; require(f.length() in 1..maxMidia)
-                val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";else->"video" }
+            MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO,MotorFluxo.TipoAcao.DOCUMENTO -> {
+                val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); val maxMidia=if(acao.tipo==MotorFluxo.TipoAcao.VIDEO || acao.tipo==MotorFluxo.TipoAcao.DOCUMENTO) 50L*1024*1024 else 25L*1024*1024; require(f.length() in 1..maxMidia)
+                val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";MotorFluxo.TipoAcao.DOCUMENTO->"file";else->"video" }
                 body.put("${campo}_path",Base64.encodeToString(f.readBytes(),Base64.NO_WRAP))
+                if(acao.tipo==MotorFluxo.TipoAcao.DOCUMENTO) body.put("file_name","arquivo.pdf")
                 acao.imagem?.let { im ->
                     if(im.legenda.isNotBlank()) body.put("caption",im.legenda)
-                    body.put("view_once",im.visualizacaoUnica).put("compress",im.comprimir)
+                    if(acao.tipo!=MotorFluxo.TipoAcao.DOCUMENTO) body.put("view_once",im.visualizacaoUnica).put("compress",im.comprimir)
                     acao.tarefaTexto?.let { t -> body.put("duration",t.duracaoSegundos).put("is_forwarded",t.encaminhada) }
                 }
                 "/send/json/$campo"

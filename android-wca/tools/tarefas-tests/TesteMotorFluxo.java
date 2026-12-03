@@ -16,7 +16,14 @@ public class TesteMotorFluxo {
   Acao vid=new Acao(TipoAcao.VIDEO,"tok",List.of(),ttVid,"",new Imagem("leg",false,false));
   ok(vid.imagem!=null&&!vid.imagem.comprimir);
   try { new Acao(TipoAcao.VIDEO,"tok",List.of(),ttVid,"",null);throw new AssertionError("vídeo sem mídia aceito"); } catch (IllegalArgumentException esperado) {}
-  try { new Acao(TipoAcao.AUDIO,"a",List.of(),ttVid,"",new Imagem("l",false,false));throw new AssertionError("áudio com mídia aceito"); } catch (IllegalArgumentException esperado) {}
+  TarefaTexto ttAud=new TarefaTexto(TarefaTexto.Destino.USUARIOS,List.of("5581999999999"),"tok",false,0,5);
+  Acao aud=new Acao(TipoAcao.AUDIO,"tok",List.of(),ttAud,"",new Imagem("",false,false));
+  ok(aud.imagem!=null);
+  try { new Acao(TipoAcao.DOCUMENTO,"tok",List.of(),ttAud,"",new Imagem("",false,false));throw new AssertionError("arquivo sem legenda aceito"); } catch (IllegalArgumentException esperado) {}
+  Acao doc=new Acao(TipoAcao.DOCUMENTO,"tok",List.of(),ttAud,"",new Imagem("L",false,false));
+  ok(doc.imagem!=null);
+  try { new Acao(TipoAcao.AUDIO,"tok",List.of(),ttAud,"",null);throw new AssertionError("áudio sem mídia aceito"); } catch (IllegalArgumentException esperado) {}
+  try { new Acao(TipoAcao.DOCUMENTO,"tok",List.of(),ttAud,"",null);throw new AssertionError("arquivo sem mídia aceito"); } catch (IllegalArgumentException esperado) {}
   Etapa ordenada=new Etapa("ordem",List.of(texto),List.of(new Opcao("a","ordem")),true,0);
   ok(ordenada.posicaoMenu==0);
   try { new Etapa("erro",List.of(texto),List.of(),true,2);throw new AssertionError("ordem inválida aceita"); } catch (IllegalArgumentException esperado) {}
