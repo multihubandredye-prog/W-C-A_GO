@@ -47,6 +47,19 @@ public class TesteMotorFluxo {
   Fluxo desligado=new Fluxo("off","conta",false,Origem.AMBOS,TipoEvento.TEXTO,Comparacao.IGUAL,"oi","menu",List.of(menu,sub,fim));
   ok(MotorFluxo.avaliar(desligado,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"oi"),null,null).isEmpty());
   boolean invalid=false;try {new Fluxo("i","a",true,Origem.GRUPO,TipoEvento.TEXTO,Comparacao.IGUAL,"oi","menu",List.of(menu));}catch(IllegalArgumentException e){invalid=true;}ok(invalid);
+  // Resposta do menu principal enquanto o cliente esta dentro de outro caminho (defeito do dev117):
+  // antes o motor travava em AGUARDANDO_OPCAO e a tarefa do ramo nunca era executada.
+  Etapa caminhoA=new Etapa("caminho-a",List.of(),List.of(new Opcao("voltar","menu-raiz")),true);
+  Etapa caminhoB=new Etapa("caminho-b",List.of(texto),List.of());
+  Etapa menuRaiz=new Etapa("menu-raiz",List.of(),List.of(new Opcao("A","caminho-a"),new Opcao("B","caminho-b")),true);
+  Fluxo menusAninhados=new Fluxo("aninhado","conta",true,Origem.INDIVIDUAL,TipoEvento.TEXTO,Comparacao.IGUAL,"oi","menu-raiz",List.of(menuRaiz,caminhoA,caminhoB));
+  Decisao noMenu=MotorFluxo.avaliar(menusAninhados,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"oi"),null,null).orElseThrow();
+  Decisao noCaminhoA=MotorFluxo.avaliar(menusAninhados,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"A"),noMenu.etapa,null).orElseThrow();
+  ok(noCaminhoA.etapa.equals("caminho-a"));
+  Decisao pulaParaB=MotorFluxo.avaliar(menusAninhados,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"B"),noCaminhoA.etapa,null).orElseThrow();
+  ok(pulaParaB.etapa.equals("caminho-b")&&pulaParaB.acoes.size()==1);
+  // Uma resposta que nao existe em lugar nenhum continua sem decisao.
+  ok(MotorFluxo.avaliar(menusAninhados,ev("conta",Origem.INDIVIDUAL,TipoEvento.TEXTO,false,"Z"),noCaminhoA.etapa,null).isEmpty());
   Etapa arvoreRaiz=new Etapa("raiz",List.of(),List.of(new Opcao("A","bloco"),new Opcao("B","subregra")),true);
   Etapa subregra=new Etapa("subregra",List.of(),List.of(new Opcao("3","tarefas-resposta"),new Opcao("4","bloco")),true);
   Etapa tarefasResposta=new Etapa("tarefas-resposta",List.of(texto,img),List.of());

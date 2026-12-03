@@ -27,13 +27,12 @@ class ControleLicencaTest(unittest.TestCase):
             self.assertIn(v, r)
         self.assertIn('estado: LicencaLocal.State?', p)
 
-    def test_verificacao_assistente_e_conexao_sao_limitadas_a_tela(self):
+    def test_verificacao_de_conexao_e_limitada_a_tela(self):
         m = (KT / 'MainActivity.kt').read_text()
-        a = (KT / 'AssistenteAcessibilidade.kt').read_text()
-        for v in ('verificacaoConexaoEmAndamento', 'geracaoAviso', '8000L else 1000L', 'if (telaVisivel && !pollEmAndamento', 'timer.removeCallbacks(checarAssistente)'):
+        for v in ('verificacaoConexaoEmAndamento', 'geracaoAviso', '8000L else 1000L', 'if (telaVisivel && !pollEmAndamento'):
             self.assertIn(v, m)
-        self.assertIn('ENABLED_ACCESSIBILITY_SERVICES', a)
-        self.assertNotIn('Settings.Secure.putString', a)
+        # O servico de acessibilidade deixou de existir: a conexao e manual, dentro do WhatsApp.
+        self.assertFalse((KT / 'AssistenteAcessibilidade.kt').exists())
 
     def test_modal_tocar_fora_nao_confirma_acao(self):
         dialog = (KT / 'DialogoWca.kt').read_text()

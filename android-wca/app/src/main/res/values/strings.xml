@@ -1,5 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="acessibilidade_nome">Assistente WCA</string>
-    <string name="acessibilidade_descricao">Após sua ação, auxilia a abrir a conexão e inserir o código no WhatsApp. Não coleta dados nem faz cliques fora do fluxo autorizado.</string>
 </resources>

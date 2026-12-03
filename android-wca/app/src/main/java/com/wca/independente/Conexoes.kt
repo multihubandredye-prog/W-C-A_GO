@@ -315,10 +315,9 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
             if (dialog.isShowing) {
                 message.text = IdiomaWca.t(activity, "Código expirado. Feche e solicite outro.")
                 copy.isEnabled = false; open.isEnabled = false
-                AssistenteAcessibilidade.cancelarAssistencia()
             }
         }
-        dialog.setOnDismissListener { pairingGeneration++; expiration.removeCallbacks(expired); AssistenteAcessibilidade.cancelarAssistencia(); atualizar(true) }
+        dialog.setOnDismissListener { pairingGeneration++; expiration.removeCallbacks(expired); atualizar(true) }
         dialog.show(); expiration.postDelayed(expired, 30_000); acompanharConexao(id, dialog)
         if (automatico) escolherWhatsapp(code)
     }
@@ -372,13 +371,12 @@ class Conexoes(private val activity: Activity, parent: LinearLayout, private val
         if (options.isEmpty()) { status.text = IdiomaWca.t(activity, "WhatsApp não encontrado neste aparelho."); return }
         val abrir: (Int) -> Unit = { i ->
             val selected = options[i].second
-            val assisted = AssistenteAcessibilidade.iniciarAssistencia(activity, selected, code)
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://settings/linked_devices")).setPackage(selected)
             runCatching { activity.startActivity(intent) }.onFailure {
-                AssistenteAcessibilidade.cancelarAssistencia()
                 status.text = IdiomaWca.t(activity, "Não foi possível abrir os dispositivos conectados. Abra o WhatsApp manualmente.")
             }.onSuccess {
-                status.text = if (assisted) "Conexão assistida iniciada; confirme no WhatsApp." else "Acessibilidade indisponível. Insira o código manualmente no WhatsApp."
+                // Sem servico de acessibilidade: o codigo so e colado pelo usuario dentro do WhatsApp.
+                status.text = "WhatsApp aberto. Peça \"Conectar com número de telefone\" e cole o código copiado."
             }
         }
         if (options.size == 1) abrir(0)

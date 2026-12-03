@@ -479,7 +479,7 @@ class MainActivity : Activity() {
     private fun todasPermissoes(): Boolean {
         val storage = if (Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager() else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
         return checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED && Notificacoes.ativadas(this) &&
-            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) && AssistenteAcessibilidade.habilitado(this) && storage
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) && storage
     }
     private fun podeInstalarPrimeira(): Boolean = apiOnlineReported && primeiraListaVazia && todasPermissoes() &&
         !RegistroDispositivos.temRegistros(applicationContext) &&
@@ -712,10 +712,9 @@ class MainActivity : Activity() {
         val notificationsMissing = !Notificacoes.ativadas(this)
         val power = getSystemService(PowerManager::class.java)
         val batteryRestricted = !power.isIgnoringBatteryOptimizations(packageName)
-        val accessibilityMissing = !AssistenteAcessibilidade.habilitado(this)
         val storageMissing = if (Build.VERSION.SDK_INT >= 30) !android.os.Environment.isExternalStorageManager() else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
         atualizarPrimeiraTela()
-        if (!missingInternet && !notificationsMissing && !batteryRestricted && !accessibilityMissing && !storageMissing) return
+        if (!missingInternet && !notificationsMissing && !batteryRestricted && !storageMissing) return
         permissionSection.addView(TextView(this).apply {
             text = IdiomaWca.t(this@MainActivity, "PERMISSÕES NECESSÁRIAS"); textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()); setPadding(0, (18*resources.displayMetrics.density).toInt(), 0, (8*resources.displayMetrics.density).toInt())
         })
@@ -742,18 +741,6 @@ class MainActivity : Activity() {
                     else requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 101)
                 }.show()
         }
-        if (accessibilityMissing) shortcut(if (AssistenteAcessibilidade.autorizado(this)) "VERIFICAR ACESSIBILIDADE" else "ATIVAR ACESSIBILIDADE", if (AssistenteAcessibilidade.autorizado(this)) "O Android ainda não conectou o assistente. Aguarde alguns segundos ou confira a opção de acessibilidade." else "Habilita o Assistente WCA nas configurações do Android.") {
-            openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-    }
-    private var ultimoEstadoAssistente: Pair<Boolean, Boolean>? = null
-    private val checarAssistente = object : Runnable {
-        override fun run() {
-            if (!telaVisivel || isDestroyed) return
-            val estado = AssistenteAcessibilidade.autorizado(this@MainActivity) to AssistenteAcessibilidade.habilitado(this@MainActivity)
-            if (estado != ultimoEstadoAssistente) { ultimoEstadoAssistente = estado; if (::permissionSection.isInitialized) atualizarPermissoes() }
-            timer.postDelayed(this, 1000L)
-        }
     }
     override fun onResume() {
         super.onResume()
@@ -761,7 +748,6 @@ class MainActivity : Activity() {
         if (restaurarRecebimentos) { restaurarRecebimentos = false; abrirRecebimentos() }
         else telaRecebimentos?.ativar(true)
         if (::avisos.isInitialized) avisos.iniciar()
-        timer.removeCallbacks(checarAssistente); timer.post(checarAssistente)
         timer.removeCallbacks(poll); timer.post(poll)
         if (apiOnlineReported) iniciarAviso()
         if (::permissionSection.isInitialized) atualizarPermissoes()
@@ -870,7 +856,7 @@ class MainActivity : Activity() {
         catch (_: Exception) { midiaTarefaCallback=null; callback(emptyList()) }
     }
 
-    override fun onPause() { telaVisivel = false; telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); timer.removeCallbacks(checarAssistente); if (::overlay.isInitialized) pararAviso(); super.onPause() }
+    override fun onPause() { telaVisivel = false; telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); if (::overlay.isInitialized) pararAviso(); super.onPause() }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("recebimentos_abertos", dialogoReceiver?.isShowing == true || restaurarRecebimentos)
         super.onSaveInstanceState(outState)

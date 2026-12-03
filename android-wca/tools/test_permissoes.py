@@ -18,8 +18,11 @@ class PermissoesTest(unittest.TestCase):
         self.assertIn('não modificará o arquivo da Central', ui)
     def test_buttons_are_conditioned_and_resume_rechecks(self):
         src = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
-        for value in ['if (missingInternet) shortcut', 'if (notificationsMissing) shortcut', 'if (batteryRestricted) shortcut', 'if (accessibilityMissing) shortcut', 'AssistenteAcessibilidade.habilitado(this)', 'ACTION_ACCESSIBILITY_SETTINGS', 'isIgnoringBatteryOptimizations(packageName)', 'Notificacoes.ativadas(this)', 'onResume()', 'requestPermissions(', 'ACTION_APP_NOTIFICATION_SETTINGS', 'ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS']:
+        for value in ['if (missingInternet) shortcut', 'if (notificationsMissing) shortcut', 'if (batteryRestricted) shortcut', 'isIgnoringBatteryOptimizations(packageName)', 'Notificacoes.ativadas(this)', 'onResume()', 'requestPermissions(', 'ACTION_APP_NOTIFICATION_SETTINGS', 'ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS']:
             self.assertIn(value, src)
+        # Acessibilidade saiu do app: nao pede, nao verifica e nao libera tela por ela.
+        for proibido in ('AssistenteAcessibilidade', 'ACTION_ACCESSIBILITY_SETTINGS', 'accessibilityMissing'):
+            self.assertNotIn(proibido, src)
         self.assertNotIn('ABRIR CONFIGURAÇÕES DO APP', src)
         self.assertNotIn('API LOCAL • EXPERIMENTAL', src)
     def test_foreground_service_is_private_and_declared(self):
@@ -32,20 +35,20 @@ class PermissoesTest(unittest.TestCase):
         self.assertIn('setOngoing(true)', s)
         self.assertIn('START_STICKY', s)
 
-    def test_accessibility_is_restricted_and_disclosed(self):
+    def test_accessibility_service_is_gone(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
-        service = next(x for x in root.find('application').findall('service') if x.get(A+'name') == '.AssistenteAcessibilidade')
-        self.assertEqual(service.get(A+'permission'), 'android.permission.BIND_ACCESSIBILITY_SERVICE')
-        cfg = ET.parse(BASE / 'res/xml/wca_acessibilidade.xml').getroot()
-        self.assertEqual(cfg.get(A+'packageNames'), 'com.whatsapp,com.whatsapp.w4b')
-        s = (BASE / 'java/com/wca/independente/AssistenteAcessibilidade.kt').read_text()
-        self.assertIn('onAccessibilityEvent(event: AccessibilityEvent?) = Unit', s)
-        self.assertIn('packageNameExpected', s)
-        self.assertIn('ACTION_SET_TEXT', s)
-        self.assertIn('absoluteDeadline', s)
-        ui = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
-        self.assertNotIn('Quando você escolher abrir o WhatsApp', ui)
-        self.assertIn('openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))', ui)
+        nomes = {x.get(A+'name') for x in root.find('application').findall('service')}
+        self.assertNotIn('.AssistenteAcessibilidade', nomes)
+        self.assertFalse((BASE / 'java/com/wca/independente/AssistenteAcessibilidade.kt').exists())
+        self.assertFalse((BASE / 'res/xml/wca_acessibilidade.xml').exists())
+        # Nenhum componente pode ficar exposto a outros aplicativos alem da tela principal.
+        for no in list(root.find('application').findall('service')) + list(root.find('application').findall('receiver')):
+            self.assertEqual(no.get(A+'exported'), 'false', no.get(A+'name'))
+    def test_connection_opens_whatsapp_without_assistant(self):
+        s = (BASE / 'java/com/wca/independente/Conexoes.kt').read_text()
+        self.assertIn('whatsapp://settings/linked_devices', s)
+        self.assertIn('cole o código copiado', s)
+        self.assertNotIn('AssistenteAcessibilidade', s)
     def test_launcher_has_png_fallbacks(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
         self.assertEqual(root.find('application').get(A+'icon'), '@mipmap/ic_launcher')

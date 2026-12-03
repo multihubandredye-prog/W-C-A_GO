@@ -26,7 +26,8 @@ class ConexoesTest(unittest.TestCase):
         self.assertIn('current().any { same(it, d) }', s)
         self.assertIn('setOnClickListener { copiarCodigo(code) }', s)
         self.assertIn('CartaoAnimado(activity)', s)
-        self.assertIn('AssistenteAcessibilidade.cancelarAssistencia()', s)
+        self.assertNotIn('AssistenteAcessibilidade', s)
+        self.assertIn('linked_devices', s)
     def test_avatar_has_private_cache_and_limits_refresh(self):
         s=(BASE/'java/com/wca/independente/Conexoes.kt').read_text()
         for v in ('activity.cacheDir', 'checked-$digest', 'attempt-$digest', '86_400_000L', '3_600_000L', 'AtomicFile(cache)', 'url-$digest'):

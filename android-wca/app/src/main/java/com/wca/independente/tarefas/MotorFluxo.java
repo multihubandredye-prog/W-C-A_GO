@@ -313,7 +313,36 @@ public final class MotorFluxo {
             : evento.tipo == TipoEvento.LINK ? Collections.singletonList(evento.texto) : Collections.emptyList();
         Set<String> destinos = new HashSet<>();
         for (String r : respostas) for (Opcao o : atual.opcoes) if (compara(r, o.resposta, Comparacao.IGUAL)) destinos.add(o.destino);
+        // Dentro de um caminho, uma resposta do bloco que o originou continua valendo: é o menu
+        // principal que o cliente está respondendo. Sem isso o atendimento travava em "aguardando".
+        if (destinos.size() != 1) {
+            Set<String> origens = origensDoCaminho(fluxo, etapaAtual);
+            Set<String> doMenu = new HashSet<>();
+            for (String id : origens) {
+                Etapa menu = fluxo.etapas.get(id);
+                if (menu == null) continue;
+                for (String r : respostas) for (Opcao o : menu.opcoes) if (compara(r, o.resposta, Comparacao.IGUAL)) doMenu.add(o.destino);
+            }
+            // Ambiguidade (mais de um destino possível) nunca escolhe um ramo por conta própria.
+            if (destinos.isEmpty() && doMenu.size() == 1) destinos = doMenu;
+        }
         if (destinos.size() != 1) return Optional.empty(); // múltiplas escolhas incompatíveis não seguem um ramo arbitrário
         return Optional.of(new Decisao(fluxo.etapas.get(destinos.iterator().next())));
+    }
+    /** Blocos do fluxo que possuem uma resposta levando ao caminho informado, subindo até a raiz. */
+    private static Set<String> origensDoCaminho(Fluxo fluxo, String caminho) {
+        Set<String> origens = new LinkedHashSet<>();
+        Set<String> visitados = new HashSet<>();
+        String atual = caminho;
+        while (atual != null && visitados.add(atual)) {
+            String alvo = atual;
+            String pai = null;
+            for (Etapa e : fluxo.etapas.values()) for (Opcao o : e.opcoes) if (o.destino.equals(alvo)) { pai = e.id; break; }
+            if (pai == null) break;
+            Etapa etapaPai = fluxo.etapas.get(pai);
+            if (etapaPai != null && !etapaPai.opcoes.isEmpty()) origens.add(pai);
+            atual = pai;
+        }
+        return origens;
     }
 }
