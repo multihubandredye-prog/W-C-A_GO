@@ -133,3 +133,7 @@ A cópia local contém alterações não commitadas e o ponteiro .git aponta a c
 ### Prévia dev103 — vários vídeos por tarefa, como nas imagens
 - A tarefa de vídeo espelha a de imagem: SELECIONAR/ADICIONAR VÍDEOS acumula até 30 arquivos ("Limite de 30 vídeos por tarefa."), cada cartão tem miniatura do quadro, legenda individual e REMOVER VÍDEO, e a caixa "Usar a mesma legenda em todos os vídeos" mescla uma legenda comum — a validação do "digitando" cobra a legenda efetiva de cada vídeo.
 - O nativo acompanha: o leitor expande o array videos em um envio por vídeo (legenda comum ou individual), o armazenamento valida os 30 tokens com arquivos presentes, a miniatura extrai o quadro via MediaMetadataRetriever quando não é imagem, e o textoSomente passa a liberar ações VIDEO — sem isto nenhum perfil com vídeo executava.
+
+### Prévia dev104 — gatilho único de Mídias
+- O catálogo troca os 4 gatilhos separados (Imagem, Áudio, Vídeo, Documento) por um só, "Mídias": 28 chips (.jpg, .mp3, .mp4, .pdf e etc.) mais campo livre para outras extensões; vazio aceita qualquer foto, áudio, vídeo ou arquivo. Perfis antigos com os gatilhos separados continuam funcionando.
+- O motor ganha o tipo MIDIA, que dispara para os 4 tipos de evento com filtro de extensão confiável; a combinação com E trata as mídias como um grupo (MÍDIA com IMAGEM .jpg e MP4 não combinam; com lista vazia combina) e o limite de 10 formatos por gatilho virou erro junto ao campo.

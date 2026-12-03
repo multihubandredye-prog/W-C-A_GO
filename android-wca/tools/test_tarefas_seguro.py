@@ -53,6 +53,19 @@ class SegurancaTarefasTest(unittest.TestCase):
   catalogo=(ROOT/"java/com/wca/independente/tarefas/CatalogoTarefas.kt").read_text()
   for v in ('"CONECTADO"','"CONECTANDO"','connecting'):
    self.assertIn(v,catalogo)
+ def test_gatilho_midias_unificado(self):
+  motor=(ROOT/"java/com/wca/independente/tarefas/MotorFluxo.java").read_text()
+  for v in ("BOAS_VINDAS, MIDIA","EnumSet.of(TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO)","case MIDIA:"):
+   self.assertIn(v,motor)
+  editor=(ROOT/"assets/tarefas-editor.html").read_text()
+  for v in ("FORMATOS_MIDIA=","MIDIA:'Mídias'","const base=['TEXTO','QUALQUER','MIDIA'","grupoE","Limite de 10 formatos por gatilho."):
+   self.assertIn(v,editor)
+  self.assertNotIn("QUALQUER','IMAGEM','AUDIO','VIDEO','DOCUMENTO'",editor)
+  arm=(ROOT/"java/com/wca/independente/tarefas/ArmazenamentoFluxos.kt").read_text()
+  self.assertIn("val grupo={ t: MotorFluxo.TipoEvento",arm)
+  pt=json.loads((ROOT/"assets/idiomas/pt.json").read_text())
+  for k in ('Mídias','Fotos, áudios, vídeos e arquivos recebidos, com filtro de formato','Limite de 10 formatos por gatilho.'):
+   self.assertIn(k,pt)
  def test_tarefa_de_video_ponta_a_ponta(self):
   editor=(ROOT/"assets/tarefas-editor.html").read_text()
   for v in ("opcao('Vídeo','video','VIDEO'","tarefaVideo={legenda:'',visualizacaoUnica:false,comprimir:false}","escolherMidia('VIDEO')","a.tipo==='VIDEO'?'Selecione um vídeo.'","a.tipo==='VIDEO'?'Enviar vídeo para'",

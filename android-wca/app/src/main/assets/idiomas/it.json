@@ -1032,5 +1032,8 @@
  "Usar a mesma legenda em todos os vídeos": "Usa la stessa didascalia per tutti i video",
  "Legenda para todos os vídeos": "Didascalia per tutti i video",
  "Limite de 30 vídeos por tarefa.": "Massimo 30 video per attività.",
- "Visualizar vídeo": "Visualizza video"
+ "Visualizar vídeo": "Visualizza video",
+ "Mídias": "Media",
+ "Fotos, áudios, vídeos e arquivos recebidos, com filtro de formato": "Foto, audio, video e file ricevuti, con filtro di formato",
+ "Limite de 10 formatos por gatilho.": "Massimo 10 formati per trigger."
 }

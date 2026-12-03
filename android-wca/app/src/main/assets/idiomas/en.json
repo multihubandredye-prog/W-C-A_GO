@@ -1032,5 +1032,8 @@
  "Usar a mesma legenda em todos os vídeos": "Use the same caption for all videos",
  "Legenda para todos os vídeos": "Caption for all videos",
  "Limite de 30 vídeos por tarefa.": "Maximum of 30 videos per task.",
- "Visualizar vídeo": "View video"
+ "Visualizar vídeo": "View video",
+ "Mídias": "Media",
+ "Fotos, áudios, vídeos e arquivos recebidos, com filtro de formato": "Received photos, audio, videos and files, with format filter",
+ "Limite de 10 formatos por gatilho.": "Maximum of 10 formats per trigger."
 }

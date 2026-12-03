@@ -7,7 +7,7 @@ public final class MotorFluxo {
     private MotorFluxo() {}
     public enum Comparacao { IGUAL, CONTEM, INICIA }
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
-    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPOSTA_ENQUETE, HORARIO, QUALQUER, BOAS_VINDAS }
+    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPOSTA_ENQUETE, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, ENQUETE }
     public enum Operador { E, OU }
 
@@ -111,6 +111,9 @@ public final class MotorFluxo {
                     if (!FORMATOS_VIDEO.containsAll(fs)) throw new IllegalArgumentException("Formato de vídeo desconhecido");
                     break;
                 case DOCUMENTO:
+                    if (!this.texto.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
+                    break;
+                case MIDIA:
                     if (!this.texto.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
                     break;
                 case QUALQUER: case BOAS_VINDAS: case FIGURINHA: case ENQUETE:
@@ -230,6 +233,7 @@ public final class MotorFluxo {
         switch (modo) { case IGUAL: return a.equals(b); case CONTEM: return a.contains(b); case INICIA: return a.startsWith(b); default: return false; }
     }
     private static final EnumSet<TipoEvento> MENSAGENS = EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO,TipoEvento.FIGURINHA,TipoEvento.ENQUETE);
+    private static final EnumSet<TipoEvento> MIDIAS = EnumSet.of(TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO);
     private static boolean confere(Gatilho g, Evento evento, boolean boasVindasPermitidas) {
         switch (g.tipo) {
             case QUALQUER: return MENSAGENS.contains(evento.tipo);
@@ -239,6 +243,10 @@ public final class MotorFluxo {
                 if (evento.tipo != g.tipo) return false;
                 if (g.formatos.isEmpty()) return true;
                 // Extensão desconhecida ou não confiável jamais aciona um filtro de formato.
+                return evento.extensaoConfiavel && g.formatos.contains(canonico(evento.extensao));
+            case MIDIA:
+                if (!MIDIAS.contains(evento.tipo)) return false;
+                if (g.formatos.isEmpty()) return true;
                 return evento.extensaoConfiavel && g.formatos.contains(canonico(evento.extensao));
             case FIGURINHA: case ENQUETE: return evento.tipo == g.tipo;
             default: return false;

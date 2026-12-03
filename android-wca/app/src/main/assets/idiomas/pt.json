@@ -1032,5 +1032,8 @@
  "Usar a mesma legenda em todos os vídeos": "Usar a mesma legenda em todos os vídeos",
  "Legenda para todos os vídeos": "Legenda para todos os vídeos",
  "Limite de 30 vídeos por tarefa.": "Limite de 30 vídeos por tarefa.",
- "Visualizar vídeo": "Visualizar vídeo"
+ "Visualizar vídeo": "Visualizar vídeo",
+ "Mídias": "Mídias",
+ "Fotos, áudios, vídeos e arquivos recebidos, com filtro de formato": "Fotos, áudios, vídeos e arquivos recebidos, com filtro de formato",
+ "Limite de 10 formatos por gatilho.": "Limite de 10 formatos por gatilho."
 }

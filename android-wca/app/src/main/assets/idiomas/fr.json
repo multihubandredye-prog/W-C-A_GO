@@ -1032,5 +1032,8 @@
  "Usar a mesma legenda em todos os vídeos": "Utiliser la même légende pour toutes les vidéos",
  "Legenda para todos os vídeos": "Légende pour toutes les vidéos",
  "Limite de 30 vídeos por tarefa.": "Maximum de 30 vidéos par tâche.",
- "Visualizar vídeo": "Voir la vidéo"
+ "Visualizar vídeo": "Voir la vidéo",
+ "Mídias": "Médias",
+ "Fotos, áudios, vídeos e arquivos recebidos, com filtro de formato": "Photos, audios, vidéos et fichiers reçus, avec filtre de format",
+ "Limite de 10 formatos por gatilho.": "Maximum de 10 formats par déclencheur."
 }

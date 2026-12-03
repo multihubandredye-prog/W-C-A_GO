@@ -58,7 +58,7 @@ assert.match(rows[1].textContent,/Conectando…/);
 // aviso antigo some ao adicionar gatilho
 w.eval("$('status').textContent='Escolha ao menos um gatilho.'");
 b('+ ADICIONAR GATILHO').click();
-[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Imagem').click();
+[...w.document.querySelectorAll('.catalog-item')].find(x=>x.querySelector('strong').textContent==='Mídias').click();
 assert.equal(w.document.querySelector('#status').textContent,'');
 // desmarcar remove a repetição e o resumo volta ao filtro
 chk=w.document.querySelector('.repeat-row input[type=checkbox]');

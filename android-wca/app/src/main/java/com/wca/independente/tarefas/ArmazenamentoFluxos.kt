@@ -115,10 +115,11 @@ object ArmazenamentoFluxos {
                     MotorFluxo.Gatilho(MotorFluxo.TipoEvento.valueOf(texto(g,"tipo",30)),MotorFluxo.Comparacao.valueOf(g.optString("comparacao","IGUAL")),g.optString("texto",""),lista)
                 }.also { gs ->
                     if(op=="E") {
-                        val conteudo=gs.mapNotNull { when(it.tipo) { MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS -> null; else -> it.tipo } }.toSet()
+                        val grupo={ t: MotorFluxo.TipoEvento -> if(t in setOf(MotorFluxo.TipoEvento.MIDIA,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO)) MotorFluxo.TipoEvento.MIDIA else t }
+                        val conteudo=gs.mapNotNull { when(it.tipo) { MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS -> null; else -> grupo(it.tipo) } }.toSet()
                         require(conteudo.size<=1) { "Esta combinação com E nunca dispara: uma mensagem não pode ser de dois tipos ao mesmo tempo." }
                         for(kind in conteudo) {
-                            val listas=gs.filter { it.tipo==kind }.map { it.formatos.toSet() }.filter { it.isNotEmpty() }
+                            val listas=gs.filter { grupo(it.tipo)==kind }.map { it.formatos.toSet() }.filter { it.isNotEmpty() }
                             if(listas.size>1) require(listas.reduce { acc,s -> acc.intersect(s) }.isNotEmpty()) { "Os formatos escolhidos não combinam com E." }
                         }
                     }

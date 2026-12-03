@@ -1032,5 +1032,8 @@
  "Limite de 30 vídeos por tarefa.": "Не более 30 видео на задачу.",
  "Visualizar vídeo": "Просмотреть видео",
  "SELECIONAR VÍDEOS": "ВЫБРАТЬ ВИДЕО",
- "SELECIONAR VÍDEO": "ВЫБРАТЬ ВИДЕО"
+ "SELECIONAR VÍDEO": "ВЫБРАТЬ ВИДЕО",
+ "Mídias": "Медиа",
+ "Fotos, áudios, vídeos e arquivos recebidos, com filtro de formato": "Полученные фото, аудио, видео и файлы, с фильтром формата",
+ "Limite de 10 formatos por gatilho.": "Не более 10 форматов на триггер."
 }
