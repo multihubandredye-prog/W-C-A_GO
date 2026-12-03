@@ -17,6 +17,10 @@ assert.equal(w.eval('destinosFinais().length'),3,'avulsos nao entraram');
 // a tela principal nao pode virar mural de contatos: os unicos botoes por pessoa sao as lixeiras
 assert.equal(doc.querySelectorAll('#app .picker-row').length,0,'lista de contatos vazou para a tela principal');
 assert(doc.querySelector('#app').textContent.includes('ALTERAR SELEÇÃO')||doc.querySelector('#app').textContent.includes('ESCOLHER CONTATOS E GRUPOS'),'sem botao de selecao');
+// ordem dos cartoes: conta, quem recebe, tarefas, envio
+const ordem=[...doc.querySelectorAll('#app > * ')][0] ? [...doc.querySelectorAll('#app > div, #app > section')].map(c=>(c.querySelector('h2,h3')||{}).textContent||'').map(t=>t.trim()).filter(Boolean) : [];
+assert.deepEqual(ordem.slice(0,4),['Conta que envia','Quem vai receber','Tarefas','Envio'],'ordem dos cartoes: '+JSON.stringify(ordem));
+console.log('OK ordem dos cartoes:',ordem.join(' > '));
 console.log('OK avulsos: 2 numeros + 1 grupo');
 
 // 3) seletor de contatos e grupos (o mesmo do editor de perfis)

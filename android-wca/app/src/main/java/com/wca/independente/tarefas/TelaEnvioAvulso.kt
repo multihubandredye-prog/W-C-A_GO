@@ -13,6 +13,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.wca.independente.ApiLocal
+import com.wca.independente.AvatarCache
+import com.wca.independente.RegistroDispositivos
 import com.wca.independente.IdiomaWca
 import org.json.JSONArray
 import org.json.JSONObject
@@ -41,7 +43,19 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
             consultas.execute {
                 runCatching {
                     val result=ApiLocal.listaDispositivos(ApiLocal.requisicao(activity.applicationContext,"GET","/devices"))
-                    CatalogoTarefas.contas(result).toString()
+                    val items=CatalogoTarefas.contas(result)
+                    // Mesma apresentacao do editor de perfis: principal marcada e foto quando houver.
+                    val principal=RegistroDispositivos.principalNaApi(activity.applicationContext,result)?.optString("id").orEmpty()
+                    for (i in 0 until items.length()) {
+                        val item=items.getJSONObject(i)
+                        item.put("principal",item.optString("dispositivo")==principal && principal.isNotEmpty())
+                        val bitmap=AvatarCache.ler(activity.applicationContext,item.optString("conta"))
+                        if (bitmap!=null) {
+                            val out=java.io.ByteArrayOutputStream();bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,65,out)
+                            if(out.size()<=300_000)item.put("avatar","data:image/jpeg;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP))
+                        }
+                    }
+                    items.toString()
                 }.onSuccess { js("carregarContas(${JSONObject.quote(it)})") }
                     .onFailure { js("erroContas()") }
             }

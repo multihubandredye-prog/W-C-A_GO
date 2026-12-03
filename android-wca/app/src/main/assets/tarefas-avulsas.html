@@ -479,7 +479,7 @@ function destinosFinais(){
 function desenharDestinos(box){
   const card=el('div',undefined,'card');
   card.append(el('h2',tr('Quem vai receber')));
-  card.append(el('p',tr('Escolha os contatos e grupos na lista da conta, como no editor de perfis. O rodapé guarda quem foi escolhido.'),'muted'));
+  card.append(el('p',tr('Escolha os contatos e grupos da conta selecionada acima.'),'muted'));
   const finais=destinosFinais();
   card.append(el('h3',tr('Lista')+' ('+finais.length+')'));
   if(finais.length){
@@ -514,6 +514,48 @@ function desenharDestinos(box){
   card.append(detalhe);
   box.append(card);
 }
+function desenharContaAvulsa(box){
+  const card=el('div',undefined,'card');
+  card.append(el('h2',tr('Conta que envia')));
+  if(!AV.contas.length){
+    card.append(el('p',AV.contasEstado==='carregando'?tr('Buscando contas…'):AV.contasEstado==='erro'?tr('Não foi possível carregar as contas.'):tr('Nenhuma conta conectada.'),'muted'));
+    card.append(button(AV.contasEstado==='carregando'?tr('BUSCANDO CONTAS…'):tr('TENTAR NOVAMENTE'),()=>{
+      AV.contasEstado='carregando';AV.tentativas=0;desenharAvulso();
+      if(window.AvulsoBridge&&window.AvulsoBridge.carregarContas)window.AvulsoBridge.carregarContas();
+    }),AV.contasEstado==='carregando'?undefined:el('p',tr('Confira Conexões e se há um aparelho conectado.'),'muted'));
+    box.append(card);return;
+  }
+  const lista=el('div',undefined,'accounts-list');
+  lista.setAttribute('role','radiogroup');
+  lista.setAttribute('aria-label',tr('Conta WhatsApp'));
+  AV.contas.forEach(c=>{
+    const conectando=c.estado==='CONECTANDO';
+    const marcada=AV.dispositivo===c.dispositivo;
+    const row=el('button',undefined,'account-row'+(marcada?' selected':''));
+    row.type='button';
+    if(conectando)row.disabled=true;
+    row.setAttribute('role','radio');
+    row.setAttribute('aria-checked',String(marcada));
+    const avatar=el('span',undefined,'account-avatar');
+    if(c.avatar&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.avatar)){const img=el('img');img.src=c.avatar;img.alt='';avatar.append(img)}
+    else avatar.textContent=(c.nome||'?').slice(0,1).toUpperCase();
+    const info=el('span',undefined,'account-info');
+    info.append(el('strong',c.nome||c.conta),el('small',conectando?tr('Conectando…'):c.conta));
+    const marca=el('span',undefined,'account-check');
+    if(!conectando)marca.append(icone(marcada?'confirmar':'desmarcar'));
+    row.append(avatar,info,marca);
+    row.onclick=()=>{
+      if(AV.dispositivo===c.dispositivo)return;
+      AV.dispositivo=c.dispositivo;AV.conta=c.conta;
+      // Trocar de conta troca o catalogo: a lista anterior nao vale para outro aparelho.
+      desenharAvulso();
+    };
+    lista.append(row);
+  });
+  card.append(lista);
+  box.append(card);
+}
+
 function abrirSeletorDestinos(){
   if(!AV.dispositivo){aviso(tr('Escolha a conta que envia antes de selecionar contatos.'));return}
   const s={id:++sequenciaCatalogo,destino:true,device:AV.dispositivo,tipos:['contatos','grupos'],
@@ -535,17 +577,6 @@ function abrirSeletorDestinos(){
 function desenharEnvio(box){
   const card=el('div',undefined,'card');
   card.append(el('h2',tr('Envio')));
-  // conta conectada
-  const sel=el('select');sel.setAttribute('aria-label',tr('Conta'));
-  if(!AV.contas.length){const o=el('option',AV.contasEstado==='carregando'?tr('Carregando…'):AV.contasEstado==='erro'?tr('Não foi possível carregar as contas'):tr('Nenhuma conta conectada'));o.value='';sel.append(o);sel.disabled=true}
-  AV.contas.forEach(c=>{const o=el('option',(c.nome||c.conta)+' · '+c.conta);o.value=c.dispositivo;sel.append(o)});
-  if(AV.dispositivo)sel.value=AV.dispositivo;
-  sel.onchange=()=>{const c=AV.contas.find(x=>x.dispositivo===sel.value);AV.dispositivo=c?c.dispositivo:'';AV.conta=c?c.conta:'';desenharAvulso()};
-  card.append(el('label',tr('Conta que envia')),sel);
-  if(!AV.contas.length)card.append(button(AV.contasEstado==='carregando'?tr('BUSCANDO CONTAS…'):tr('TENTAR NOVAMENTE'),()=>{
-    AV.contasEstado='carregando';AV.tentativas=0;desenharAvulso();
-    if(window.AvulsoBridge&&window.AvulsoBridge.carregarContas)window.AvulsoBridge.carregarContas();
-  }),AV.contasEstado==='carregando'?undefined:el('p',tr('Confira se a API está online em CONEXÕES e se há um aparelho conectado.'),'muted'));
   const inte=el('input');inte.type='number';inte.min='0';inte.max='10';inte.value=String(AV.intervalo??1);
   inte.setAttribute('aria-label',tr('Intervalo entre destinatários'));
   inte.oninput=()=>{AV.intervalo=Number(inte.value)||0};
@@ -605,6 +636,11 @@ function carregarContas(lista){
   let recebidas=lista;
   if(typeof recebidas==='string'){try{recebidas=JSON.parse(recebidas)}catch(e){recebidas=[]}}
   AV.contas=Array.isArray(recebidas)?recebidas:[];
+  // Sem conta escolhida, marca a principal (ou a primeira): e a que o envio vai usar.
+  if(!AV.contas.some(c=>c.dispositivo===AV.dispositivo)){
+    const escolhida=AV.contas.find(c=>c.principal)||AV.contas.find(c=>c.estado==='CONECTADO')||AV.contas[0];
+    AV.dispositivo=escolhida?escolhida.dispositivo:'';AV.conta=escolhida?escolhida.conta:'';
+  }
   AV.contasEstado='pronta';
   AV.tentativas=0;
   if(!AV.dispositivo&&AV.contas.length){const c=AV.contas.find(x=>x.principal)||AV.contas[0];AV.dispositivo=c.dispositivo;AV.conta=c.conta}
@@ -641,11 +677,15 @@ function prepararNovo(){$('app').replaceChildren();desenharAvulso();return false
 function completarAvulso(root){
   const area=root||$('app');
   area.querySelectorAll('[data-avulso]').forEach(x=>x.remove());
+  // Ordem da aba: conta, destinatarios, tarefas (desenhadas pelo render), envio.
+  const conta=el('div');conta.dataset.avulso='conta';
+  desenharContaAvulsa(conta);
   const destinatarios=el('div');destinatarios.dataset.avulso='destinatarios';
   desenharDestinos(destinatarios);
   const envio=el('div');envio.dataset.avulso='envio';
   desenharEnvio(envio);
-  area.insertBefore(destinatarios,area.firstChild);
+  area.insertBefore(conta,area.firstChild);
+  area.insertBefore(destinatarios,conta.nextSibling);
   area.append(envio);
 }
 function desenharAvulso(){
