@@ -29,7 +29,11 @@ class ApiSafetyTest(unittest.TestCase):
         s = (ROOT / 'android-wca/app/build.gradle.kts').read_text()
         self.assertIn('applicationId = "com.wca.automations"', s)
         self.assertIn('signingConfig = signingConfigs.getByName("wcaRelease")', s)
-        self.assertIn('versionCode = 100', s)
+        # A versão sobe a cada prévia; a configuração de assinatura é o que não pode mudar.
+        import re
+        codigo = int(re.search(r'versionCode\s*=\s*(\d+)', s).group(1))
+        self.assertGreaterEqual(codigo, 100)
+        self.assertIn('versionName = "1.0-dev', s)
         self.assertEqual(ET.parse(BASE / 'AndroidManifest.xml').getroot().find('application').get('{http://schemas.android.com/apk/res/android}label'), 'wca')
 
 if __name__ == '__main__': unittest.main()

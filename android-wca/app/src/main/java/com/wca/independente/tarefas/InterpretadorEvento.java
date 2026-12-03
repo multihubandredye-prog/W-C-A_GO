@@ -28,8 +28,13 @@ public final class InterpretadorEvento {
             || !(p.opt("From") instanceof String) || !(p.opt("ID") instanceof String)) return Optional.empty();
         String evento=body.optString("Event", ""), tipo=p.optString("Type", "");
         MotorFluxo.TipoEvento t;
-        if ("message.poll_vote".equals(evento) && "PollResponseMessage".equals(tipo)) t=MotorFluxo.TipoEvento.RESPOSTA_ENQUETE;
+        if ("message.poll_vote".equals(evento) && "PollResponseMessage".equals(tipo)) t=MotorFluxo.TipoEvento.RESPONDIDA_ENQUETE;
         // A referencia do Tasker entrega link e enquete tambem com nomes proprios (e a variante de grupo).
+        else if ("message.revoked".equals(evento)) {
+            // A referencia entrega Type "Unknown" no aviso de mensagem apagada.
+            if (!"Unknown".equals(tipo)) return Optional.empty();
+            t=MotorFluxo.TipoEvento.APAGADA;
+        }
         else if ("message".equals(evento) || "message_group".equals(evento) || "link_message".equals(evento) || "link_message_group".equals(evento) || "poll_message".equals(evento)) {
             switch (tipo) {
                 case "Message": t=MotorFluxo.TipoEvento.TEXTO; break;
@@ -41,6 +46,7 @@ public final class InterpretadorEvento {
                 case "DocumentMessage": t=MotorFluxo.TipoEvento.DOCUMENTO; break;
                 case "StickerMessage": t=MotorFluxo.TipoEvento.FIGURINHA; break;
                 case "PollMessage": t=MotorFluxo.TipoEvento.ENQUETE; break;
+                case "LocationMessage": case "LiveLocationMessage": t=MotorFluxo.TipoEvento.LOCALIZACAO; break;
                 default: return Optional.empty();
             }
         } else return Optional.empty();
@@ -52,7 +58,7 @@ public final class InterpretadorEvento {
         if (grupo != chat.endsWith("@g.us")) return Optional.empty();
         if (!grupo && !(chat.endsWith("@s.whatsapp.net") || chat.endsWith("@lid"))) return Optional.empty();
         List<String> votos = new ArrayList<>(); String original="";
-        if (t==MotorFluxo.TipoEvento.RESPOSTA_ENQUETE) {
+        if (t==MotorFluxo.TipoEvento.RESPONDIDA_ENQUETE) {
             original=p.optString("OriginalMessageID", ""); JSONArray arr=p.optJSONArray("PollVotes");
             if (original.trim().isEmpty() || arr==null || arr.length()==0 || arr.length()>20) return Optional.empty();
             for (int i=0;i<arr.length();i++) { Object v=arr.opt(i); if (!(v instanceof String) || ((String)v).trim().isEmpty()) return Optional.empty(); votos.add((String)v); }
@@ -80,9 +86,23 @@ public final class InterpretadorEvento {
                 default: break;
             }
         }
+        double latitude=Double.NaN, longitude=Double.NaN; String apagada="";
+        if (t==MotorFluxo.TipoEvento.LOCALIZACAO) {
+            // A API entrega Latitude/Longitude como numero; qualquer valor fora do intervalo invalida o evento.
+            if (!(p.opt("Latitude") instanceof Number) || !(p.opt("Longitude") instanceof Number)) return Optional.empty();
+            latitude=p.optDouble("Latitude", Double.NaN); longitude=p.optDouble("Longitude", Double.NaN);
+            if (Double.isNaN(latitude) || Double.isNaN(longitude) || latitude < -90 || latitude > 90
+                || longitude < -180 || longitude > 180) return Optional.empty();
+        } else if (t==MotorFluxo.TipoEvento.APAGADA) {
+            apagada=p.optString("RevokedMessageID", "");
+            if (!apagada.matches("[0-9A-Za-z._-]{1,200}")) return Optional.empty();
+        }
         long instante; try { instante=java.time.Instant.parse(p.optString("Timestamp", "")).toEpochMilli(); } catch(Exception ex) { return Optional.empty(); }
+        // Mensagem apagada vale para qualquer pessoa: o IsFromMe do aviso é de quem apagou,
+        // então o gatilho nunca é descartado por "mensagem própria".
+        boolean proprio = t == MotorFluxo.TipoEvento.APAGADA ? false : p.optBoolean("IsFromMe");
         return Optional.of(new MotorFluxo.Evento(conta, chat, autor, id,
-            grupo ? MotorFluxo.Origem.GRUPO : MotorFluxo.Origem.INDIVIDUAL, t, p.optBoolean("IsFromMe"),
-            p.optString("Body", ""), votos, original, instante, extensao, confiavel));
+            grupo ? MotorFluxo.Origem.GRUPO : MotorFluxo.Origem.INDIVIDUAL, t, proprio,
+            p.optString("Body", ""), votos, original, instante, extensao, confiavel, latitude, longitude, apagada));
     }
 }

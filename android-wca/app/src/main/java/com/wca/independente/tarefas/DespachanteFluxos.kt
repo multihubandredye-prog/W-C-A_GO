@@ -44,6 +44,19 @@ object DespachanteFluxos {
                 }
                 "/send/json/link"
             }
+            MotorFluxo.TipoAcao.LOCALIZACAO -> {
+                // A localizacao atual e resolvida antes de chamar montar; aqui so as coordenadas.
+                val loc=acao.tarefaLocalizacao ?: error("Localização ausente.")
+                require(!loc.atual) { "Localização atual não resolvida." }
+                body.put("latitude",MotorFluxo.TarefaLocalizacao.formatar(loc.latitude))
+                    .put("longitude",MotorFluxo.TarefaLocalizacao.formatar(loc.longitude))
+                "/send/location"
+            }
+            MotorFluxo.TipoAcao.APAGAR -> {
+                // O identificador chega em acao.respostaId; sem ele nada e enviado.
+                require(acao.respostaId.matches(Regex("[0-9A-Za-z._-]{1,200}"))) { "Identificador da mensagem indisponível." }
+                "/message/" + java.net.URLEncoder.encode(acao.respostaId,"UTF-8") + "/revoke"
+            }
             MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO,MotorFluxo.TipoAcao.DOCUMENTO -> {
                 val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); val maxMidia=if(acao.tipo==MotorFluxo.TipoAcao.VIDEO || acao.tipo==MotorFluxo.TipoAcao.DOCUMENTO) 50L*1024*1024 else 25L*1024*1024; require(f.length() in 1..maxMidia)
                 val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";MotorFluxo.TipoAcao.DOCUMENTO->"file";else->"video" }
@@ -61,7 +74,12 @@ object DespachanteFluxos {
         return route to body
     }
     fun enviar(c: Context,config: LeitorFluxos.Config,chat: String,acao: MotorFluxo.Acao): String {
-        val digitar=acao.tarefaTexto?.digitandoSegundos ?: 0
+        // "Obter localização atual" pede as coordenadas novas a cada envio.
+        val efetiva=if(acao.tipo==MotorFluxo.TipoAcao.LOCALIZACAO && acao.tarefaLocalizacao?.atual==true) {
+            val (lat,lon)=LocalizacaoDispositivo.obter(c)
+            MotorFluxo.Acao(acao.tipo,acao.conteudo,acao.opcoes,acao.tarefaTexto,acao.respostaId,acao.imagem,0,MotorFluxo.TarefaLocalizacao.fixa(lat,lon))
+        } else acao
+        val digitar=efetiva.tarefaTexto?.digitandoSegundos ?: 0
         if (digitar>0) {
             fun presenca(acaoPresenca: String) {
                 val r=ApiLocal.requisicao(c,"POST","/send/chat-presence",config.dispositivo,JSONObject().put("phone",chat).put("action",acaoPresenca).toString())
@@ -72,9 +90,11 @@ object DespachanteFluxos {
         }
         val atual=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
         check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Perfil alterado, desativado ou WCA pausado." }
-        val (route,body)=montar(c,chat,acao)
+        val (route,body)=montar(c,chat,efetiva)
         val result=ApiLocal.requisicao(c,"POST",route,config.dispositivo,body.toString())
         check(result.optString("code")=="SUCCESS") { "A API não confirmou o envio." }
+        // Revogar não devolve message_id: o chamador não pode gravar "" como última mensagem.
+        if (efetiva.tipo==MotorFluxo.TipoAcao.APAGAR) return ""
         return result.optJSONObject("results")?.optString("message_id").orEmpty()
     }
 }

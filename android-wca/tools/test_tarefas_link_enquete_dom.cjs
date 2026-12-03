@@ -9,7 +9,7 @@ w.iniciar();w.eval("atual.conta='5511999999999';atual.dispositivo='d';atual.gati
 // 1) os dois tiles existem no seletor, ao lado das tarefas classicas
 botao('+ ADICIONAR TAREFA DE ENVIO').click();
 const tiles=all('.task-picker-tile').map(x=>x.querySelector('strong').textContent);
-assert.deepEqual(tiles,['Texto','Texto com citação','Imagem','Vídeo','Áudio','Arquivo','Link','Enquete']);
+assert.deepEqual(tiles,['Texto','Texto com citação','Imagem','Vídeo','Áudio','Arquivo','Link','Localização','Apagar mensagem','Enquete']);
 assert($('.task-picker-tile .task-picker-icon svg'));
 all('.task-picker-tile').find(x=>x.querySelector('strong').textContent==='Enquete').click();
 
@@ -107,18 +107,18 @@ assert.equal(acoes[1].tarefaTexto.destino,'CONVERSA_DO_EVENTO');
 // 5) os dois gatilhos existem e podem ser configurados
 w.iniciar();
 assert(w.eval("NOMES_GATILHO.LINK==='Link recebido'"));
-assert(w.eval("NOMES_GATILHO.RESPOSTA_ENQUETE==='Resposta de enquete'"));
+assert(w.eval("NOMES_GATILHO.RESPONDIDA_ENQUETE==='Resposta de enquete'"));
 assert(w.eval("itensCatalogo('adicionar').includes('LINK')"));
-assert(w.eval("itensCatalogo('adicionar').includes('RESPOSTA_ENQUETE')"));
+assert(w.eval("itensCatalogo('adicionar').includes('RESPONDIDA_ENQUETE')"));
 // link: filtro por trecho, e QUALQUER limpa o texto
 w.eval("atual.gatilhos=[{tipo:'LINK',comparacao:'CONTEM',texto:'youtube'}];atual.gatilhos[0].expandido=true;gatilhosExpandidos.add(atual.gatilhos[0]);render()");
 assert(w.document.body.textContent.includes('Link recebido'));
 assert(w.document.body.textContent.includes('Trecho do link'));
 assert.equal(w.eval("resumoGatilho(atual,atual.gatilhos[0])"),'~ youtube');
 // resposta de enquete dispensa texto
-w.eval("atual.gatilhos=[{tipo:'RESPOSTA_ENQUETE',comparacao:'IGUAL',texto:''}];render()");
+w.eval("atual.gatilhos=[{tipo:'RESPONDIDA_ENQUETE',comparacao:'IGUAL',texto:''}];render()");
 assert(w.document.body.textContent.includes('Resposta de enquete'));
-w.eval("atual.tipoGatilho='RESPOSTA_ENQUETE';atual.comparacao='IGUAL';atual.gatilho=''");
+w.eval("atual.tipoGatilho='RESPONDIDA_ENQUETE';atual.comparacao='IGUAL';atual.gatilho=''");
 assert.equal(w.eval('perfilTexto(atual)'),true,'perfil com gatilho de resposta de enquete deve ser valido');
 w.eval("atual.tipoGatilho='LINK'");
 assert.equal(w.eval('perfilTexto(atual)'),true,'perfil com gatilho de link deve ser valido');

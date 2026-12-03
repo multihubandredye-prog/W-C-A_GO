@@ -7,8 +7,8 @@ public final class MotorFluxo {
     private MotorFluxo() {}
     public enum Comparacao { IGUAL, CONTEM, INICIA }
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
-    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPOSTA_ENQUETE, LINK, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
-    public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK }
+    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPONDIDA_ENQUETE, LINK, LOCALIZACAO, APAGADA, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
+    public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR }
     public enum Operador { E, OU }
 
     /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
@@ -25,6 +25,27 @@ public final class MotorFluxo {
         return e;
     }
 
+    /** Coordenadas de uma tarefa de localizacao: fixas ou obtidas do aparelho no momento do envio. */
+    public static final class TarefaLocalizacao {
+        public final boolean atual;
+        public final double latitude, longitude;
+        public static TarefaLocalizacao fixa(String latitude, String longitude) {
+            double lat, lon;
+            try { lat = Double.parseDouble(latitude.trim().replace(',', '.')); lon = Double.parseDouble(longitude.trim().replace(',', '.')); }
+            catch (RuntimeException e) { throw new IllegalArgumentException("Coordenadas inválidas"); }
+            return new TarefaLocalizacao(false, lat, lon);
+        }
+        public static TarefaLocalizacao atual() { return new TarefaLocalizacao(true, 0, 0); }
+        private TarefaLocalizacao(boolean atual, double latitude, double longitude) {
+            if (!atual) {
+                if (!(latitude >= -90 && latitude <= 90) || !(longitude >= -180 && longitude <= 180))
+                    throw new IllegalArgumentException("Coordenadas fora do intervalo");
+            }
+            this.atual = atual; this.latitude = latitude; this.longitude = longitude;
+        }
+        /** Texto aceito pela API; sempre com ponto decimal e sem notacao cientifica. */
+        public static String formatar(double valor) { return new java.math.BigDecimal(Double.toString(valor)).stripTrailingZeros().toPlainString(); }
+    }
     public static final class Acao {
         public final TipoAcao tipo;
         public final String conteudo;
@@ -32,6 +53,11 @@ public final class MotorFluxo {
         public final TarefaTexto tarefaTexto;
         public final String respostaId;
         public final Imagem imagem;
+        public final TarefaLocalizacao tarefaLocalizacao;
+        /** Alvo da exclusao: EVENTO (mensagem recebida), PROPRIA (ultimo envio do perfil) ou ID. */
+        public String alvoExclusao() { return conteudo.isEmpty() ? "EVENTO" : conteudo; }
+        /** Identificador informado quando o alvo e ID (vazio nos demais alvos). */
+        public String idExclusao() { return tarefaTexto==null ? "" : tarefaTexto.mensagem; }
         /** Encerramento automatico da enquete em minutos; 0 dispensa o prazo. */
         public final int encerramentoMinutos;
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes) {
@@ -47,16 +73,28 @@ public final class MotorFluxo {
             this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,0);
         }
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos) {
+            this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,encerramentoMinutos,null);
+        }
+        /** Localizacao fixa ou atual; nunca aceita destinatarios por citacao. */
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos, TarefaLocalizacao tarefaLocalizacao) {
+            this.tarefaLocalizacao=tarefaLocalizacao;
+            if (tipo==TipoAcao.LOCALIZACAO && tarefaLocalizacao==null) throw new IllegalArgumentException("Localização ausente");
+            if (tipo!=TipoAcao.LOCALIZACAO && tarefaLocalizacao!=null) throw new IllegalArgumentException("Localização inesperada");
             this.imagem=imagem;
             if (imagem!=null && (tipo!=TipoAcao.IMAGEM && tipo!=TipoAcao.VIDEO && tipo!=TipoAcao.AUDIO && tipo!=TipoAcao.DOCUMENTO || tarefaTexto==null || tarefaTexto.citarMensagem)) throw new IllegalArgumentException("Imagem inválida");
             if (imagem!=null && tipo!=TipoAcao.AUDIO && tarefaTexto.digitandoSegundos>0 && imagem.legenda.trim().isEmpty()) throw new IllegalArgumentException("Digitação exige legenda");
             this.respostaId=Objects.requireNonNull(respostaId);
             if (!respostaId.isEmpty() && (tarefaTexto==null || !tarefaTexto.citarMensagem || respostaId.length()>200)) throw new IllegalArgumentException("Citação inválida");
             this.tarefaTexto=tarefaTexto;
-            if (tarefaTexto!=null && (!((tipo==TipoAcao.TEXTO) || (tipo==TipoAcao.IMAGEM && imagem!=null) || (tipo==TipoAcao.VIDEO && imagem!=null) || (tipo==TipoAcao.AUDIO && imagem!=null) || (tipo==TipoAcao.DOCUMENTO && imagem!=null)) || !tarefaTexto.mensagem.equals(conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
+            if (tarefaTexto!=null && (!((tipo==TipoAcao.TEXTO) || (tipo==TipoAcao.IMAGEM && imagem!=null) || (tipo==TipoAcao.VIDEO && imagem!=null) || (tipo==TipoAcao.AUDIO && imagem!=null) || (tipo==TipoAcao.DOCUMENTO && imagem!=null) || tipo==TipoAcao.APAGAR) || !tarefaTexto.mensagem.equals(tipo==TipoAcao.APAGAR?tarefaTexto.mensagem:conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
+            if (tarefaTexto!=null && tipo==TipoAcao.APAGAR && tarefaTexto.citarMensagem) throw new IllegalArgumentException("Exclusão não cita mensagem");
             this.tipo = Objects.requireNonNull(tipo);
             this.conteudo = Objects.requireNonNull(conteudo);
-            if (conteudo.trim().isEmpty()) throw new IllegalArgumentException("Conteúdo vazio");
+            if (tipo == TipoAcao.LOCALIZACAO) {
+                if (!conteudo.isEmpty()) throw new IllegalArgumentException("Localização sem texto");
+            } else if (tipo == TipoAcao.APAGAR) {
+                if (!conteudo.isEmpty() && !conteudo.matches("EVENTO|PROPRIA|ID")) throw new IllegalArgumentException("Alvo de exclusão inválido");
+            } else if (conteudo.trim().isEmpty()) throw new IllegalArgumentException("Conteúdo vazio");
             this.opcoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(opcoes)));
             if (tipo == TipoAcao.ENQUETE && (this.opcoes.size() < 2 || this.opcoes.stream().anyMatch(x -> x == null || x.trim().isEmpty())))
                 throw new IllegalArgumentException("Enquete precisa de pelo menos duas opções");
@@ -134,7 +172,7 @@ public final class MotorFluxo {
                         if (this.texto.isEmpty()) throw new IllegalArgumentException("Texto do gatilho inválido");
                     }
                     break;
-                case QUALQUER: case BOAS_VINDAS: case FIGURINHA: case ENQUETE:
+                case QUALQUER: case BOAS_VINDAS: case FIGURINHA: case ENQUETE: case RESPONDIDA_ENQUETE: case LOCALIZACAO: case APAGADA:
                     if (!this.texto.isEmpty() || !fs.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
                     break;
                 default: throw new IllegalArgumentException("Gatilho não suportado");
@@ -159,6 +197,8 @@ public final class MotorFluxo {
             Set<String> vistos = new HashSet<>();
             for (Opcao o : this.opcoes) if (!vistos.add(normalizar(o.resposta))) throw new IllegalArgumentException("Opções duplicadas");
         }
+        /** Localizacao ocupa o menu: nao ha resposta textual que escolha um ramo. */
+        public boolean temLocalizacao() { for (Acao a : acoes) if (a.tipo == TipoAcao.LOCALIZACAO) return true; return false; }
     }
     public static final class Fluxo {
         public final String id, conta, gatilho, inicio;
@@ -196,6 +236,7 @@ public final class MotorFluxo {
             if (id.trim().isEmpty() || conta.trim().isEmpty() || inicio.trim().isEmpty()) throw new IllegalArgumentException("Identificação incompleta");
             if ((tipoGatilho == TipoEvento.QUALQUER || tipoGatilho == TipoEvento.BOAS_VINDAS) && !this.gatilho.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
             if (tipoGatilho == TipoEvento.TEXTO && this.gatilho.isEmpty()) throw new IllegalArgumentException("Gatilho vazio");
+            if (tipoGatilho == TipoEvento.RESPONDIDA_ENQUETE && !this.gatilho.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
             Map<String, Etapa> mapa = new LinkedHashMap<>();
             for (Etapa etapa : etapas) if (mapa.put(etapa.id, etapa) != null) throw new IllegalArgumentException("Etapa repetida");
             if (!mapa.containsKey(inicio)) throw new IllegalArgumentException("Etapa inicial ausente");
@@ -213,6 +254,10 @@ public final class MotorFluxo {
         public final Origem origem;
         public final TipoEvento tipo;
         public final boolean enviadoPorMim, extensaoConfiavel;
+        /** Coordenadas quando o evento e uma localizacao; NaN nos demais tipos. */
+        public final double latitude, longitude;
+        /** Identificador da mensagem apagada quando o evento e APAGADA. */
+        public final String mensagemApagada;
         public final long instante;
         public final List<String> escolhasEnquete;
         public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
@@ -226,6 +271,12 @@ public final class MotorFluxo {
         public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
                       boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal, long instante,
                       String extensao, boolean extensaoConfiavel) {
+            this(conta,conversa,remetente,id,origem,tipo,enviadoPorMim,texto,escolhasEnquete,enqueteOriginal,instante,extensao,extensaoConfiavel,Double.NaN,Double.NaN,"");
+        }
+        public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
+                      boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal, long instante,
+                      String extensao, boolean extensaoConfiavel, double latitude, double longitude, String mensagemApagada) {
+            this.latitude=latitude; this.longitude=longitude; this.mensagemApagada=Objects.requireNonNull(mensagemApagada);
             this.instante=instante;
             this.conta=Objects.requireNonNull(conta); this.conversa=Objects.requireNonNull(conversa);
             this.remetente=Objects.requireNonNull(remetente); this.id=Objects.requireNonNull(id);
@@ -252,7 +303,7 @@ public final class MotorFluxo {
     }
     /** Teto do prazo da enquete: 1 ano, o mesmo limite que a API aceita em end_time. */
     public static final int MAX_ENCERRAMENTO_MINUTOS = 525599;
-    private static final EnumSet<TipoEvento> MENSAGENS = EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO,TipoEvento.FIGURINHA,TipoEvento.ENQUETE,TipoEvento.LINK);
+    private static final EnumSet<TipoEvento> MENSAGENS = EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO,TipoEvento.FIGURINHA,TipoEvento.ENQUETE,TipoEvento.LINK,TipoEvento.LOCALIZACAO);
     private static final EnumSet<TipoEvento> MIDIAS = EnumSet.of(TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO);
     private static boolean confere(Gatilho g, Evento evento, boolean boasVindasPermitidas) {
         switch (g.tipo) {
@@ -268,7 +319,8 @@ public final class MotorFluxo {
                 if (!MIDIAS.contains(evento.tipo)) return false;
                 if (g.formatos.isEmpty()) return true;
                 return evento.extensaoConfiavel && g.formatos.contains(canonico(evento.extensao));
-            case FIGURINHA: case ENQUETE: return evento.tipo == g.tipo;
+            case FIGURINHA: case ENQUETE: case LOCALIZACAO: case APAGADA: return evento.tipo == g.tipo;
+            case RESPONDIDA_ENQUETE: return evento.tipo == TipoEvento.RESPONDIDA_ENQUETE;
             default: return false;
         }
     }
@@ -293,9 +345,9 @@ public final class MotorFluxo {
             if (fluxo.tipoGatilho == TipoEvento.BOAS_VINDAS && !boasVindasPermitidas) return Optional.empty();
             if (fluxo.tipoGatilho == TipoEvento.QUALQUER || fluxo.tipoGatilho == TipoEvento.BOAS_VINDAS) {
                 if (!MENSAGENS.contains(evento.tipo)) return Optional.empty();
-            } else if (evento.tipo != fluxo.tipoGatilho) return Optional.empty();
+            } else if (evento.tipo != fluxo.tipoGatilho && !(fluxo.tipoGatilho == TipoEvento.RESPONDIDA_ENQUETE && evento.tipo == TipoEvento.RESPONDIDA_ENQUETE)) return Optional.empty();
             if (!fluxo.gatilho.isEmpty()) {
-                boolean corresponde = evento.tipo == TipoEvento.RESPOSTA_ENQUETE
+                boolean corresponde = evento.tipo == TipoEvento.RESPONDIDA_ENQUETE
                     ? evento.escolhasEnquete.stream().anyMatch(x -> compara(x, fluxo.gatilho, fluxo.comparacao))
                     : compara(evento.texto, fluxo.gatilho, fluxo.comparacao);
                 if (!corresponde) return Optional.empty();
@@ -305,13 +357,15 @@ public final class MotorFluxo {
         Etapa atual = fluxo.etapas.get(etapaAtual);
         if (atual == null) return Optional.empty(); // não reiniciar silenciosamente um fluxo alterado
         // Um voto só pode avançar o menu da enquete efetivamente enviada nesta sessão.
-        if (evento.tipo == TipoEvento.RESPOSTA_ENQUETE && (enqueteAguardada == null || enqueteAguardada.trim().isEmpty()
+        if (evento.tipo == TipoEvento.RESPONDIDA_ENQUETE && (enqueteAguardada == null || enqueteAguardada.trim().isEmpty()
             || !enqueteAguardada.equals(evento.enqueteOriginal))) return Optional.empty();
         // O texto do menu pode chegar como mensagem ou como voto na enquete enviada nesta etapa.
         List<String> respostas = evento.tipo == TipoEvento.TEXTO ? Collections.singletonList(evento.texto)
-            : evento.tipo == TipoEvento.RESPOSTA_ENQUETE ? evento.escolhasEnquete
+            : evento.tipo == TipoEvento.RESPONDIDA_ENQUETE ? evento.escolhasEnquete
             : evento.tipo == TipoEvento.LINK ? Collections.singletonList(evento.texto) : Collections.emptyList();
+        // O menu de localizacao mostra as coordenadas em vez de opcoes e nao escolhe ramo.
         Set<String> destinos = new HashSet<>();
+        if (atual.temLocalizacao()) return Optional.empty();
         for (String r : respostas) for (Opcao o : atual.opcoes) if (compara(r, o.resposta, Comparacao.IGUAL)) destinos.add(o.destino);
         // Dentro de um caminho, uma resposta do bloco que o originou continua valendo: é o menu
         // principal que o cliente está respondendo. Sem isso o atendimento travava em "aguardando".

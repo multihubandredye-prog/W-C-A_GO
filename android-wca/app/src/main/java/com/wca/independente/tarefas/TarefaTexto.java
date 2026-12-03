@@ -22,11 +22,30 @@ public final class TarefaTexto {
     }
     public TarefaTexto(Destino destino, List<String> destinatarios, String mensagem,
                        boolean encaminhada, int duracaoSegundos, int digitandoSegundos, String categoria) {
-        this(destino,destinatarios,mensagem,encaminhada,duracaoSegundos,digitandoSegundos,categoria,false);
+        this(destino,destinatarios,mensagem,encaminhada,duracaoSegundos,digitandoSegundos,categoria,false,false);
+    }
+    /** A exclusao usa a mensagem como identificador opcional: pode ficar vazia. */
+    public TarefaTexto(Destino destino, List<String> destinatarios, String mensagem,
+                       boolean encaminhada, int duracaoSegundos, int digitandoSegundos, boolean identificador) {
+        this(destino,destinatarios,mensagem,encaminhada,duracaoSegundos,digitandoSegundos,"",false,identificador);
     }
     public TarefaTexto(Destino destino, List<String> destinatarios, String mensagem,
                        boolean encaminhada, int duracaoSegundos, int digitandoSegundos, String categoria, boolean citarMensagem) {
+        this(destino,destinatarios,mensagem,encaminhada,duracaoSegundos,digitandoSegundos,categoria,citarMensagem,false);
+    }
+    public TarefaTexto(Destino destino, List<String> destinatarios, String mensagem,
+                       boolean encaminhada, int duracaoSegundos, int digitandoSegundos, String categoria, boolean citarMensagem, boolean identificador) {
         if (citarMensagem && destino != Destino.CONVERSA_DO_EVENTO) throw new IllegalArgumentException("Citação exige a conversa do evento");
+        if (identificador) {
+            this.citarMensagem=false;
+            if (categoria == null || !categoria.isEmpty()) throw new IllegalArgumentException("Tipo de tarefa inválido");
+            if (destino==null || destinatarios==null || mensagem==null || mensagem.length()>200) throw new IllegalArgumentException("Tarefa de texto incompleta");
+            if (duracaoSegundos!=0 || digitandoSegundos!=0) throw new IllegalArgumentException("Exclusão não usa tempo");
+            if (!destinatarios.isEmpty()) throw new IllegalArgumentException("Exclusão não tem destinatários");
+            this.categoria=""; this.destino=destino; this.destinatarios=Collections.emptyList(); this.mensagem=mensagem;
+            this.encaminhada=false; this.duracaoSegundos=0; this.digitandoSegundos=0;
+            return;
+        }
         this.citarMensagem=citarMensagem;
         if (categoria == null || !(categoria.isEmpty() || categoria.equals("USUARIOS") || categoria.equals("GRUPOS"))) throw new IllegalArgumentException("Tipo de tarefa inválido");
         if (destino != null && destino != Destino.CONVERSA_DO_EVENTO && !categoria.isEmpty() && !destino.name().equals(categoria)) throw new IllegalArgumentException("Tipo e destinatário incompatíveis");

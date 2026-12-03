@@ -28,6 +28,26 @@ public class TesteInterpretadorEvento {
   m.put("Type","QuoteMessage").put("ID","q1").put("Body","resposta").put("Image",new JSONObject().put("URL","u"));m.remove("Extension");ok(InterpretadorEvento.ler(w).orElseThrow().tipo==MotorFluxo.TipoEvento.IMAGEM);
   m.remove("Image");ok(InterpretadorEvento.ler(w).orElseThrow().tipo==MotorFluxo.TipoEvento.TEXTO);
   m.put("Type","ContactMessage").put("ID","c1");ok(InterpretadorEvento.ler(w).isEmpty());
+  // Localizacao recebida: fixa e em tempo real; coordenadas fora da faixa sao descartadas.
+  JSONObject loc=new JSONObject().put("Timestamp","2026-09-16T12:00:00Z").put("Type","LocationMessage").put("ID","loc1").put("IsFromMe",false).put("IsGroup",false).put("ChatID","123@s.whatsapp.net").put("From","123@s.whatsapp.net").put("Latitude",-23.5505).put("Longitude",-46.6333);
+  JSONObject wloc=new JSONObject().put("Event","message").put("DeviceID","5511999999999@s.whatsapp.net").put("Payload",loc);
+  MotorFluxo.Evento el=InterpretadorEvento.ler(wloc).orElseThrow();ok(el.tipo==MotorFluxo.TipoEvento.LOCALIZACAO);ok(el.latitude==-23.5505&&el.longitude==-46.6333);
+  loc.put("Type","LiveLocationMessage");ok(InterpretadorEvento.ler(wloc).orElseThrow().tipo==MotorFluxo.TipoEvento.LOCALIZACAO);
+  loc.put("Latitude",91.0);ok(InterpretadorEvento.ler(wloc).isEmpty());
+  loc.put("Latitude",-23.5);loc.put("Longitude",-181.0);ok(InterpretadorEvento.ler(wloc).isEmpty());
+  loc.put("Longitude",-46.6);loc.remove("Latitude");ok(InterpretadorEvento.ler(wloc).isEmpty());
+  // Mensagem apagada: qualquer pessoa (nao filtra RevokedFromMe).
+  JSONObject rev=new JSONObject().put("Timestamp","2026-09-16T12:00:00Z").put("Type","Unknown").put("ID","x").put("IsFromMe",false).put("IsGroup",false).put("ChatID","123@s.whatsapp.net").put("From","123@s.whatsapp.net").put("RevokedMessageID","ABCD1234-1").put("RevokedFromMe",false);
+  JSONObject wrev=new JSONObject().put("Event","message.revoked").put("DeviceID","5511999999999@s.whatsapp.net").put("Payload",rev);
+  MotorFluxo.Evento er=InterpretadorEvento.ler(wrev).orElseThrow();ok(er.tipo==MotorFluxo.TipoEvento.APAGADA);ok(er.mensagemApagada.equals("ABCD1234-1"));
+  rev.put("RevokedFromMe",true);ok(InterpretadorEvento.ler(wrev).orElseThrow().tipo==MotorFluxo.TipoEvento.APAGADA);
+  // Qualquer pessoa: mesmo quando o aviso vem marcado como "meu", o evento não é descartado.
+  rev.put("IsFromMe",true);MotorFluxo.Evento meuApagada=InterpretadorEvento.ler(wrev).orElseThrow();ok(meuApagada.tipo==MotorFluxo.TipoEvento.APAGADA);ok(!meuApagada.enviadoPorMim);
+  rev.put("IsFromMe",false);
+  rev.put("RevokedMessageID","");ok(InterpretadorEvento.ler(wrev).isEmpty());
+  rev.put("RevokedMessageID","inválido com espaço");ok(InterpretadorEvento.ler(wrev).isEmpty());
+  rev.put("RevokedMessageID","ok-1");rev.put("IsGroup",true);rev.put("ChatID","999@g.us");ok(InterpretadorEvento.ler(wrev).orElseThrow().tipo==MotorFluxo.TipoEvento.APAGADA);
+  rev.put("Type","Message");ok(InterpretadorEvento.ler(wrev).isEmpty());rev.put("Type","Unknown");
   System.out.println("Webhook: votos, identidade da enquete e validação de origem OK");
  }
 }

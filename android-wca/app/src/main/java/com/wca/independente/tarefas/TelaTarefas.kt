@@ -24,6 +24,7 @@ import java.util.concurrent.ExecutorService
 /** Editor local. A WebView não tem acesso direto à rede, arquivos ou URIs. */
 class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val worker: ExecutorService,
                   private val escolher: (String, (List<Uri>) -> Unit) -> Unit,
+                  private val localizacao: (String, (Boolean) -> Unit) -> Unit = { _, cb -> cb(false) },
                   private val editorId: String? = null,
                   private val abrirPerfil: (String) -> Unit = {},
                   private val fecharEditor: (Boolean) -> Unit = {}) {
@@ -71,6 +72,14 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
         @JavascriptInterface fun fecharEditor(salvo: Boolean) {
             if (editorId == null) return
             main.post { if (!encerrada && !activity.isFinishing && !activity.isDestroyed) this@TelaTarefas.fecharEditor(salvo) }
+        }
+        @JavascriptInterface fun permissaoLocalizacao(): Boolean = LocalizacaoDispositivo.permitida(activity.applicationContext)
+        @JavascriptInterface fun localizacaoLigada(): Boolean = LocalizacaoDispositivo.ligada(activity.applicationContext)
+        @JavascriptInterface fun pedirPermissaoLocalizacao() {
+            main.post { if (!encerrada && !activity.isDestroyed) localizacao("pedir") { ok -> js("permissaoLocalizacaoResposta($ok)") } }
+        }
+        @JavascriptInterface fun abrirConfiguracaoLocalizacao() {
+            main.post { if (!encerrada && !activity.isDestroyed) localizacao("configurar") { ok -> js("permissaoLocalizacaoResposta($ok)") } }
         }
         @JavascriptInterface fun permissaoAlarme(): Boolean = AgendaAndroid.permitido(activity.applicationContext)
         @JavascriptInterface fun abrirPermissaoAlarme() {

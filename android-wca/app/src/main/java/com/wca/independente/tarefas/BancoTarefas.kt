@@ -6,13 +6,14 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Diário privado: uma ação marcada como iniciada nunca é repetida após resultado incerto. */
-class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimentos-wca.db",null,5) {
+class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimentos-wca.db",null,6) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE eventos (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, evento TEXT NOT NULL, recebido INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor,evento))")
         criarEnviadas(db)
         criarReservas(db)
         criarOcorrencias(db)
         criarAtividade(db)
+        criarEnviosPerfil(db)
         db.execSQL("CREATE TABLE sessoes (conta TEXT NOT NULL, conversa TEXT NOT NULL, autor TEXT NOT NULL, fluxo TEXT NOT NULL, revisao TEXT NOT NULL, etapa TEXT NOT NULL, enquete TEXT NOT NULL, estado TEXT NOT NULL, atualizado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,autor))")
     }
     private fun criarEnviadas(db: SQLiteDatabase) {
@@ -25,18 +26,29 @@ class BancoTarefas(c: Context): SQLiteOpenHelper(c.applicationContext,"atendimen
         db.execSQL("CREATE TABLE agenda_ocorrencias (perfil TEXT NOT NULL, revisao TEXT NOT NULL, instante INTEGER NOT NULL, estado TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(perfil,revisao,instante))")
     }
     private fun criarAtividade(db: SQLiteDatabase) { db.execSQL("CREATE TABLE atividade_conversas (conta TEXT NOT NULL, conversa TEXT NOT NULL, instante INTEGER NOT NULL, PRIMARY KEY(conta,conversa))") }
+    /** Ultimo identificador enviado pelo proprio perfil em cada conversa; usado pela tarefa de apagar. */
+    private fun criarEnviosPerfil(db: SQLiteDatabase) { db.execSQL("CREATE TABLE envios_perfil (conta TEXT NOT NULL, conversa TEXT NOT NULL, fluxo TEXT NOT NULL, mensagem TEXT NOT NULL, criado INTEGER NOT NULL, PRIMARY KEY(conta,conversa,fluxo))") }
     fun registrarAtividade(db: SQLiteDatabase,e: MotorFluxo.Evento): Long? {
         val anterior=db.rawQuery("SELECT instante FROM atividade_conversas WHERE conta=? AND conversa=?",arrayOf(e.conta,e.conversa)).use { if(it.moveToFirst()) it.getLong(0) else null }
         if(anterior==null || e.instante>anterior) { val v=ContentValues().apply { put("conta",e.conta);put("conversa",e.conversa);put("instante",e.instante) }; check(db.insertWithOnConflict("atividade_conversas",null,v,SQLiteDatabase.CONFLICT_REPLACE)!=-1L) }
         return anterior
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        require(oldVersion in 1..4 && newVersion == 5) { "Migração não suportada; dados preservados." }
+        require(oldVersion in 1..5 && newVersion == 6) { "Migração não suportada; dados preservados." }
         if (oldVersion == 1) criarEnviadas(db)
         if (oldVersion <= 2) criarReservas(db)
         if (oldVersion <= 3) criarOcorrencias(db)
         if (oldVersion <= 4) criarAtividade(db)
+        if (oldVersion <= 5) criarEnviosPerfil(db)
     }
+    /** Guarda o ultimo envio confirmado do perfil para que uma exclusao posterior saiba o alvo. */
+    fun guardarEnvioPerfil(db: SQLiteDatabase,conta:String,conversa:String,fluxo:String,mensagem:String) {
+        if (fluxo.isBlank() || mensagem.isBlank()) return
+        val v=ContentValues().apply { put("conta",conta);put("conversa",conversa);put("fluxo",fluxo);put("mensagem",mensagem);put("criado",System.currentTimeMillis()) }
+        db.insertWithOnConflict("envios_perfil",null,v,SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    fun ultimoEnvioPerfil(db: SQLiteDatabase,conta:String,conversa:String,fluxo:String): String? =
+        db.rawQuery("SELECT mensagem FROM envios_perfil WHERE conta=? AND conversa=? AND fluxo=?",arrayOf(conta,conversa,fluxo)).use { if(it.moveToFirst()) it.getString(0) else null }
     /** Reserva durável anterior a qualquer envio; duplicatas ou retomadas incertas não são executadas. */
     fun reservarOcorrencia(perfil: String, revisao: String, instante: Long): Boolean {
         require(perfil.isNotBlank() && revisao.isNotBlank() && instante>0)

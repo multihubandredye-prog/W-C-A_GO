@@ -199,7 +199,26 @@ object ArmazenamentoFluxos {
                     val encerramento = if (a.has("encerramentoMinutos")) a.opt("encerramentoMinutos") else 0
                     require(encerramento is Int && (encerramento as Int) in 0..MotorFluxo.MAX_ENCERRAMENTO_MINUTOS) { "Prazo da enquete inválido." }
                     require(encerramento == 0 || tipoAcao == MotorFluxo.TipoAcao.ENQUETE) { "Prazo só existe em enquete." }
-                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar), encerramento as Int))
+                    val localizacao = if (tipoAcao == MotorFluxo.TipoAcao.LOCALIZACAO) {
+                        require(a.opt("localizacao") is JSONObject) { "Localização ausente." }
+                        val l = a.getJSONObject("localizacao")
+                        require(l.opt("atual") is Boolean) { "Modo de localização inválido." }
+                        if (l.getBoolean("atual")) MotorFluxo.TarefaLocalizacao.atual()
+                        else MotorFluxo.TarefaLocalizacao.fixa(texto(l, "latitude", 20), texto(l, "longitude", 20))
+                    } else null
+                    require(tipoAcao != MotorFluxo.TipoAcao.LOCALIZACAO || conteudo.isEmpty()) { "Localização sem texto." }
+                    if (tipoAcao == MotorFluxo.TipoAcao.APAGAR) {
+                        require(conteudo in setOf("", "EVENTO", "PROPRIA", "ID")) { "Alvo de exclusão inválido." }
+                        // O editor grava a tarefa como {mensagem:""}; aceitar ausência evita perder perfis antigos.
+                        val textoApagar = paraValidar.optJSONObject("tarefaTexto") ?: JSONObject().put("mensagem", "")
+                        val tarefaApagar = TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(),
+                            textoApagar.optString("mensagem", ""),
+                            false, 0, 0, true)
+                        require(!tarefaApagar.citarMensagem) { "Exclusão sem parâmetros." }
+                        if (conteudo == "ID") require(tarefaApagar.mensagem.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Informe o identificador da mensagem." }
+                        else require(tarefaApagar.mensagem.isEmpty()) { "Alvo sem identificador." }
+                    }
+                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar), encerramento as Int, localizacao))
                 }
                 for (k in 0 until opcoesJson.length()) {
                     val o=opcoesJson.getJSONObject(k); opcoes.add(MotorFluxo.Opcao(texto(o,"resposta",200), texto(o,"destino",80), if (o.has("descricao")) texto(o,"descricao",200,false) else ""))
@@ -219,7 +238,7 @@ object ArmazenamentoFluxos {
             if(tipo==MotorFluxo.TipoEvento.HORARIO) {
                 val inicial=fluxo.etapas[inicio]!!
                 require(etapas.size==1 && inicial.opcoes.isEmpty() && inicial.acoes.isNotEmpty()) { "Agendamento requer tarefas sem atendimento." }
-                require(inicial.acoes.all { (it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.VIDEO && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.AUDIO && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.DOCUMENTO && it.imagem!=null)) && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de envio com destinatários definidos." }
+                require(inicial.acoes.all { (it.tipo==MotorFluxo.TipoAcao.TEXTO || (it.tipo==MotorFluxo.TipoAcao.IMAGEM && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.VIDEO && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.AUDIO && it.imagem!=null) || (it.tipo==MotorFluxo.TipoAcao.DOCUMENTO && it.imagem!=null) || it.tipo==MotorFluxo.TipoAcao.LOCALIZACAO) && it.tarefaTexto!=null && it.tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO }) { "Agendamento requer tarefas de envio com destinatários definidos." }
             }
         }
     }

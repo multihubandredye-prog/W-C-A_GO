@@ -10,10 +10,10 @@ object LeitorFluxos {
     data class Config(val fluxo: MotorFluxo.Fluxo, val dispositivo: String, val revisao: String,
                       val horarioAtivo: Boolean, val inicio: String, val fim: String, val dias: Set<Int>, val origens: Set<String>, val horasInatividade: Int = 24, val intervaloFaixaMin: Int = 0) {
         fun textoSomente(): Boolean {
-            val acoesOk = fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || it.tipo==MotorFluxo.TipoAcao.ENQUETE || it.tipo==MotorFluxo.TipoAcao.LINK || ((it.tipo==MotorFluxo.TipoAcao.IMAGEM || it.tipo==MotorFluxo.TipoAcao.VIDEO || it.tipo==MotorFluxo.TipoAcao.AUDIO || it.tipo==MotorFluxo.TipoAcao.DOCUMENTO) && it.tarefaTexto!=null && it.imagem!=null) } }
+            val acoesOk = fluxo.etapas.values.all { etapa -> etapa.acoes.all { it.tipo==MotorFluxo.TipoAcao.TEXTO || it.tipo==MotorFluxo.TipoAcao.ENQUETE || it.tipo==MotorFluxo.TipoAcao.LINK || it.tipo==MotorFluxo.TipoAcao.LOCALIZACAO || it.tipo==MotorFluxo.TipoAcao.APAGAR || ((it.tipo==MotorFluxo.TipoAcao.IMAGEM || it.tipo==MotorFluxo.TipoAcao.VIDEO || it.tipo==MotorFluxo.TipoAcao.AUDIO || it.tipo==MotorFluxo.TipoAcao.DOCUMENTO) && it.tarefaTexto!=null && it.imagem!=null) } }
             if (fluxo.tipoGatilho==MotorFluxo.TipoEvento.HORARIO) return acoesOk
-            if (fluxo.ehMulti()) return fluxo.gatilhos.all { it.tipo in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.MIDIA,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE,MotorFluxo.TipoEvento.LINK,MotorFluxo.TipoEvento.RESPOSTA_ENQUETE) } && acoesOk
-            return fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.MIDIA,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE,MotorFluxo.TipoEvento.LINK,MotorFluxo.TipoEvento.RESPOSTA_ENQUETE) && acoesOk
+            if (fluxo.ehMulti()) return fluxo.gatilhos.all { it.tipo in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.MIDIA,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE,MotorFluxo.TipoEvento.LINK,MotorFluxo.TipoEvento.RESPONDIDA_ENQUETE,MotorFluxo.TipoEvento.LOCALIZACAO,MotorFluxo.TipoEvento.APAGADA) } && acoesOk
+            return fluxo.tipoGatilho in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.QUALQUER,MotorFluxo.TipoEvento.BOAS_VINDAS,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.MIDIA,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE,MotorFluxo.TipoEvento.LINK,MotorFluxo.TipoEvento.RESPONDIDA_ENQUETE,MotorFluxo.TipoEvento.LOCALIZACAO,MotorFluxo.TipoEvento.APAGADA) && acoesOk
         }
         fun origemPermite(e: MotorFluxo.Evento): Boolean = FiltroOrigens.permite(origens,e.conversa)
         fun horarioPermite(instante: Long): Boolean = !horarioAtivo || JanelaHorario.permite(instante,java.time.ZoneId.systemDefault(),inicio,fim,dias)
@@ -27,12 +27,22 @@ object LeitorFluxos {
     }
     fun lerTarefaTexto(a: JSONObject): TarefaTexto? {
         if (!a.has("tarefaTexto")) return null
+        if (a.optString("tipo")=="APAGAR") {
+            val t=a.getJSONObject("tarefaTexto")
+            return TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(), t.optString("mensagem",""), false, 0, 0, true)
+        }
         require(a.opt("tarefaTexto") is JSONObject && a.getString("tipo") in setOf("TEXTO","IMAGEM","VIDEO","AUDIO","DOCUMENTO"))
         val t=a.getJSONObject("tarefaTexto");val alvos=t.getJSONArray("destinatarios")
         require(t.opt("encaminhada") is Boolean && t.opt("duracao") is Int && t.opt("digitando") is Int)
         require(!t.has("citarMensagem") || t.opt("citarMensagem") is Boolean)
         val lista=(0 until alvos.length()).map { n -> require(alvos.opt(n) is String); alvos.getString(n) }
         return TarefaTexto(TarefaTexto.Destino.valueOf(t.getString("destino")),lista,a.getString("conteudo"),t.getBoolean("encaminhada"),t.getInt("duracao"),t.getInt("digitando"),t.optString("categoria",""),t.optBoolean("citarMensagem",false))
+    }
+    fun lerLocalizacao(a: JSONObject): MotorFluxo.TarefaLocalizacao? {
+        if (a.optString("tipo")!="LOCALIZACAO") return null
+        val l=a.optJSONObject("localizacao") ?: error("Localização ausente.")
+        return if (l.optBoolean("atual",false)) MotorFluxo.TarefaLocalizacao.atual()
+               else MotorFluxo.TarefaLocalizacao.fixa(l.getString("latitude"),l.getString("longitude"))
     }
     fun lerImagem(a: JSONObject): MotorFluxo.Imagem? {
         val chave=when { a.has("tarefaImagem") -> "tarefaImagem"; a.has("tarefaVideo") -> "tarefaVideo"; a.has("tarefaAudio") -> "tarefaAudio"; a.has("tarefaDocumento") -> "tarefaDocumento"; else -> return null }
@@ -58,11 +68,11 @@ object LeitorFluxos {
                         for(z in 0 until imagens.length()) {
                             val item=imagens.getJSONObject(z);val copia=JSONObject(a.toString());copia.put("conteudo",item.getString("token"));copia.getJSONObject(chaveMidia).put("legenda",if(im.optBoolean("usarLegendaComum",false)) im.getString("legendaComum") else item.getString("legenda"))
                             val opts=copia.getJSONArray("opcoes")
-                            acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(copia.getString("tipo")),copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia),copia.optInt("encerramentoMinutos",0)))
+                            acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(copia.getString("tipo")),copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia),copia.optInt("encerramentoMinutos",0),lerLocalizacao(copia)))
                         }
                     } else {
                         val copia=if(im?.optBoolean("usarLegendaComum",false)==true) JSONObject(a.toString()).also { it.getJSONObject(chaveMidia).put("legenda",im.getString("legendaComum")) } else a
-                        val opts=copia.getJSONArray("opcoes");acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(copia.getString("tipo")),copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia),copia.optInt("encerramentoMinutos",0)))
+                        val opts=copia.getJSONArray("opcoes");acoes.add(MotorFluxo.Acao(MotorFluxo.TipoAcao.valueOf(copia.getString("tipo")),copia.getString("conteudo"),(0 until opts.length()).map { opts.getString(it) },lerTarefaTexto(copia),"",lerImagem(copia),copia.optInt("encerramentoMinutos",0),lerLocalizacao(copia)))
                     }
                 }
                 val opcoes=(0 until oo.length()).map { k -> val o=oo.getJSONObject(k);MotorFluxo.Opcao(o.getString("resposta"),o.getString("destino"),o.optString("descricao","")) }

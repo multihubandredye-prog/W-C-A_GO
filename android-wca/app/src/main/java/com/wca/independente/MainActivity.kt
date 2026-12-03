@@ -20,6 +20,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.wca.independente.tarefas.LocalizacaoDispositivo
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -108,6 +109,8 @@ class MainActivity : Activity() {
     @Volatile private var primeiraListaVazia = false
     private var primeiraListaFalhou = false
     private val notificationPermissionRequest = 100
+    private val LOCALIZACAO_REQUEST = 10138
+    private var localizacaoCallback: ((Boolean) -> Unit)? = null
     private val timer = Handler(Looper.getMainLooper())
     private var pollEmAndamento = false
     private val poll = object : Runnable {
@@ -216,7 +219,7 @@ class MainActivity : Activity() {
             connectionPanel.visibility = if (index == 1) View.VISIBLE else View.GONE
             tarefasPanel.visibility = if (index == 2) View.VISIBLE else View.GONE
             if (index == 2 && telaTarefas == null) telaTarefas=com.wca.independente.tarefas.TelaTarefas(this,tarefasPanel,worker,
-                escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, abrirPerfil={ id -> abrirEditorPerfil(id) })
+                escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, localizacao={ acao,cb -> tratarLocalizacao(acao,cb) }, abrirPerfil={ id -> abrirEditorPerfil(id) })
             val activePanel = listOf(panel,connectionPanel,tarefasPanel)[index]
             activePanel.alpha=0f;activePanel.translationY=8f*resources.displayMetrics.density
             activePanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
@@ -713,8 +716,10 @@ class MainActivity : Activity() {
         val power = getSystemService(PowerManager::class.java)
         val batteryRestricted = !power.isIgnoringBatteryOptimizations(packageName)
         val storageMissing = if (Build.VERSION.SDK_INT >= 30) !android.os.Environment.isExternalStorageManager() else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        // Só aparece quando algum perfil usa "obter a localização atual"; sem isso o aviso seria ruído.
+        val localizacaoMissing = LocalizacaoDispositivo.usadaEmAlgumPerfil(this) && (!LocalizacaoDispositivo.permitida(this) || !LocalizacaoDispositivo.ligada(this))
         atualizarPrimeiraTela()
-        if (!missingInternet && !notificationsMissing && !batteryRestricted && !storageMissing) return
+        if (!missingInternet && !notificationsMissing && !batteryRestricted && !storageMissing && !localizacaoMissing) return
         permissionSection.addView(TextView(this).apply {
             text = IdiomaWca.t(this@MainActivity, "PERMISSÕES NECESSÁRIAS"); textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()); setPadding(0, (18*resources.displayMetrics.density).toInt(), 0, (8*resources.displayMetrics.density).toInt())
         })
@@ -732,6 +737,11 @@ class MainActivity : Activity() {
         }
         if (batteryRestricted) shortcut("AJUSTAR BATERIA", "Pode ajudar a reduzir interrupções. O Android ainda pode encerrar o processo; esta opção pode aumentar o consumo de bateria.") {
             openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        }
+        if (localizacaoMissing) shortcut("ATIVAR LOCALIZAÇÃO", "Um perfil envia a localização atual; o Android precisa da permissão e da localização do aparelho ligadas.") {
+            if (!LocalizacaoDispositivo.permitida(this)) {
+                pedirLocalizacao { if (!LocalizacaoDispositivo.ligada(this)) openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            } else openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
         }
         if (storageMissing) shortcut("PERMITIR LEITURA DA LICENÇA", "Necessário para acompanhar automaticamente o arquivo de licença compartilhado da Central.") {
             DialogoWca.Builder(this).setTitle("Acesso a arquivos")
@@ -815,7 +825,7 @@ class MainActivity : Activity() {
         bar.addView(fechar,LinearLayout.LayoutParams((48*density).toInt(),(48*density).toInt()));root.addView(bar)
         val body=FrameLayout(this);root.addView(body,LinearLayout.LayoutParams(-1,0,1f))
         val tela=com.wca.independente.tarefas.TelaTarefas(this,body,worker,
-            escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) },abrirPerfil={ id -> abrirEditorPerfil(id) })
+            escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) },localizacao={ acao,cb -> tratarLocalizacao(acao,cb) },abrirPerfil={ id -> abrirEditorPerfil(id) })
         telaTarefas=tela
         fechar.setOnClickListener { dialog.dismiss() }
         val moldura=BordaDialogo(this);moldura.addView(root,FrameLayout.LayoutParams(-1,-1));dialog.setContentView(moldura)
@@ -834,7 +844,7 @@ class MainActivity : Activity() {
         bar.addView(fechar,LinearLayout.LayoutParams((48*density).toInt(),(48*density).toInt()));root.addView(bar)
         val body=FrameLayout(this);root.addView(body,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f))
         val tela=com.wca.independente.tarefas.TelaTarefas(this,body,worker,
-            escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) },editorId=id,
+            escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) },localizacao={ acao,cb -> tratarLocalizacao(acao,cb) },editorId=id,
             fecharEditor={ _ -> dialog.dismiss() })
         fechar.setOnClickListener { tela.voltar { dialog.dismiss() } }
         dialog.setOnKeyListener { _,key,event -> if(key==android.view.KeyEvent.KEYCODE_BACK && event.action==android.view.KeyEvent.ACTION_UP) { tela.voltar { dialog.dismiss() };true } else key==android.view.KeyEvent.KEYCODE_BACK }
@@ -847,6 +857,22 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (abaAtual == 2 && telaTarefas != null) telaTarefas?.voltar { selecionarAba?.invoke(0) }
         else super.onBackPressed()
+    }
+    /** Pedido de localização vindo do editor de tarefas: permissão, depois a tela do sistema. */
+    private fun tratarLocalizacao(acao: String, callback: (Boolean) -> Unit) {
+        if (acao == "pedir") pedirLocalizacao(callback)
+        else {
+            // Localização desligada no aparelho: o usuário decide na tela do sistema.
+            callback(runCatching { openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); false }.getOrDefault(false))
+        }
+    }
+    /** UM pedido por vez: o Android descarta o segundo enquanto o primeiro está aberto. */
+    private fun pedirLocalizacao(callback: (Boolean) -> Unit) {
+        if (LocalizacaoDispositivo.permitida(this)) { callback(true); return }
+        if (localizacaoCallback != null) { callback(false); return }
+        localizacaoCallback = callback
+        try { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), LOCALIZACAO_REQUEST) }
+        catch (_: Exception) { localizacaoCallback = null; callback(false) }
     }
     private fun escolherMidiaTarefa(tipo: String, callback: (List<Uri>) -> Unit) {
         if (midiaTarefaCallback != null) { callback(emptyList()); return }
@@ -867,6 +893,11 @@ class MainActivity : Activity() {
         if (requestCode == 101) { atualizarPermissoes(); if (::premium.isInitialized) premium.atualizarAutomatico() }
         if (requestCode == notificationPermissionRequest) {
             atualizarPermissoes()
+        }
+        if (requestCode == LOCALIZACAO_REQUEST) {
+            val cb = localizacaoCallback; localizacaoCallback = null
+            cb?.invoke(LocalizacaoDispositivo.permitida(this))
+            if (::permissionSection.isInitialized) atualizarPermissoes()
         }
     }
     @Deprecated("Android activity result")
