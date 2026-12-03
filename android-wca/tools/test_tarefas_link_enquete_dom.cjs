@@ -9,7 +9,7 @@ w.iniciar();w.eval("atual.conta='5511999999999';atual.dispositivo='d';atual.gati
 // 1) os dois tiles existem no seletor, ao lado das tarefas classicas
 botao('+ ADICIONAR TAREFA DE ENVIO').click();
 const tiles=all('.task-picker-tile').map(x=>x.querySelector('strong').textContent);
-assert.deepEqual(tiles,['Texto','Texto com citação','Imagem','Vídeo','Áudio','Arquivo','Link','Localização','Apagar mensagem','Enquete']);
+assert.deepEqual(tiles,['Texto','Texto com citação','Imagem','Vídeo','Áudio','Arquivo','Link','Localização','Apagar mensagem','Apagar todos os status','Apagar status por ID','Enquete']);
 assert($('.task-picker-tile .task-picker-icon svg'));
 all('.task-picker-tile').find(x=>x.querySelector('strong').textContent==='Enquete').click();
 

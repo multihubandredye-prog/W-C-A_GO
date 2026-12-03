@@ -171,6 +171,20 @@ public class TesteMotorFluxo {
    List.of(new Gatilho(TipoEvento.RESPONDIDA_ENQUETE,Comparacao.IGUAL,"",List.of())),Operador.OU,false,false);
   rejeitado=false;try {new Fluxo("x","conta",true,Origem.INDIVIDUAL,"unica",List.of(new Etapa("unica",List.of(texto),List.of())),
    List.of(new Gatilho(TipoEvento.RESPONDIDA_ENQUETE,Comparacao.IGUAL,"oi",List.of())),Operador.OU,false,false);}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  // Apagar status: dois tipos separados, como no projeto da 003 (tarefas 021 e 022).
+  TarefaTexto idStatus=new TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO,List.of(),"ACA7B7B60BCBC9F44C710100B13A3FE3",false,0,0,true);
+  Acao statusTodos=new Acao(TipoAcao.APAGAR_STATUS,"",List.of(),null,"",null,0,null,new TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO,List.of(),"",false,0,0,true));
+  ok(statusTodos.idStatusInformado().isEmpty()&&statusTodos.idStatus!=null);
+  Acao statusId=new Acao(TipoAcao.APAGAR_STATUS_ID,"",List.of(),null,"",null,0,null,idStatus);
+  ok("ACA7B7B60BCBC9F44C710100B13A3FE3".equals(statusId.idStatusInformado()));
+  rejeitado=false;try {new Acao(TipoAcao.APAGAR_STATUS_ID,"",List.of(),null,"",null,0,null,new TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO,List.of(),"",false,0,0,true));}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  rejeitado=false;try {new Acao(TipoAcao.APAGAR_STATUS,"",List.of(),null,"",null,0,null,null);}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  rejeitado=false;try {new Acao(TipoAcao.APAGAR_STATUS,"texto",List.of(),null,"",null,0,null,new TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO,List.of(),"",false,0,0,true));}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  rejeitado=false;try {new Acao(TipoAcao.APAGAR_STATUS,"",List.of(),null,"",null,0,null,null);}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  rejeitado=false;try {new Acao(TipoAcao.APAGAR,"",List.of(),null,"",null,0,null,idStatus);}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
+  // O status nunca herda destinatarios nem "tarefa de envio".
+  TarefaTexto comDestino=new TarefaTexto(TarefaTexto.Destino.USUARIOS,List.of("5581999999999"),"oi",false,0,0);
+  rejeitado=false;try {new Acao(TipoAcao.APAGAR_STATUS,"",List.of(),comDestino,"",null,0,null,new TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO,List.of(),"",false,0,0,true));}catch(IllegalArgumentException ex){rejeitado=true;}ok(rejeitado);
   System.out.println("Motor: gatilho, escopo, múltiplas mídias, níveis e enquete OK");
  }
 }

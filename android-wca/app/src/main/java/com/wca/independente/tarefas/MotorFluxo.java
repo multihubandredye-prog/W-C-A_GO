@@ -8,7 +8,8 @@ public final class MotorFluxo {
     public enum Comparacao { IGUAL, CONTEM, INICIA }
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
     public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPONDIDA_ENQUETE, LINK, LOCALIZACAO, APAGADA, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
-    public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR }
+    public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR,
+                           APAGAR_STATUS, APAGAR_STATUS_ID }
     public enum Operador { E, OU }
 
     /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
@@ -58,6 +59,10 @@ public final class MotorFluxo {
         public String alvoExclusao() { return conteudo.isEmpty() ? "EVENTO" : conteudo; }
         /** Identificador informado quando o alvo e ID (vazio nos demais alvos). */
         public String idExclusao() { return tarefaTexto==null ? "" : tarefaTexto.mensagem; }
+        /** Identificador do status; existe apenas nos dois tipos de apagar status. */
+        public final TarefaTexto idStatus;
+        /** Identificador informado em "apagar status por ID" (vazio no modo completo). */
+        public String idStatusInformado() { return idStatus==null ? "" : idStatus.mensagem; }
         /** Encerramento automatico da enquete em minutos; 0 dispensa o prazo. */
         public final int encerramentoMinutos;
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes) {
@@ -73,10 +78,18 @@ public final class MotorFluxo {
             this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,0);
         }
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos) {
-            this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,encerramentoMinutos,null);
+            this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,encerramentoMinutos,null,null);
+        }
+        /** Apagar status: o identificador opcional chega em tarefaTexto, como no "apagar mensagem". */
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos, TarefaTexto idStatus) {
+            this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,encerramentoMinutos,null,idStatus);
         }
         /** Localizacao fixa ou atual; nunca aceita destinatarios por citacao. */
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos, TarefaLocalizacao tarefaLocalizacao) {
+            this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,encerramentoMinutos,tarefaLocalizacao,null);
+        }
+        /** Construtor completo: localizacao e identificador de status sao mutuamente exclusivos. */
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos, TarefaLocalizacao tarefaLocalizacao, TarefaTexto idStatus) {
             this.tarefaLocalizacao=tarefaLocalizacao;
             if (tipo==TipoAcao.LOCALIZACAO && tarefaLocalizacao==null) throw new IllegalArgumentException("Localização ausente");
             if (tipo!=TipoAcao.LOCALIZACAO && tarefaLocalizacao!=null) throw new IllegalArgumentException("Localização inesperada");
@@ -90,10 +103,26 @@ public final class MotorFluxo {
             if (tarefaTexto!=null && tipo==TipoAcao.APAGAR && tarefaTexto.citarMensagem) throw new IllegalArgumentException("Exclusão não cita mensagem");
             this.tipo = Objects.requireNonNull(tipo);
             this.conteudo = Objects.requireNonNull(conteudo);
+            // "Apagar mensagem" usa tarefaTexto; "apagar status" usa idStatus, que nunca cita nem
+            // tem destinatarios. Cada tipo so aceita o seu proprio campo.
+            boolean status=tipo==TipoAcao.APAGAR_STATUS || tipo==TipoAcao.APAGAR_STATUS_ID;
+            if (idStatus!=null && !status) throw new IllegalArgumentException("Identificador de status inesperado");
+            if (status && idStatus==null) throw new IllegalArgumentException("Identificador de status ausente");
+            if (status && tarefaTexto!=null) throw new IllegalArgumentException("Status não usa tarefa de envio");
+            this.idStatus = idStatus;
             if (tipo == TipoAcao.LOCALIZACAO) {
                 if (!conteudo.isEmpty()) throw new IllegalArgumentException("Localização sem texto");
             } else if (tipo == TipoAcao.APAGAR) {
                 if (!conteudo.isEmpty() && !conteudo.matches("EVENTO|PROPRIA|ID")) throw new IllegalArgumentException("Alvo de exclusão inválido");
+            } else if (tipo == TipoAcao.APAGAR_STATUS) {
+                // Revoga todos os status ativos: o ramo da 003 nao pede identificador.
+                if (!conteudo.isEmpty()) throw new IllegalArgumentException("Status completo sem identificador");
+            } else if (tipo == TipoAcao.APAGAR_STATUS_ID) {
+                // Revogar status usa /message/{id}/revoke, que exige um id valido.
+                if (!conteudo.isEmpty()) throw new IllegalArgumentException("Status por ID sem campos extras");
+                // Mesma regra do armazenamento: identificador entre 3 e 200 caracteres seguros.
+                // Vazio e barrado aqui porque o status por ID nunca funciona sem mensagem alvo.
+                if (!idStatus.mensagem.matches("[0-9A-Za-z._-]{3,200}")) throw new IllegalArgumentException("Informe o identificador do status");
             } else if (conteudo.trim().isEmpty()) throw new IllegalArgumentException("Conteúdo vazio");
             this.opcoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(opcoes)));
             if (tipo == TipoAcao.ENQUETE && (this.opcoes.size() < 2 || this.opcoes.stream().anyMatch(x -> x == null || x.trim().isEmpty())))

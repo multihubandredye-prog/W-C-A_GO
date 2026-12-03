@@ -57,6 +57,20 @@ object DespachanteFluxos {
                 require(acao.respostaId.matches(Regex("[0-9A-Za-z._-]{1,200}"))) { "Identificador da mensagem indisponível." }
                 "/message/" + java.net.URLEncoder.encode(acao.respostaId,"UTF-8") + "/revoke"
             }
+            MotorFluxo.TipoAcao.APAGAR_STATUS -> {
+                // Ramo "apagar todos os status" da 003: o corpo da referencia manda only phone,
+                // e o nucleo ignora o campo e varre status@broadcast do proprio dispositivo.
+                require(chat=="status@broadcast") { "Destino do status inválido." }
+                "/message/revoke_status_full"
+            }
+            MotorFluxo.TipoAcao.APAGAR_STATUS_ID -> {
+                // O ramo "por ID" da 003 chamava o mesmo endpoint completo; aqui o identificador
+                // e de fato usado, com a revogacao pontual que o nucleo ja expoe.
+                val idStatus=acao.idStatusInformado()
+                require(idStatus.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Identificador do status indisponível." }
+                require(chat=="status@broadcast") { "Destino do status inválido." }
+                "/message/" + java.net.URLEncoder.encode(idStatus,"UTF-8") + "/revoke"
+            }
             MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO,MotorFluxo.TipoAcao.DOCUMENTO -> {
                 val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); val maxMidia=if(acao.tipo==MotorFluxo.TipoAcao.VIDEO || acao.tipo==MotorFluxo.TipoAcao.DOCUMENTO) 50L*1024*1024 else 25L*1024*1024; require(f.length() in 1..maxMidia)
                 val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";MotorFluxo.TipoAcao.DOCUMENTO->"file";else->"video" }
@@ -94,7 +108,7 @@ object DespachanteFluxos {
         val result=ApiLocal.requisicao(c,"POST",route,config.dispositivo,body.toString())
         check(result.optString("code")=="SUCCESS") { "A API não confirmou o envio." }
         // Revogar não devolve message_id: o chamador não pode gravar "" como última mensagem.
-        if (efetiva.tipo==MotorFluxo.TipoAcao.APAGAR) return ""
+        if (efetiva.tipo==MotorFluxo.TipoAcao.APAGAR || efetiva.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || efetiva.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID) return ""
         return result.optJSONObject("results")?.optString("message_id").orEmpty()
     }
 }

@@ -218,7 +218,20 @@ object ArmazenamentoFluxos {
                         if (conteudo == "ID") require(tarefaApagar.mensagem.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Informe o identificador da mensagem." }
                         else require(tarefaApagar.mensagem.isEmpty()) { "Alvo sem identificador." }
                     }
-                    acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar), encerramento as Int, localizacao))
+                    if (tipoAcao == MotorFluxo.TipoAcao.APAGAR_STATUS || tipoAcao == MotorFluxo.TipoAcao.APAGAR_STATUS_ID) {
+                        // Seguem o ramo da 003: nenhum texto de envio, so o identificador opcional.
+                        require(conteudo.isEmpty()) { "Status não usa texto." }
+                        require(!paraValidar.has("tarefaTexto")) { "Status não usa tarefa de envio." }
+                        val itemStatus = paraValidar.optJSONObject("statusId") ?: JSONObject().put("mensagem", "")
+                        val idStatus = TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(),
+                            itemStatus.optString("mensagem", ""), false, 0, 0, true)
+                        if (tipoAcao == MotorFluxo.TipoAcao.APAGAR_STATUS_ID)
+                            require(idStatus.mensagem.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Informe o identificador do status." }
+                        else require(idStatus.mensagem.isEmpty()) { "Status completo sem identificador." }
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, idStatus))
+                    } else {
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar), encerramento as Int, localizacao))
+                    }
                 }
                 for (k in 0 until opcoesJson.length()) {
                     val o=opcoesJson.getJSONObject(k); opcoes.add(MotorFluxo.Opcao(texto(o,"resposta",200), texto(o,"destino",80), if (o.has("descricao")) texto(o,"descricao",200,false) else ""))
