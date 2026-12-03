@@ -61,13 +61,18 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
             }
         }
         @JavascriptInterface fun buscarCatalogo(dispositivo: String, tipo: String, requisicao: Int) {
+            // WebView entrega todo argumento como texto: "7" em vez de 7. Sem normalizar,
+            // o eco do id nao casa com o pedido no JS e a lista fica carregando para sempre.
+            // O WebView pode entregar "7" ou "7.0"; as duas formas viram 7.
+            val req=requisicao.toString().trim().toDoubleOrNull()?.toInt() ?: 0
             if (dispositivo.isBlank() || dispositivo.length>150 || tipo !in setOf("contatos","grupos") || encerrada) return
             consultas.execute {
                 runCatching {
                     val rota=if(tipo=="contatos") "/user/my/contacts?filter=chatted" else "/user/my/groups"
                     CatalogoTarefas.interpretar(ApiLocal.requisicao(activity.applicationContext,"GET",rota,dispositivo),tipo).toString()
-                }.onSuccess { js("catalogoRecebido($requisicao,${JSONObject.quote(it)})") }
-                    .onFailure { js("catalogoFalhou($requisicao,${JSONObject.quote(erro(it))})") }
+                // Mesma assinatura da ponte do editor: (id, tipo, json, erro).
+                }.onSuccess { js("catalogoRecebido($req,${JSONObject.quote(tipo)},${JSONObject.quote(it)},'')") }
+                    .onFailure { js("catalogoRecebido($req,${JSONObject.quote(tipo)},'[]',${JSONObject.quote(erro(it))})") }
             }
         }
         @JavascriptInterface fun escolherMidia(tipo: String) {

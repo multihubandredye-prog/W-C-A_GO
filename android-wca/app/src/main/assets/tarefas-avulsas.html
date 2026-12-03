@@ -71,11 +71,17 @@ function buscarCatalogo(tipo,forcar){
   seletor.carregando[tipo]=true;delete seletor.erros[tipo];renderSeletor();
   ponte.buscarCatalogo(seletor.device,tipo,seletor.id);
 }
-function catalogoRecebido(id,tipo,json,erro){if(!seletor||id!==seletor.id||!seletor.tipos.includes(tipo))return;seletor.carregando[tipo]=false;if(erro)seletor.erros[tipo]=erro;else try{const dados=JSON.parse(json);if(!Array.isArray(dados))throw Error();catalogos[seletor.device+':'+tipo]=dados}catch(e){seletor.erros[tipo]=tr('Não foi possível ler a lista.')}renderSeletor()}
+function catalogoRecebido(id,tipo,json,erro){
+  // O id volta da ponte como numero; comparar como texto cobre as duas formas.
+  if(!seletor||String(id)!==String(seletor.id)||!seletor.tipos.includes(tipo))return;seletor.carregando[tipo]=false;if(erro)seletor.erros[tipo]=erro;else try{const dados=JSON.parse(json);if(!Array.isArray(dados))throw Error();catalogos[seletor.device+':'+tipo]=dados}catch(e){seletor.erros[tipo]=tr('Não foi possível ler a lista.')}renderSeletor()}
 function fecharSeletor(aplicar){if(!seletor)return;if(aplicar){if(seletor.selecionados.size>seletor.limite){$('status').textContent=tr('Seleção excede o limite.');return}seletor.aplicar([...seletor.selecionados])}const y=seletor.retornoY,avulso=!!seletor.destino;seletor=null;
   if(avulso){if(y!=null)window.scrollTo(0,y);desenharAvulso();return}
   trocarTela('conversas',()=>{render();window.scrollTo(0,y||0)})}
-function renderSeletor(){if(!seletor)return;const root=$('app');root.replaceChildren();const s=seletor,c=el('div',undefined,'card picker-card');root.append(c);c.append(el('h2',tr('Escolher contatos e grupos')),el('p',tr('Conta selecionada')+': '+((AV.contas.find(x=>x.dispositivo===s.device)||{}).nome||s.device),'muted'));const tabs=el('div',undefined,'picker-tabs');tabs.setAttribute('role','tablist');['contatos','grupos'].forEach(tipo=>{const tab=button(tipo==='contatos'?tr('Contatos'):tr('Grupos'),()=>{s.aba=tipo;s.consulta='';s.mostrados=100;renderSeletor()},'picker-tab'+(s.aba===tipo?' active':''));tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(s.aba===tipo));tab.disabled=!s.tipos.includes(tipo);if(tab.disabled)tab.title=tr('Indisponível para o tipo de conversa ou tarefa escolhido.');tabs.append(tab)});c.append(tabs);if(s.tipos.length===1)c.append(el('p',tr('As abas disponíveis dependem do tipo de conversa ou tarefa.'),'muted'));const busca=input(c,tr('Pesquisar por nome ou número'),s.consulta,v=>{s.consulta=v;s.mostrados=100;renderListaCatalogo(false)});busca.setAttribute('autocomplete','off');c.append(button(tr('ATUALIZAR LISTA'),()=>buscarCatalogo(s.aba,true)),el('p','','muted'));c.lastChild.id='catalogo-contagem';const escolhidos=el('div');escolhidos.id='selecionados-catalogo';c.append(escolhidos);const lista=el('div');lista.id='lista-catalogo';lista.setAttribute('tabindex','0');lista.setAttribute('aria-label',tr('Lista de contatos e grupos'));c.append(lista);lista.onscroll=()=>{if(lista.scrollTop+lista.clientHeight>=lista.scrollHeight-40&&s.mostrados<s.totalFiltrado){s.mostrados+=100;renderListaCatalogo(true)}};
+function renderSeletor(){if(!seletor)return;const root=$('app');root.replaceChildren();const s=seletor,c=el('div',undefined,'card picker-card');root.append(c);c.append(el('h2',tr('Escolher contatos e grupos')),el('p',tr('Conta selecionada')+': '+((AV.contas.find(x=>x.dispositivo===s.device)||{}).nome||s.device),'muted'));const tabs=el('div',undefined,'picker-tabs');tabs.setAttribute('role','tablist');['contatos','grupos'].forEach(tipo=>{const tab=button(tipo==='contatos'?tr('Contatos'):tr('Grupos'),()=>{s.aba=tipo;s.consulta='';s.mostrados=100;renderSeletor()},'picker-tab'+(s.aba===tipo?' active':''));tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(s.aba===tipo));tab.disabled=!s.tipos.includes(tipo);if(tab.disabled)tab.title=tr('Indisponível para o tipo de conversa ou tarefa escolhido.');tabs.append(tab)});c.append(tabs);if(s.tipos.length===1)c.append(el('p',tr('As abas disponíveis dependem do tipo de conversa ou tarefa.'),'muted'));const busca=input(c,tr('Pesquisar por nome ou número'),s.consulta,v=>{s.consulta=v;s.mostrados=100;renderListaCatalogo(false)});busca.setAttribute('autocomplete','off');c.append(button(tr('ATUALIZAR LISTA'),()=>{
+    buscarCatalogo(s.aba,true);
+    // As contas tambem podem ter mudado: recarrega, e o catalogo volta quando a resposta chegar.
+    if(s.destino&&window.AvulsoBridge&&window.AvulsoBridge.carregarContas){AV.contasEstado='carregando';window.AvulsoBridge.carregarContas()}
+  }),el('p','','muted'));c.lastChild.id='catalogo-contagem';const escolhidos=el('div');escolhidos.id='selecionados-catalogo';c.append(escolhidos);const lista=el('div');lista.id='lista-catalogo';lista.setAttribute('tabindex','0');lista.setAttribute('aria-label',tr('Lista de contatos e grupos'));c.append(lista);lista.onscroll=()=>{if(lista.scrollTop+lista.clientHeight>=lista.scrollHeight-40&&s.mostrados<s.totalFiltrado){s.mostrados+=100;renderListaCatalogo(true)}};
   if(s.destino){
     const acoes=el('div',undefined,'footer-actions');
     acoes.append(button(tr('CANCELAR'),()=>fecharSeletor(false)));
@@ -497,7 +503,10 @@ function desenharDestinos(box){
     });
     card.append(lista);
   } else card.append(el('p',tr('Nenhum destinatário na lista.'),'muted'));
-  card.append(button(finais.length?tr('ALTERAR SELEÇÃO'):tr('ESCOLHER CONTATOS E GRUPOS'),()=>abrirSeletorDestinos(),'primary'));
+  const pronta=!!(AV.contas.find(c=>c.dispositivo===AV.dispositivo)||{}).estado&&AV.contas.find(c=>c.dispositivo===AV.dispositivo).estado==='CONECTADO';
+  const escolher=button(finais.length?tr('ALTERAR SELEÇÃO'):tr('ESCOLHER CONTATOS E GRUPOS'),()=>abrirSeletorDestinos(),'primary');
+  if(!pronta)escolher.disabled=true;
+  card.append(escolher);
   card.append(el('p',tr('De 1 a 100 destinatários por envio.'),'muted'));
   // Avulsos: um número ou JID que não está na agenda. Fica discreto para não virar mural.
   const detalhe=el('details');
@@ -553,6 +562,16 @@ function desenharContaAvulsa(box){
     lista.append(row);
   });
   card.append(lista);
+  const atual=AV.contas.find(c=>c.dispositivo===AV.dispositivo);
+  if(atual&&atual.estado==='CONECTANDO'){
+    const avisoConta=el('div',undefined,'notice');
+    avisoConta.append(el('p',tr('Esta conta ainda está conectando. O envio só funciona quando ela ficar conectada.')));
+    avisoConta.append(button(tr('ATUALIZAR CONTAS'),()=>{
+      AV.contasEstado='carregando';desenharAvulso();
+      if(window.AvulsoBridge&&window.AvulsoBridge.carregarContas)window.AvulsoBridge.carregarContas();
+    }));
+    card.append(avisoConta);
+  }
   box.append(card);
 }
 
@@ -594,6 +613,8 @@ function enviarTudo(){
   AV.resultado=null;
   if(!AV.contas.length){aviso(tr('Nenhuma conta conectada.'));return}
   if(!AV.dispositivo||!AV.conta){aviso(tr('Escolha a conta que envia.'));return}
+  const contaAtual=AV.contas.find(c=>c.dispositivo===AV.dispositivo);
+  if(!contaAtual||contaAtual.estado!=='CONECTADO'){aviso(tr('A conta escolhida ainda está conectando. Aguarde ela ficar conectada e atualize.'));return}
   const caixa=$('destinos-caixa');if(caixa&&caixa.value.trim()&&!lerCaixa())return;
   const destinos=destinosFinais();
   if(!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'));return}
@@ -636,6 +657,7 @@ function carregarContas(lista){
   let recebidas=lista;
   if(typeof recebidas==='string'){try{recebidas=JSON.parse(recebidas)}catch(e){recebidas=[]}}
   AV.contas=Array.isArray(recebidas)?recebidas:[];
+  AV.contasEstado='pronto';
   // Sem conta escolhida, marca a principal (ou a primeira): e a que o envio vai usar.
   if(!AV.contas.some(c=>c.dispositivo===AV.dispositivo)){
     const escolhida=AV.contas.find(c=>c.principal)||AV.contas.find(c=>c.estado==='CONECTADO')||AV.contas[0];
@@ -693,6 +715,7 @@ function desenharAvulso(){
   const area=$('app');const modo='avulso';
   if(area.dataset.modo!==modo){area.dataset.modo=modo;area.classList.remove('view-enter');void area.offsetWidth;area.classList.add('view-enter')}
   camposErro=new WeakMap();
+  if(seletor){render();return}
   // O render() do editor limpa #app e desenha o cartao de Tarefas. Os cartoes
   // avulsos entram depois e o de destinatarios vai para o topo.
   render();

@@ -44,4 +44,14 @@ assert(sel1.textContent.includes('558197573129'),'deveria marcar a principal, na
 [...doc.querySelectorAll('#app .account-row')].find(r=>r.textContent.includes('Comercial')).click();
 const sel2=doc.querySelector('#app .account-row.selected');
 assert(sel2.textContent.includes('5581911112222'),'troca de conta nao marcou a escolhida');
-console.log('Contas avulsas: string JSON, array, vazio, principal e troca OK');
+// conta ainda conectando: avisa e nao deixa escolher contatos nem enviar
+w.carregarContas(JSON.stringify([{conta:'558197573129',dispositivo:'d1',nome:'Andredye',estado:'CONECTANDO'}]));
+assert(doc.querySelector('#app').textContent.includes('ainda está conectando'),'sem aviso de conta conectando');
+const escolherBtn=[...doc.querySelectorAll('button')].find(x=>x.textContent.includes('ESCOLHER CONTATOS'));
+assert(escolherBtn.disabled,'deixou escolher contatos com conta desconectada');
+// quando a conta conecta, a tela se ajusta sozinha (sem sair e voltar)
+w.carregarContas(JSON.stringify([{conta:'558197573129',dispositivo:'d1',nome:'Andredye',estado:'CONECTADO'}]));
+const escolherBtn2=[...doc.querySelectorAll('button')].find(x=>x.textContent.includes('ESCOLHER CONTATOS'));
+assert.equal(escolherBtn2.disabled,false,'botao continuou bloqueado depois de conectar');
+assert.equal(doc.querySelector('#app').textContent.includes('ainda está conectando'),false,'aviso nao sumiu');
+console.log('Contas avulsas: string JSON, array, vazio, principal, troca e conectando OK');

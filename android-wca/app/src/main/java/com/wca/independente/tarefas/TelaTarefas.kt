@@ -114,14 +114,18 @@ class TelaTarefas(private val activity: Activity, parent: ViewGroup, private val
             GerenciadorFluxos.limparSessoes(activity.applicationContext) { ok -> js("atendimentosLimpos($ok)") }
         }
         @JavascriptInterface fun buscarCatalogo(dispositivo: String, tipo: String, requisicao: Int) {
+            // WebView entrega todo argumento como texto: "7" em vez de 7. Sem normalizar,
+            // o eco do id nao casa com o pedido no JS e a lista fica carregando para sempre.
+            // O WebView pode entregar "7" ou "7.0"; as duas formas viram 7.
+            val req=requisicao.toString().trim().toDoubleOrNull()?.toInt() ?: 0
             if (dispositivo.isBlank() || dispositivo.length>150 || tipo !in setOf("contatos","grupos") || encerrada) return
             consultas.execute {
                 val resultado=runCatching {
                     val rota=if(tipo=="contatos") "/user/my/contacts?filter=chatted" else "/user/my/groups"
                     CatalogoTarefas.interpretar(ApiLocal.requisicao(activity.applicationContext,"GET",rota,dispositivo),tipo).toString()
                 }
-                resultado.onSuccess { js("catalogoRecebido($requisicao,${JSONObject.quote(tipo)},${JSONObject.quote(it)},'')") }
-                    .onFailure { js("catalogoRecebido($requisicao,${JSONObject.quote(tipo)},'[]',${JSONObject.quote(erro(it))})") }
+                resultado.onSuccess { js("catalogoRecebido($req,${JSONObject.quote(tipo)},${JSONObject.quote(it)},'')") }
+                    .onFailure { js("catalogoRecebido($req,${JSONObject.quote(tipo)},'[]',${JSONObject.quote(erro(it))})") }
             }
         }
         @JavascriptInterface fun miniatura(token: String) {
