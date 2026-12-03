@@ -892,8 +892,8 @@ class MainActivity : Activity() {
     @Deprecated("Compatibilidade com o botão voltar do Android")
     override fun onBackPressed() {
         if (abaAtual == 2 && telaTarefas != null) telaTarefas?.voltar { selecionarAba?.invoke(0) }
-        if (abaAtual == 3 && dialogoEnvios?.isShowing == true) { dialogoEnvios?.dismiss(); return true }
-        else super.onBackPressed()
+        if (abaAtual == 3 && dialogoEnvios?.isShowing == true) { dialogoEnvios?.dismiss(); return }
+        super.onBackPressed()
     }
     /** Pedido de localização vindo do editor de tarefas: permissão, depois a tela do sistema. */
     private fun tratarLocalizacao(acao: String, callback: (Boolean) -> Unit) {
