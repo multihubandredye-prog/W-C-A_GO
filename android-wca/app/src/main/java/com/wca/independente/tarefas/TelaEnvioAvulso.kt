@@ -1,0 +1,154 @@
+package com.wca.independente.tarefas
+
+import android.app.Activity
+import android.graphics.Color
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.JsResult
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import com.wca.independente.ApiLocal
+import com.wca.independente.IdiomaWca
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ExecutorService
+
+/**
+ * Aba de tarefas avulsas: monta a ação, escolhe os destinatários e envia na hora.
+ * Nada é gravado em perfis e nada fica salvo ao fechar — o rascunho vive só na tela.
+ * A WebView é a mesma do editor (sem rede, sem arquivos); o envio passa pelo Android.
+ */
+class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private val worker: ExecutorService,
+                      private val escolher: (String, (List<Uri>) -> Unit) -> Unit,
+                      private val localizacao: (String, (Boolean) -> Unit) -> Unit) {
+    private val main=Handler(Looper.getMainLooper())
+    private val web=WebView(activity)
+    private val consultas=java.util.concurrent.Executors.newFixedThreadPool(2)
+    @Volatile private var encerrada=false
+    @Volatile private var enviando=false
+    private var confirmacao: android.app.Dialog?=null
+    private var resultadoConfirmacao: JsResult?=null
+    private fun js(code: String) { main.post { if (!encerrada && !activity.isDestroyed && !activity.isFinishing) web.evaluateJavascript(code,null) } }
+    private fun erro(t: Throwable) = IdiomaWca.t(activity, t.message?.take(240) ?: "Não foi possível concluir a operação.")
+
+    private val bridge = object {
+        @JavascriptInterface fun carregarContas() {
+            consultas.execute {
+                runCatching {
+                    val result=ApiLocal.listaDispositivos(ApiLocal.requisicao(activity.applicationContext,"GET","/devices"))
+                    CatalogoTarefas.contas(result).toString()
+                }.onSuccess { js("carregarContas(${JSONObject.quote(it)})") }
+                    .onFailure { js("erroContas()") }
+            }
+        }
+        @JavascriptInterface fun buscarCatalogo(dispositivo: String, tipo: String, requisicao: Int) {
+            if (dispositivo.isBlank() || dispositivo.length>150 || tipo !in setOf("contatos","grupos") || encerrada) return
+            consultas.execute {
+                runCatching {
+                    val rota=if(tipo=="contatos") "/user/my/contacts?filter=chatted" else "/user/my/groups"
+                    CatalogoTarefas.interpretar(ApiLocal.requisicao(activity.applicationContext,"GET",rota,dispositivo),tipo).toString()
+                }.onSuccess { js("catalogoRecebido($requisicao,${JSONObject.quote(it)})") }
+                    .onFailure { js("catalogoFalhou($requisicao,${JSONObject.quote(erro(it))})") }
+            }
+        }
+        @JavascriptInterface fun escolherMidia(tipo: String) {
+            val mime=when(tipo){"IMAGEM"->"image";"AUDIO"->"audio";"VIDEO"->"video";"DOCUMENTO"->"document";else->return}
+            main.post {
+                if (!encerrada && !activity.isDestroyed) escolher(mime) { uris ->
+                    if (uris.isEmpty()) js("midiasRecebidas('[]',${JSONObject.quote("Nenhuma mídia selecionada.")})")
+                    else worker.execute {
+                        val resultado=JSONArray();var erros=if(uris.size>30) 1 else 0
+                        for(uri in uris.take(30)) runCatching { ArmazenamentoFluxos.importar(activity.applicationContext,uri,mime) }
+                            .onSuccess { resultado.put(it) }.onFailure { erros++ }
+                        val msg=if(erros>0) "Algumas mídias não foram importadas. Confira o formato e o tamanho." else ""
+                        js("midiasRecebidas(${JSONObject.quote(resultado.toString())},${JSONObject.quote(msg)})")
+                    }
+                }
+            }
+        }
+        @JavascriptInterface fun permissaoLocalizacao(): Boolean = LocalizacaoDispositivo.permitida(activity.applicationContext)
+        @JavascriptInterface fun localizacaoLigada(): Boolean = LocalizacaoDispositivo.ligada(activity.applicationContext)
+        @JavascriptInterface fun pedirPermissaoLocalizacao() {
+            main.post { if (!encerrada && !activity.isDestroyed) localizacao("pedir") { ok -> js("permissaoLocalizacaoResposta($ok)") } }
+        }
+        @JavascriptInterface fun abrirConfiguracaoLocalizacao() {
+            main.post { if (!encerrada && !activity.isDestroyed) localizacao("configurar") { ok -> js("permissaoLocalizacaoResposta($ok)") } }
+        }
+        /** Dispara um destinatário por vez; o JS só manda o próximo depois do retorno. */
+        @JavascriptInterface fun enviar(json: String) {
+            if (enviando) { js("envioResultado(false,${JSONObject.quote("Já existe um envio em andamento.")},0,0)"); return }
+            if (json.length > 200_000) { js("envioResultado(false,${JSONObject.quote("Tarefa muito grande.")},0,0)"); return }
+            enviando=true
+            worker.execute {
+                var enviados=0; var total=0; val falhas=JSONArray()
+                val resultado=runCatching {
+                    val pedido=JSONObject(json)
+                    val conta=pedido.getString("conta"); val dispositivo=pedido.getString("dispositivo")
+                    val intervalo=pedido.optInt("intervaloSegundos",0)
+                    val acao=ExecutorAvulso.lerAcao(pedido.getJSONObject("acao"))
+                    val destinos=pedido.getJSONArray("destinos")
+                    total=destinos.length()
+                    check(total in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Informe de 1 a ${ExecucaoTarefas.MAX_DESTINATARIOS} destinatários." }
+                    ExecutorAvulso.verificarConta(activity.applicationContext, conta, dispositivo)
+                    for (i in 0 until destinos.length()) {
+                        if (encerrada) break
+                        val d=destinos.getJSONObject(i)
+                        val destino=ExecucaoTarefas.Destinatario(d.getString("jid"), d.optString("rotulo",""))
+                        js("envioProgresso($i,$total,${JSONObject.quote(destino.rotulo.ifBlank { destino.jid })})")
+                        runCatching { ExecutorAvulso.executar(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
+                            { fase -> js("envioFase($i,${JSONObject.quote(fase)})") }) }
+                            .onSuccess { enviados++ }
+                            .onFailure { val nome=(if(destino.rotulo.isBlank()) destino.jid else destino.rotulo) as String
+                            falhas.put(JSONObject().put("rotulo",nome).put("erro",erro(it))) }
+                    }
+                }
+                enviando=false
+                resultado.onSuccess { js("envioResultado(true,'',$enviados,$total,${JSONObject.quote(falhas.toString())})") }
+                    .onFailure { js("envioResultado(false,${JSONObject.quote(erro(it))},$enviados,$total,${JSONObject.quote(falhas.toString())})") }
+            }
+        }
+    }
+
+    init {
+        web.setBackgroundColor(Color.TRANSPARENT)
+        web.setOnTouchListener { v,event ->
+            if (event.actionMasked==android.view.MotionEvent.ACTION_DOWN || event.actionMasked==android.view.MotionEvent.ACTION_MOVE)
+                v.parent?.requestDisallowInterceptTouchEvent(true)
+            else if (event.actionMasked==android.view.MotionEvent.ACTION_UP || event.actionMasked==android.view.MotionEvent.ACTION_CANCEL)
+                v.parent?.requestDisallowInterceptTouchEvent(false)
+            false
+        }
+        web.settings.javaScriptEnabled=true; web.settings.allowFileAccess=false; web.settings.allowContentAccess=false
+        web.settings.blockNetworkLoads=true; web.settings.domStorageEnabled=false
+        web.webChromeClient=object: WebChromeClient() {
+            override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult): Boolean {
+                if (encerrada || confirmacao != null || activity.isFinishing || activity.isDestroyed) { result.cancel(); return true }
+                resultadoConfirmacao=result
+                val d=android.app.AlertDialog.Builder(activity)
+                    .setTitle(IdiomaWca.t(activity,"Confirmação"))
+                    .setMessage(message.orEmpty())
+                    .setNegativeButton(IdiomaWca.t(activity,"CANCELAR")) { _, _ -> resultadoConfirmacao=null; result.cancel() }
+                    .setPositiveButton(IdiomaWca.t(activity,"CONFIRMAR")) { _, _ -> resultadoConfirmacao=null; result.confirm() }
+                    .create()
+                d.setOnCancelListener { if(resultadoConfirmacao===result) { resultadoConfirmacao=null; result.cancel() } }
+                d.setOnDismissListener { confirmacao=null; if(resultadoConfirmacao===result) { resultadoConfirmacao=null; result.cancel() } }
+                confirmacao=d; d.show(); return true
+            }
+        }
+        web.webViewClient=object: WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?)=true
+        }
+        web.addJavascriptInterface(bridge,"AvulsoBridge")
+        parent.addView(web,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
+        val original=activity.assets.open("tarefas-avulsas.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val html=original.replace("<script>","<script>window.wcaAnimacoes=${IdiomaWca.animacoes(activity)};</script><script>")
+        web.loadDataWithBaseURL("https://tarefas.wca.invalid/",IdiomaWca.html(activity,html),"text/html","UTF-8",null)
+    }
+    fun atualizar() { js("if(window.AvulsoBridge)window.AvulsoBridge.carregarContas()") }
+    fun encerrar() { encerrada=true; consultas.shutdownNow(); resultadoConfirmacao?.cancel();resultadoConfirmacao=null;confirmacao?.dismiss();confirmacao=null; web.removeJavascriptInterface("AvulsoBridge"); (web.parent as? ViewGroup)?.removeView(web); web.destroy() }
+}

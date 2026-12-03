@@ -1,0 +1,134 @@
+package com.wca.independente.tarefas;
+
+import com.wca.independente.tarefas.FiltroOrigens;
+import com.wca.independente.tarefas.MotorFluxo;
+import java.util.*;
+
+/**
+ * Tarefas avulsas, sem perfil e sem gatilho: a mesma açao do editor de perfis,
+ * disparada na hora para uma lista de destinatários. Núcleo puro: não grava,
+ * não fala com a rede e não conhece Android, para poder ser testado aqui.
+ */
+public final class ExecucaoTarefas {
+    private ExecucaoTarefas() {}
+
+    public enum Tipo { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR, APAGAR_STATUS, APAGAR_STATUS_ID }
+
+    /** Um destinatário: número, LID ou grupo, já normalizado pelo catálogo. */
+    public static final class Destinatario {
+        public final String jid, rotulo;
+        public Destinatario(String jid, String rotulo) {
+            this.jid = Objects.requireNonNull(jid); this.rotulo = rotulo == null ? "" : rotulo;
+            requireJid(jid);
+        }
+    }
+
+    /** Rascunho: identificador temporário é o token da mídia importada (32 hex) ou vazio. */
+    public static final class Acao {
+        public final Tipo tipo;
+        public final String conteudo;
+        public final List<String> opcoes;
+        public final String legenda;
+        public final boolean visualizacaoUnica, comprimir, encaminhada;
+        public final int duracaoSegundos, digitandoSegundos, encerramentoMinutos;
+        public final boolean localizacaoAtual;
+        public final String latitude, longitude;
+        public final String statusId;
+
+        public Acao(Tipo tipo, String conteudo, List<String> opcoes, String legenda, boolean visualizacaoUnica,
+                    boolean comprimir, boolean encaminhada, int duracaoSegundos, int digitandoSegundos,
+                    int encerramentoMinutos, boolean localizacaoAtual, String latitude, String longitude, String statusId) {
+            this.tipo = Objects.requireNonNull(tipo);
+            this.conteudo = conteudo == null ? "" : conteudo;
+            this.opcoes = Collections.unmodifiableList(new ArrayList<>(opcoes == null ? List.of() : opcoes));
+            this.legenda = legenda == null ? "" : legenda;
+            this.visualizacaoUnica = visualizacaoUnica; this.comprimir = comprimir; this.encaminhada = encaminhada;
+            if (duracaoSegundos < 0 || duracaoSegundos > 90) throw new IllegalArgumentException("Duração inválida");
+            if (digitandoSegundos < 0 || digitandoSegundos > 30) throw new IllegalArgumentException("Tempo digitando inválido");
+            this.duracaoSegundos = duracaoSegundos; this.digitandoSegundos = digitandoSegundos;
+            if (encerramentoMinutos < 0 || encerramentoMinutos > MotorFluxo.MAX_ENCERRAMENTO_MINUTOS) throw new IllegalArgumentException("Prazo da enquete inválido");
+            if (encerramentoMinutos > 0 && tipo != Tipo.ENQUETE) throw new IllegalArgumentException("Prazo só existe em enquete");
+            this.encerramentoMinutos = encerramentoMinutos;
+            this.localizacaoAtual = localizacaoAtual; this.latitude = latitude == null ? "" : latitude; this.longitude = longitude == null ? "" : longitude;
+            this.statusId = statusId == null ? "" : statusId;
+            validar();
+        }
+
+        private void validar() {
+            switch (tipo) {
+                case TEXTO:
+                    if (this.conteudo.trim().isEmpty() || this.conteudo.length() > 5000) throw new IllegalArgumentException("Mensagem vazia");
+                    if (!this.opcoes.isEmpty()) throw new IllegalArgumentException("Texto sem opções");
+                    break;
+                case IMAGEM: case AUDIO: case VIDEO: case DOCUMENTO:
+                    if (!this.conteudo.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Mídia não importada");
+                    if (this.legenda.length() > 5000) throw new IllegalArgumentException("Legenda longa");
+                    break;
+                case ENQUETE:
+                    if (this.conteudo.trim().isEmpty() || this.conteudo.length() > 200) throw new IllegalArgumentException("Pergunta inválida");
+                    if (this.opcoes.size() < 2 || this.opcoes.size() > 12) throw new IllegalArgumentException("A enquete precisa de 2 a 12 opções");
+                    for (String o : this.opcoes) if (o == null || o.trim().isEmpty() || o.length() > 200) throw new IllegalArgumentException("Opção da enquete inválida");
+                    break;
+                case LINK:
+                    if (!this.conteudo.matches("(?i)^(https?://|www\\.)\\S{3,}$")) throw new IllegalArgumentException("Link inválido");
+                    break;
+                case LOCALIZACAO:
+                    if (this.localizacaoAtual) { if (!this.latitude.isEmpty() || !this.longitude.isEmpty()) throw new IllegalArgumentException("Localização atual sem coordenadas"); }
+                    else {
+                        double lat = numero(this.latitude), lon = numero(this.longitude);
+                        if (Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new IllegalArgumentException("Coordenadas fora da faixa");
+                    }
+                    break;
+                case APAGAR:
+                    if (!this.conteudo.matches("PROPRIA|ID")) throw new IllegalArgumentException("Alvo de exclusão inválido");
+                    if (this.conteudo.equals("ID") && !this.statusId.matches("[0-9A-Za-z._-]{3,200}")) throw new IllegalArgumentException("Informe o identificador da mensagem");
+                    if (this.conteudo.equals("PROPRIA") && !this.statusId.isEmpty()) throw new IllegalArgumentException("Alvo sem identificador");
+                    break;
+                case APAGAR_STATUS:
+                    if (!this.statusId.isEmpty()) throw new IllegalArgumentException("Status completo sem identificador");
+                    break;
+                case APAGAR_STATUS_ID:
+                    if (!this.statusId.matches("[0-9A-Za-z._-]{3,200}")) throw new IllegalArgumentException("Informe o identificador do status");
+                    break;
+                default: throw new IllegalArgumentException("Tipo não suportado");
+            }
+            // Só estes tipos usam destinatários; os demais agem sobre algo já existente.
+            if (!usaDestinatarios() && (!opcoes.isEmpty() && tipo != Tipo.ENQUETE)) throw new IllegalArgumentException("Opções inesperadas");
+        }
+
+        /** Apagar mensagem e status não escolhem destinatário. */
+        public boolean usaDestinatarios() {
+            return tipo != Tipo.APAGAR && tipo != Tipo.APAGAR_STATUS && tipo != Tipo.APAGAR_STATUS_ID;
+        }
+    }
+
+    private static double numero(String v) {
+        try { return Double.parseDouble(v.replace(',', '.')); }
+        catch (RuntimeException e) { throw new IllegalArgumentException("Coordenada inválida"); }
+    }
+
+    /** Aceita 5 a 20 dígitos (com ou sem @s.whatsapp.net) ou grupo no formato número-id@g.us. */
+    public static void requireJid(String jid) {
+        if (jid == null) throw new IllegalArgumentException("Destinatário vazio");
+        boolean usuario = jid.matches("[0-9]{5,20}(@s\\.whatsapp\\.net|@lid)?");
+        boolean grupo = jid.matches("[0-9]{5,20}(-[0-9]{1,20})?@g\\.us");
+        if (!usuario && !grupo) throw new IllegalArgumentException("Destinatário inválido: " + jid);
+    }
+
+    /** Junta a caixa digitada com os itens escolhidos na lista, sem repetir e preservando a ordem. */
+    public static List<Destinatario> juntar(List<Destinatario> digitados, List<Destinatario> escolhidos) {
+        LinkedHashMap<String, Destinatario> mapa = new LinkedHashMap<>();
+        for (Destinatario d : digitados) mapa.putIfAbsent(FiltroOrigens.normalizar(d.jid), d);
+        for (Destinatario d : escolhidos) mapa.putIfAbsent(FiltroOrigens.normalizar(d.jid), d);
+        List<Destinatario> saida = new ArrayList<>(mapa.values());
+        if (saida.size() > MAX_DESTINATARIOS) throw new IllegalArgumentException("Limite de " + MAX_DESTINATARIOS + " destinatários por envio.");
+        return saida;
+    }
+    public static final int MAX_DESTINATARIOS = 100;
+
+    /** Destino efetivo de um item: número vira @s.whatsapp.net, grupo fica como está. */
+    public static String jidEfetivo(Destinatario d) {
+        String n = FiltroOrigens.normalizar(d.jid);
+        return n.contains("@") ? n : n + "@s.whatsapp.net";
+    }
+}

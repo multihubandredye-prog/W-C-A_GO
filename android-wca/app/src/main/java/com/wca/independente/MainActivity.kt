@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private var dialogoEditorPerfil: android.app.Dialog? = null
     private var dialogoListaPerfis: android.app.Dialog? = null
     private var telaTarefas: com.wca.independente.tarefas.TelaTarefas? = null
+    private var telaEnvios: com.wca.independente.tarefas.TelaEnvioAvulso? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val avatarWorker = Executors.newSingleThreadExecutor()
     private val imageWorker = Executors.newSingleThreadExecutor()
@@ -187,9 +188,10 @@ class MainActivity : Activity() {
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
         val installTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "INSTALAÇÃO"); isAllCaps = false }
         val connectTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "CONEXÕES"); isAllCaps = false }
+        val enviosTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "ENVIOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
         val receiverTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
         val tasksTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "PERFIS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
-        listOf(installTab, connectTab, tasksTab, receiverTab).forEach { button ->
+        listOf(installTab, connectTab, tasksTab, enviosTab, receiverTab).forEach { button ->
             button.minWidth = 0; button.minimumWidth = 0; button.minimumHeight = 0
             button.setPadding((3*headerDensity).toInt(), 0, (3*headerDensity).toInt(), 0)
             button.maxLines = 1; button.gravity = android.view.Gravity.CENTER
@@ -198,38 +200,45 @@ class MainActivity : Activity() {
         tabs.addView(installTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
         tabs.addView(connectTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
         tabs.addView(tasksTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
+        tabs.addView(enviosTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
         tabs.addView(receiverTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
         card.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*headerDensity).toInt() })
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val tarefasPanel=FrameLayout(this).apply { visibility=View.GONE }
+        val enviosPanel=FrameLayout(this).apply { visibility=View.GONE }
         card.addView(panel); card.addView(connectionPanel)
         card.addView(tarefasPanel,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels*0.72f).toInt().coerceAtLeast((360*resources.displayMetrics.density).toInt())))
+        card.addView(enviosPanel,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels*0.72f).toInt().coerceAtLeast((360*resources.displayMetrics.density).toInt())))
         val logo = LogoWhatsAnimado(this)
         conteudo.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (90 * resources.displayMetrics.density).toInt()).apply {
             topMargin = (20 * resources.displayMetrics.density).toInt(); bottomMargin = (12 * resources.displayMetrics.density).toInt()
         })
         fun showTab(index: Int) {
-            require(index in 0..3)
-            if (index == 3) { abrirRecebimentos(); return }
+            require(index in 0..4)
+            if (index == 4) { abrirRecebimentos(); return }
             if (index == 2) { abrirListaPerfis(); return }
-            if (index == abaAtual && listOf(panel,connectionPanel,tarefasPanel)[index].visibility == View.VISIBLE) return
+            val paineis = listOf(panel,connectionPanel,tarefasPanel,enviosPanel)
+            if (index == abaAtual && paineis[index].visibility == View.VISIBLE) return
             abaAtual = index; tabConexoes = index == 1
             panel.visibility = if (index == 0) View.VISIBLE else View.GONE
             connectionPanel.visibility = if (index == 1) View.VISIBLE else View.GONE
             tarefasPanel.visibility = if (index == 2) View.VISIBLE else View.GONE
+            enviosPanel.visibility = if (index == 3) View.VISIBLE else View.GONE
             if (index == 2 && telaTarefas == null) telaTarefas=com.wca.independente.tarefas.TelaTarefas(this,tarefasPanel,worker,
                 escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, localizacao={ acao,cb -> tratarLocalizacao(acao,cb) }, abrirPerfil={ id -> abrirEditorPerfil(id) })
-            val activePanel = listOf(panel,connectionPanel,tarefasPanel)[index]
+            if (index == 3 && telaEnvios == null) telaEnvios=com.wca.independente.tarefas.TelaEnvioAvulso(this,enviosPanel,worker,
+                escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, localizacao={ acao,cb -> tratarLocalizacao(acao,cb) })
+            val activePanel = paineis[index]
             activePanel.alpha=0f;activePanel.translationY=8f*resources.displayMetrics.density
             activePanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
-            listOf(installTab,connectTab,tasksTab,receiverTab).forEachIndexed { i,button -> button.background=fundoAba(i==index);button.setTextColor(if(i==index) 0xffb5fb2a.toInt() else 0xffc0d5d9.toInt()) }
+            listOf(installTab,connectTab,tasksTab,enviosTab,receiverTab).forEachIndexed { i,button -> button.background=fundoAba(i==index);button.setTextColor(if(i==index) 0xffb5fb2a.toInt() else 0xffc0d5d9.toInt()) }
             if (index == 1 && ::conexoes.isInitialized) conexoes.atualizar(false)
         }
         selecionarAba = { showTab(it) }; trocarAba = { showTab(if(it) 1 else 0) }
-        installTab.background=fundoAba(true);connectTab.background=fundoAba(false);receiverTab.background=fundoAba(false);tasksTab.background=fundoAba(false)
-        installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xffc0d5d9.toInt());receiverTab.setTextColor(0xffc0d5d9.toInt());tasksTab.setTextColor(0xffc0d5d9.toInt())
-        installTab.setOnClickListener { showTab(0) };connectTab.setOnClickListener { showTab(1) };receiverTab.setOnClickListener { showTab(3) };tasksTab.setOnClickListener { showTab(2) }
+        installTab.background=fundoAba(true);connectTab.background=fundoAba(false);receiverTab.background=fundoAba(false);tasksTab.background=fundoAba(false);enviosTab.background=fundoAba(false)
+        installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xffc0d5d9.toInt());receiverTab.setTextColor(0xffc0d5d9.toInt());tasksTab.setTextColor(0xffc0d5d9.toInt());enviosTab.setTextColor(0xffc0d5d9.toInt())
+        installTab.setOnClickListener { showTab(0) };connectTab.setOnClickListener { showTab(1) };receiverTab.setOnClickListener { showTab(4) };tasksTab.setOnClickListener { showTab(2) };enviosTab.setOnClickListener { showTab(3) }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
             this.text = IdiomaWca.t(this@MainActivity, text); textSize = size; setTextColor(color)
             val d = resources.displayMetrics.density
@@ -419,7 +428,7 @@ class MainActivity : Activity() {
                 if (kotlin.math.abs(dy) > 60*density && kotlin.math.abs(dy) > kotlin.math.abs(dx)) swipeAtivo = false
                 else if (kotlin.math.abs(dx) >= 115*density && kotlin.math.abs(dx) > kotlin.math.abs(dy)*1.3f) {
                     swipeAtivo = false
-                    if (dx < 0 && abaAtual < 2) selecionarAba?.invoke(abaAtual+1)
+                    if (dx < 0 && abaAtual < 3) selecionarAba?.invoke(abaAtual+1)
                     else if (dx > 0 && abaAtual > 0) selecionarAba?.invoke(abaAtual-1)
                 }
             }
@@ -914,5 +923,5 @@ class MainActivity : Activity() {
             if (requestCode == Premium.REQUEST_PHOTO) premium.receberFoto(it)
         }
     }
-    override fun onDestroy() { if (::premium.isInitialized) premium.encerrar(); dialogoEditorPerfil?.dismiss(); dialogoListaPerfis?.dismiss(); telaTarefas?.encerrar(); telaTarefas=null; midiaTarefaCallback=null; dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { if (::premium.isInitialized) premium.encerrar(); dialogoEditorPerfil?.dismiss(); dialogoListaPerfis?.dismiss(); telaTarefas?.encerrar(); telaTarefas=null; telaEnvios?.encerrar(); telaEnvios=null; midiaTarefaCallback=null; dialogoReceiver?.dismiss(); if (::avisos.isInitialized) avisos.encerrar(); progressoReinicio?.fechar(); progressoReinicio = null; timer.removeCallbacks(poll); avisoTimer.removeCallbacksAndMessages(null); if (::conexoes.isInitialized) conexoes.encerrar(); if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.encerrar(); worker.shutdown(); avatarWorker.shutdown(); imageWorker.shutdown(); super.onDestroy() }
 }
