@@ -92,6 +92,16 @@ class AlarmePerfilReceiver:BroadcastReceiver() {
 class ReinicioAgendaReceiver:BroadcastReceiver() {
     override fun onReceive(context:Context,intent:Intent) {
         if(intent.action !in setOf(Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED,Intent.ACTION_TIME_CHANGED,Intent.ACTION_TIMEZONE_CHANGED,AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED))return
-        val pending=goAsync();val worker=Executors.newSingleThreadExecutor();worker.execute { try { runCatching { AgendaAndroid.replanejar(context) } } finally { pending.finish();worker.shutdown() } }
+        val subir = intent.action in setOf(Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED)
+        val pending=goAsync();val worker=Executors.newSingleThreadExecutor();worker.execute {
+            try {
+                runCatching { AgendaAndroid.replanejar(context) }
+                // Depois de reiniciar o aparelho, retoma a API se ela estava ligada quando o
+                // aparelho desligou. O que o usuário desligou na tela (wca_pausado) continua desligado.
+                if (subir && context.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_ligado",false)) {
+                    runCatching { ServicoApi.iniciar(context) }
+                }
+            } finally { pending.finish();worker.shutdown() }
+        }
     }
 }

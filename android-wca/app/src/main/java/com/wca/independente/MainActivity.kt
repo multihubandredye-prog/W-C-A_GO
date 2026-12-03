@@ -385,7 +385,7 @@ class MainActivity : Activity() {
                 setApiStatus(api)
                 val pausado = getSharedPreferences("api_local", MODE_PRIVATE).getBoolean("wca_pausado", false)
                 if (pronto && !pausado && !api.startsWith("API ONLINE")) iniciarApi()
-                else if (pronto && !pausado) runCatching { ServicoApi.iniciar(this) }
+                else if (pronto && !pausado) { runCatching { ServicoApi.iniciar(this) }; getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_ligado", true).apply() }
                 if (pausado) apiStatus.text = IdiomaWca.t(this@MainActivity, "WCA desabilitado.")
             }
         }
@@ -602,7 +602,7 @@ class MainActivity : Activity() {
             .setMessage("A API e seu monitor serão parados. Suas conexões e configurações serão preservadas; você poderá habilitar novamente pelo menu.")
             .setNegativeButton("NÃO", null).setPositiveButton("SIM") { _, _ ->
                 val prefs = getSharedPreferences("api_local", MODE_PRIVATE)
-                if (!prefs.edit().putBoolean("wca_pausado", true).commit()) { apiStatus.text = IdiomaWca.t(this@MainActivity, "Não foi possível desabilitar o WCA."); return@setPositiveButton }
+                if (!prefs.edit().putBoolean("wca_pausado", true).putBoolean("wca_ligado", false).commit()) { apiStatus.text = IdiomaWca.t(this@MainActivity, "Não foi possível desabilitar o WCA."); return@setPositiveButton }
                 stopService(Intent(this, ServicoApi::class.java))
                 worker.execute {
                     val stopped = runCatching { ApiLocal.pararParaTroca() }.getOrDefault(false)
@@ -639,7 +639,7 @@ class MainActivity : Activity() {
         }
     }
     private fun iniciarApi() {
-        if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) { apiStatus.text = IdiomaWca.t(this@MainActivity, "Não foi possível habilitar o WCA."); return }
+        if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).putBoolean("wca_ligado", true).commit()) { apiStatus.text = IdiomaWca.t(this@MainActivity, "Não foi possível habilitar o WCA."); return }
         startApi.isEnabled = false; install.isEnabled = false
         runCatching { ServicoApi.iniciar(this) }.onFailure { apiStatus.text = IdiomaWca.t(this@MainActivity, "Não foi possível iniciar o monitor em primeiro plano.") }
         apiStatus.text = IdiomaWca.t(this@MainActivity, "Tentando iniciar a API…")
@@ -654,7 +654,7 @@ class MainActivity : Activity() {
             .setMessage("A API será reiniciada para aplicar a configuração. Suas sessões e arquivos serão preservados.")
             .setNegativeButton("CANCELAR", null).setPositiveButton("REINICIAR") { _, _ ->
                 if (progressoReinicio != null) return@setPositiveButton
-                if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).commit()) {
+                if (!getSharedPreferences("api_local", MODE_PRIVATE).edit().putBoolean("wca_pausado", false).putBoolean("wca_ligado", true).commit()) {
                     DialogoWca.Builder(this).setTitle("Não foi possível reiniciar").setMessage("Não foi possível habilitar o WCA.").setPositiveButton("FECHAR", null).show(); return@setPositiveButton
                 }
                 val progress = ProgressoReinicio(this); progressoReinicio = progress; progress.mostrar()
