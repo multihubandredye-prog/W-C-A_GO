@@ -50,7 +50,17 @@ object ExecutorAvulso {
             val tarefaTexto=TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(), acao.conteudo, acao.encaminhada, acao.duracaoSegundos, acao.digitandoSegundos)
             return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, tarefaTexto, "", null, acao.encerramentoMinutos, loc)
         }
-        return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, null, "", imagem, acao.encerramentoMinutos, loc,
+        // Imagem, video, audio e arquivo TAMBEM precisam de tarefaTexto: o MotorFluxo recusa
+        // midia sem ela ("Imagem inválida"). Era por isso que todo envio de imagem falhava.
+        // O MotorFluxo exige tarefaTexto em midia e amarra tarefaTexto.mensagem==acao.conteudo.
+        // Como conteudo e o TOKEN do arquivo, a mensagem recebe o token; a legenda que vai
+        // para o WhatsApp esta em acao.legenda (lida pelo DespachanteFluxos).
+        val tarefaMidia = if (imagem!=null && acao.tipo in setOf(ExecucaoTarefas.Tipo.IMAGEM,
+                ExecucaoTarefas.Tipo.VIDEO, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.DOCUMENTO))
+            TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(),
+                acao.conteudo, acao.encaminhada, acao.duracaoSegundos, acao.digitandoSegundos)
+        else null
+        return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, tarefaMidia, "", imagem, acao.encerramentoMinutos, loc,
             if (acao.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS || acao.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS_ID)
                 TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(), acao.statusId, false, 0, 0, true)
             else null)
