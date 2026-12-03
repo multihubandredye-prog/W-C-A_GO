@@ -13,6 +13,8 @@ object CatalogoTarefas {
             val id=d.optString("id")
             if (id.isBlank() || !vistos.add(id)) continue
             val estado=d.optString("state")
+            // A tela avulsa considera "pronta" a conta com estado CONECTADO; qualquer outra coisa
+            // vira CONECTANDO, para o botao de enviar saber que ainda nao pode disparar.
             if (estado.equals("logged_in",true) && conta.matches(Regex("[0-9]{5,20}")))
                 saida.put(JSONObject().put("conta",conta).put("dispositivo",id).put("nome",d.optString("display_name").ifBlank { conta }).put("estado","CONECTADO"))
             else if (estado.equals("connected",true) || estado.equals("connecting",true))

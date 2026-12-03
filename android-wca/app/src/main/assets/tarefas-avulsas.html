@@ -472,6 +472,7 @@ function desenharDestinos(box){
   card.append(el('h3',tr('Escolher da conta')));
   const filtro=el('input');filtro.placeholder=tr('Buscar nome ou número');filtro.setAttribute('aria-label',tr('Buscar'));
   cat.append(filtro);
+  const atualizarLista=button(tr('ATUALIZAR LISTA'),()=>{if(!AV.dispositivo)return;AV.catalogo={contatos:[],grupos:[]};AV.carregandoCat=false;buscarCatalogo();desenharAvulso()});
   const desenharLista=()=>{
     const terme=filtro.value.trim().toLowerCase();
     const tudo=[...(AV.catalogo.contatos||[]).map(x=>({...x,grupo:false})),...(AV.catalogo.grupos||[]).map(x=>({...x,grupo:true}))]
@@ -488,9 +489,10 @@ function desenharDestinos(box){
       b.setAttribute('aria-pressed',String(marcado));
       area.append(b);
     });
-    cat.replaceChildren(filtro,area);
+    cat.replaceChildren(filtro,atualizarLista,area);
   };
   filtro.oninput=desenharLista;desenharLista();
+  if(AV.carregandoCat)cat.append(el('p',tr('Carregando contatos e grupos…'),'muted'));
   card.append(cat);
   box.append(card);
 }
@@ -499,11 +501,15 @@ function desenharEnvio(box){
   card.append(el('h2',tr('Envio')));
   // conta conectada
   const sel=el('select');sel.setAttribute('aria-label',tr('Conta'));
-  if(!AV.contas.length){const o=el('option',AV.contasEstado==='carregando'?tr('Carregando…'):tr('Nenhuma conta conectada'));o.value='';sel.append(o);sel.disabled=true}
+  if(!AV.contas.length){const o=el('option',AV.contasEstado==='carregando'?tr('Carregando…'):AV.contasEstado==='erro'?tr('Não foi possível carregar as contas'):tr('Nenhuma conta conectada'));o.value='';sel.append(o);sel.disabled=true}
   AV.contas.forEach(c=>{const o=el('option',(c.nome||c.conta)+' · '+c.conta);o.value=c.dispositivo;sel.append(o)});
   if(AV.dispositivo)sel.value=AV.dispositivo;
   sel.onchange=()=>{const c=AV.contas.find(x=>x.dispositivo===sel.value);AV.dispositivo=c?c.dispositivo:'';AV.conta=c?c.conta:'';AV.catalogo={contatos:[],grupos:[]};if(c)buscarCatalogo();desenharAvulso()};
   card.append(el('label',tr('Conta que envia')),sel);
+  if(!AV.contas.length)card.append(button(AV.contasEstado==='carregando'?tr('BUSCANDO CONTAS…'):tr('TENTAR NOVAMENTE'),()=>{
+    AV.contasEstado='carregando';AV.tentativas=0;desenharAvulso();
+    if(window.AvulsoBridge&&window.AvulsoBridge.carregarContas)window.AvulsoBridge.carregarContas();
+  }),AV.contasEstado==='carregando'?undefined:el('p',tr('Confira se a API está online em CONEXÕES e se há um aparelho conectado.'),'muted'));
   const inte=el('input');inte.type='number';inte.min='0';inte.max='10';inte.value=String(AV.intervalo??1);
   inte.setAttribute('aria-label',tr('Intervalo entre destinatários'));
   inte.oninput=()=>{AV.intervalo=Number(inte.value)||0};
@@ -558,12 +564,24 @@ function envioResultado(ok,erro,enviados,total,falhas){
   AV.progresso=null;AV.resultado=card;desenharAvulso();
 }
 function carregarContas(lista){
-  AV.contas=Array.isArray(lista)?lista:[];
+  // A ponte do Android manda uma string JSON; a versao do editor (acima) tambem.
+  // Aceitar as duas formas evita a lista chegar vazia e a tela dizer "Nenhuma conta conectada".
+  let recebidas=lista;
+  if(typeof recebidas==='string'){try{recebidas=JSON.parse(recebidas)}catch(e){recebidas=[]}}
+  AV.contas=Array.isArray(recebidas)?recebidas:[];
   AV.contasEstado='pronta';
+  AV.tentativas=0;
   if(!AV.dispositivo&&AV.contas.length){const c=AV.contas.find(x=>x.principal)||AV.contas[0];AV.dispositivo=c.dispositivo;AV.conta=c.conta;buscarCatalogo()}
   desenharAvulso();
 }
-function erroContas(){AV.contasEstado='erro';desenharAvulso()}
+function erroContas(){
+  AV.contasEstado='erro';desenharAvulso();
+  // A API pode estar subindo: tenta de novo algumas vezes antes de desistir.
+  if(AV.tentativas<10&&window.AvulsoBridge&&window.AvulsoBridge.carregarContas){
+    AV.tentativas=(AV.tentativas||0)+1;
+    setTimeout(()=>{if(window.AvulsoBridge)window.AvulsoBridge.carregarContas()},2500);
+  }
+}
 function buscarCatalogo(){
   if(!AV.dispositivo||AV.carregandoCat)return;
   AV.carregandoCat=true;
