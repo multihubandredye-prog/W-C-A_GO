@@ -1,23 +1,14 @@
 package com.wca.independente.tarefas
 
 import android.Manifest
-import android.app.Activity
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
-import android.database.Cursor
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds
 import com.wca.independente.ApiLocal
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
 
@@ -41,6 +32,9 @@ object AgendaContatos {
 
     /** Numero maximo de contatos por execucao: a agenda do aparelho pode ser enorme. */
     const val LIMITE_CONTATOS = 2000
+
+    /** Codigo do pedido de permissao, respondido em MainActivity.onRequestPermissionsResult. */
+    const val PEDIDO_AGENDA = 10139
 
     fun permitida(c: Context): Boolean =
         c.checkSelfPermission(PERMISSAO_LER) == PackageManager.PERMISSION_GRANTED &&
@@ -81,26 +75,6 @@ object AgendaContatos {
         return false
     }
 
-    /**
-     * Pede as duas permissoes de agenda na thread principal e espera a resposta.
-     * O android nao entrega um callback para requestPermissions; a resposta chega em
-     * onRequestPermissionsResult da Activity, entao aqui esperamos a permissao aparecer
-     * (o app fica bloqueado no processo de trabalho, nunca na thread principal).
-     */
-    fun pedirPermissao(atividade: Activity): Boolean {
-        if (permitida(atividade)) return true
-        atividade.runOnUiThread {
-            runCatching { atividade.requestPermissions(arrayOf(PERMISSAO_LER, PERMISSAO_ESCREVER), PEDIDO_AGENDA) }
-        }
-        val limite = System.currentTimeMillis() + 120_000L
-        while (System.currentTimeMillis() < limite) {
-            if (permitida(atividade)) return true
-            if (atividade.isFinishing || atividade.isDestroyed) return false
-            Thread.sleep(250)
-        }
-        return false
-    }
-    const val PEDIDO_AGENDA = 10139
 
     private class Contato(val id: Long, val nome: String, val numeros: List<String>)
 
