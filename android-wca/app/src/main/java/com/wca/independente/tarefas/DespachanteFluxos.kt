@@ -284,13 +284,20 @@ object DespachanteFluxos {
         require(grupo.endsWith("@g.us")) { "Escolha o grupo." }
         val temFoto=token.isNotBlank()
         if (temFoto) {
-            val arquivo=ArmazenamentoFluxos.arquivoMidia(c,token)
-            // A API recusa acima de 10 MB antes de processar; conferir aqui dá a mensagem
-            // certa em vez de um erro HTTP genérico.
-            require(arquivo.length() in 1..(10L*1024*1024)) { "A imagem do grupo deve ter até 10 MB." }
+            val original=ArmazenamentoFluxos.arquivoMidia(c,token)
             aoMudar("contato|1/1|$grupo|processando")
-            val resposta=ApiLocal.requisicaoMultipart(c,dispositivo,"/group/photo",
-                mapOf("group_id" to grupo), arquivo, "photo", "foto.jpg")
+            // Antes de enviar, a imagem vira um JPEG que caiba no limite da API.
+            // A checagem de 10 MB era feita no arquivo ORIGINAL da galeria: uma foto
+            // de celular (12 MB, 4000 px) era recusada mesmo cabendo depois de
+            // reduzida. A foto do grupo nem precisa de resolucao alta.
+            val arquivo=prepararFotoDoGrupo(c,original)
+            val resposta=try {
+                ApiLocal.requisicaoMultipart(c,dispositivo,"/group/photo",
+                    mapOf("group_id" to grupo), arquivo, "photo", "foto.jpg")
+            } finally {
+                // O temporario da compressao nao fica no aparelho depois do envio.
+                if (arquivo!==original) runCatching { arquivo.delete() }
+            }
             require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não alterou a foto do grupo." } }
             aoMudar("contato|1/1|$grupo|ok")
             return JSONObject().put("grupo",grupo).put("foto",true)
@@ -302,6 +309,44 @@ object DespachanteFluxos {
         require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não removeu a foto do grupo." } }
         aoMudar("contato|1/1|$grupo|ok")
         return JSONObject().put("grupo",grupo).put("foto",false).toString()
+    }
+
+    /**
+     * Deixa a foto pronta para o /group/photo: JPEG de no maximo 1024 px no lado
+     * maior. Se o arquivo original ja e pequeno e cabe no limite, ele vai como esta
+     * (sem reencodar e perder qualidade). O temporario e apagado no fim.
+     */
+    private fun prepararFotoDoGrupo(c: Context, original: java.io.File): java.io.File {
+        val limite=10L*1024*1024
+        val menorLado=640
+        if (original.length() in 1..limite/2) {
+            // Ja e pequena: tenta ler as dimensoes; se cabe folgado, vai direto.
+            val bounds=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
+            android.graphics.BitmapFactory.decodeFile(original.absolutePath,bounds)
+            if (bounds.outWidth in 1..menorLado*2 && bounds.outHeight in 1..menorLado*2) {
+                require(original.length() in 1..limite) { "A imagem do grupo deve ter até 10 MB." }
+                return original
+            }
+        }
+        val imagem=runCatching { android.graphics.BitmapFactory.decodeFile(original.absolutePath) }.getOrNull()
+            ?: error("Não foi possível ler a imagem escolhida. Use PNG ou JPEG.")
+        val lado=1024
+        val reduzida=if(imagem.width>lado || imagem.height>lado) {
+            val f=lado.toFloat()/Math.max(imagem.width,imagem.height)
+            android.graphics.Bitmap.createScaledBitmap(imagem,(imagem.width*f).toInt().coerceAtLeast(1),
+                (imagem.height*f).toInt().coerceAtLeast(1),true).also { if(it!==imagem) imagem.recycle() }
+        } else imagem
+        val pasta=java.io.File(c.cacheDir,"foto-grupo").apply { mkdirs() }
+        val saida=java.io.File(pasta,"grupo-"+System.nanoTime()+".jpg")
+        var qualidade=88
+        while (true) {
+            saida.outputStream().use { out -> reduzida.compress(android.graphics.Bitmap.CompressFormat.JPEG,qualidade,out) }
+            if (saida.length()<=limite || qualidade<=40) break
+            qualidade-=12
+        }
+        reduzida.recycle()
+        require(saida.length() in 1..limite) { "A imagem do grupo deve ter até 10 MB." }
+        return saida
     }
 
     /** Nome do grupo: POST /group/name com o nome novo em conteudo. */

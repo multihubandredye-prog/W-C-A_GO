@@ -186,7 +186,7 @@ class Tela(unittest.TestCase):
 
     def test_foto_abre_a_galeria_e_tem_remover(self):
         trecho = EXTRA[EXTRA.index("function grupoExistenteDaTarefa(box,a){"):]
-        trecho = trecho[:5000]
+        trecho = trecho[:9000]
         self.assertIn("escolherMidia('IMAGEM')", trecho)
         # A foto do grupo tem pendencia propria (fotoPendente): `pendente` gravaria
         # o token em tarefaImagem e a troca ficaria presa na primeira imagem.
@@ -232,6 +232,26 @@ class Tela(unittest.TestCase):
         self.assertIn("fun miniaturaDoGrupo(grupo: String, token: String)", TELA)
         self.assertIn("avatarDoGrupoRecebido(${JSONObject.quote(grupo)},'',${JSONObject.quote(base64)})", TELA)
         self.assertIn("grupo-foto-escolha", (RAIZ / "tools/assets/avulso.css").read_text(encoding="utf-8"))
+
+    def test_foto_do_grupo_e_reduzida_antes_do_limite(self):
+        """Foto grande de celular nao pode ser recusada: reduz antes de checar 10 MB.
+
+        A checagem era feita no arquivo ORIGINAL da galeria; 12 MB / 4000 px davam
+        "A imagem do grupo deve ter ate 10 MB" mesmo cabendo depois de reduzida.
+        """
+        self.assertIn("private fun prepararFotoDoGrupo(", DESPACHANTE)
+        trecho = DESPACHANTE[DESPACHANTE.index("private fun prepararFotoDoGrupo("):]
+        trecho = trecho[:trecho.index("/** Nome do grupo")]
+        self.assertIn("BitmapFactory.decodeFile", trecho)
+        self.assertIn("createScaledBitmap", trecho)
+        self.assertIn("Bitmap.CompressFormat.JPEG", trecho)
+        self.assertIn("10L*1024*1024", trecho)
+        # A checagem que recusava o original saiu de alterarFoto.
+        foto = DESPACHANTE[DESPACHANTE.index("private fun alterarFoto("):DESPACHANTE.index("private fun prepararFotoDoGrupo(")]
+        self.assertIn("val arquivo=prepararFotoDoGrupo(c,original)", foto)
+        self.assertNotIn('require(arquivo.length() in 1..(10L*1024*1024))', foto)
+        # O temporario da compressao e apagado depois do envio.
+        self.assertIn("if (arquivo!==original) runCatching { arquivo.delete() }", foto)
 
     def test_resultado_do_grupo_sem_json_cru(self):
         """Depois de enviar, o cartao diz o que mudou em vez de "Fotos removidas"."""

@@ -738,8 +738,14 @@ function consultaProgresso(tarefa,nome,estado){
   }
   const avatar=AV.tipoConsulta==='OBTER_AVATAR'
     ||(AV.tiposPorTarefa&&AV.tiposPorTarefa[1]==='OBTER_AVATAR');
+  // Tarefa de grupo: "processando" e o proprio envio (foto/nome/anuncio/sair), nao
+  // uma consulta -- antes a linha ficava em "Consultando…" e depois "Foto salva".
+  const grupo=AV.tipoConsulta==='GRUPO_IMAGEM'||AV.tipoConsulta==='GRUPO_NOME'
+    ||AV.tipoConsulta==='GRUPO_ANUNCIO'||AV.tipoConsulta==='GRUPO_SAIR'
+    ||(AV.tiposPorTarefa&&/^GRUPO_/.test(String(AV.tiposPorTarefa[1]||'')));
   bloco.querySelector('.progresso-estado').textContent=
-    estado==='processando'?tr('Consultando…'):estado==='ok'?tr(avatar?'Foto encontrada':'Foto salva'):estado==='pulou'?tr('Já tinha foto'):estado==='falhou'?tr('Falhou'):tr('Sem foto');
+    grupo?(estado==='processando'?tr('Enviando…'):estado==='ok'?tr('Concluído'):estado==='falhou'?tr('Falhou'):tr('Aguardando'))
+    :estado==='processando'?tr('Consultando…'):estado==='ok'?tr(avatar?'Foto encontrada':'Foto salva'):estado==='pulou'?tr('Já tinha foto'):estado==='falhou'?tr('Falhou'):tr('Sem foto');
   const ops=bloco.querySelector('.progresso-ops');
   // Consulta de avatar com varios contatos: o Android nao manda "quantos" no inicio,
   // entao o total do painel e o numero de ALVOS DISTINTOS ja vistos. Antes o total
@@ -1231,6 +1237,7 @@ function avatarDoGrupoRecebido(jid,base64,escolhida){
     else miniaturasDeGrupo[jid].__ultima='data:image/jpeg;base64,'+escolhida;
     document.querySelectorAll('img[data-foto-escolhida]').forEach(img=>{
       if(img.dataset.fotoEscolhida===jid)img.src=miniaturaDoGrupo(jid,tarefa?tarefa.conteudo:'');
+      pintarEscolhida(img);
     });
     return
   }
@@ -1249,6 +1256,14 @@ function avatarDoGrupoRecebido(jid,base64,escolhida){
 }
 /** Existe foto atual guardada para o grupo (o quadro nao esta em "?"). */
 function temFotoDoGrupo(jid){return !!fotosDeGrupo[jid]}
+/** Esconde o vazio/pendente do quadro da NOVA foto quando a imagem chega. */
+function pintarEscolhida(img){
+  const quadro=img&&img.parentElement;
+  if(!quadro)return;
+  const pendente=quadro.querySelector('.grupo-foto-pendente');
+  if(pendente)pendente.hidden=!!img.src&&img.src.indexOf('data:')===0;
+  img.hidden=!img.src;
+}
 /** Mantem alvos e a lista de grupos em sincronia sem recarregar a tela inteira. */
 function revalidarGrupo(a){
   if(!a||!Array.isArray(a.alvos))a&&(a.alvos=[]);
@@ -1351,14 +1366,27 @@ if(a.tipo==='GRUPO_IMAGEM'||a.tipo==='GRUPO_NOME'||a.tipo==='GRUPO_ANUNCIO'||a.t
     // "1 / 1" e o usuario nao via qual foto ia ser enviada.
     if(escolhida){
       const alvo=a.alvos[0]||'';
-      const miniatura=el('div',undefined,'grupo-foto-linha grupo-foto-escolha');
+      // ANTES -> DEPOIS, lado a lado: a foto de hoje e a que vai entrar. Antes a
+      // imagem escolhida aparecia solta embaixo, sem relacao com a atual.
+      const comparacao=el('div',undefined,'grupo-foto-troca');
+      const antes=el('div',undefined,'grupo-foto-coluna');
+      antes.append(el('small',tr('Foto atual'),'grupo-foto-rotulo'),quadroFotoDoGrupo(alvo));
+      const seta=el('span','→','grupo-foto-seta');
+      seta.setAttribute('aria-hidden','true');
+      const depois=el('div',undefined,'grupo-foto-coluna');
       const imagem=el('img',undefined,'grupo-foto-img');
-      imagem.alt=tr('Imagem escolhida');
+      imagem.alt=tr('Nova foto');
       imagem.dataset.fotoEscolhida=alvo;
       const src=miniaturaDoGrupo(alvo,escolhida);
       if(src)imagem.src=src;
-      miniatura.append(imagem,el('strong',tr('Imagem escolhida')));
-      box.append(miniatura);
+      else imagem.hidden=true;
+      const quadroNovo=el('div',undefined,'grupo-foto-atual');
+      const pendenteNovo=el('span','…','grupo-foto-pendente');
+      pendenteNovo.hidden=!!src;
+      quadroNovo.append(imagem,pendenteNovo);
+      depois.append(el('small',tr('Nova foto'),'grupo-foto-rotulo'),quadroNovo);
+      comparacao.append(antes,seta,depois);
+      box.append(comparacao);
       // A ponte da aba manda a miniatura logo depois da escolha; aqui so falta
       // quando a tarefa veio de um envio salvo (a miniatura nao acompanha o rascunho).
       if(!src)pedirMiniaturaDoGrupo(alvo,escolhida);
