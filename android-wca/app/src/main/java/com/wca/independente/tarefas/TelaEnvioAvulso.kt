@@ -168,7 +168,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
             enviando=true
             worker.execute {
                 var enviados=0; var total=0; val falhas=JSONArray()
-                val resultado=runCatching {
+                val resultado=runCatching<String?> {
                     val pedido=JSONObject(json)
                     val conta=pedido.getString("conta"); val dispositivo=pedido.getString("dispositivo")
                     val intervalo=pedido.optInt("intervaloSegundos",0)
@@ -183,6 +183,19 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                                 else listOf(ExecutorAvulso.lerAcao(pedido.getJSONObject("acao")))
                     check(acoes.isNotEmpty()) { "Adicione pelo menos uma tarefa." }
                     check(acoes.size <= 30) { "Tarefas demais." }
+                    // Consultas (avatar, grupos) nao tem destinatario: rodam uma vez e o painel
+                    // mostra o JSON. Misturar com envio deixaria a lista de destinatarios sem
+                    // sentido para elas, entao a lista inteira precisa ser de consulta.
+                    val soConsulta = acoes.all { it.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || it.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS }
+                    if (soConsulta) {
+                        ExecutorAvulso.verificarConta(activity.applicationContext, conta, dispositivo)
+                        val c=ExecutorAvulso.consultar(activity.applicationContext, dispositivo, acoes, intervalo,
+                            { fase -> js("envioFase(0,${JSONObject.quote(fase)},1,${JSONObject.quote("consulta")})") })
+                        total=acoes.size; enviados=acoes.size-c.falhas.size
+                        for (f in c.falhas) falhas.put(JSONObject().put("rotulo", "Consulta").put("erro", f))
+                        return@runCatching c.json
+                    }
+                    check(!acoes.any { it.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || it.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS }) { "Consulta não se mistura com tarefas de envio." }
                     // Tarefas que nao vao para uma conversa (publicar status, apagar status)
                     // nao precisam de destinatario: se so houver elas, a lista pode vir vazia
                     // e a volta unica usa o proprio numero da conta.
@@ -238,7 +251,11 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     }
                 }
                 enviando=false
-                resultado.onSuccess { js("envioResultado(true,'',$enviados,$total,${JSONObject.quote(falhas.toString())})") }
+                // Consulta nao "envia": o painel recebe as linhas prontas em envioConsultas.
+                resultado.onSuccess { saidaConsulta ->
+                    if (saidaConsulta != null) js("envioConsultas(${JSONObject.quote(saidaConsulta)},${JSONObject.quote(falhas.toString())})")
+                    else js("envioResultado(true,'',$enviados,$total,${JSONObject.quote(falhas.toString())})")
+                }
                     .onFailure { js("envioResultado(false,${JSONObject.quote(erro(it))},$enviados,$total,${JSONObject.quote(falhas.toString())})") }
             }
         }

@@ -13,6 +13,9 @@ import org.json.JSONObject
 object ExecutorAvulso {
     data class Resultado(val enviados: Int, val falhas: List<String>, val total: Int)
 
+    /** O que a consulta (031/032) devolveu, para o painel mostrar. */
+    data class Consulta(val json: String, val falhas: List<String>)
+
     /** Confere se a conta informada está conectada, como o fluxo faz antes de enviar. */
     fun verificarConta(c: Context, conta: String, dispositivo: String) {
         val arr=ApiLocal.listaDispositivos(ApiLocal.requisicao(c,"GET","/devices"))
@@ -42,6 +45,8 @@ object ExecutorAvulso {
             ExecucaoTarefas.Tipo.STATUS_IMAGEM -> MotorFluxo.TipoAcao.STATUS_IMAGEM
             ExecucaoTarefas.Tipo.STATUS_VIDEO -> MotorFluxo.TipoAcao.STATUS_VIDEO
             ExecucaoTarefas.Tipo.RESPONDER_STATUS -> MotorFluxo.TipoAcao.RESPONDER_STATUS
+            ExecucaoTarefas.Tipo.OBTER_AVATAR -> MotorFluxo.TipoAcao.OBTER_AVATAR
+            ExecucaoTarefas.Tipo.LISTAR_GRUPOS -> MotorFluxo.TipoAcao.LISTAR_GRUPOS
         }
         val imagem = if (acao.tipo in setOf(ExecucaoTarefas.Tipo.IMAGEM, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.VIDEO,
                 ExecucaoTarefas.Tipo.DOCUMENTO, ExecucaoTarefas.Tipo.STATUS_IMAGEM, ExecucaoTarefas.Tipo.STATUS_VIDEO))
@@ -49,6 +54,10 @@ object ExecutorAvulso {
         val loc = if (acao.tipo==ExecucaoTarefas.Tipo.LOCALIZACAO)
             (if (acao.localizacaoAtual) MotorFluxo.TarefaLocalizacao.atual()
              else MotorFluxo.TarefaLocalizacao.fixa(acao.latitude, acao.longitude)) else null
+        // Consultas (avatar, grupos) nao enviam nada: vao direto para DespachanteFluxos.consultar.
+        if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || acao.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS) {
+            return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, null, "", null, 0, null)
+        }
         // O MotorFluxo so aceita tarefaTexto em TEXTO e em midia. LINK e LOCALIZACAO
         // vao sem ela: localizacao nem tem mensagem (e o texto sairia como "tarefa de
         // texto incompleta"), e link tem o proprio campo.
@@ -120,6 +129,22 @@ object ExecutorAvulso {
      * Uma tarefa com galeria manda TODAS as mídias: cada token vira um envio com a
      * sua legenda. Antes só o primeiro token saía, e as outras imagens ficavam no rascunho.
      */
+    /**
+     * Consultas (031/032) nao tem destinatario: rodam uma vez e devolvem o JSON.
+     * Uma falha nao interrompe as outras, igual ao envio.
+     */
+    fun consultar(c: Context, dispositivo: String, acoes: List<ExecucaoTarefas.Acao>,
+                  intervaloSegundos: Int, aoMudar: (String) -> Unit): Consulta {
+        val partes = JSONArray(); val falhas = mutableListOf<String>()
+        for ((indice, acao) in acoes.withIndex()) {
+            if (indice>0 && intervaloSegundos>0) Thread.sleep(intervaloSegundos*1000L)
+            runCatching { DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, "")) }
+                .onSuccess { partes.put(JSONObject().put(acao.tipo.name, it)) }
+                .onFailure { falhas.add("Tarefa ${indice + 1} · ${acao.tipo.name}: ${it.message ?: "falhou"}") }
+        }
+        return Consulta(JSONObject().put("consultas", partes).toString(), falhas)
+    }
+
     fun enviarMidias(c: Context, conta: String, dispositivo: String, destino: ExecucaoTarefas.Destinatario,
                      acao: ExecucaoTarefas.Acao, intervaloSegundos: Int, aoMudar: (String) -> Unit,
                      aoOperar: (Int, Int) -> Unit = { _, _ -> }): Int {
@@ -156,9 +181,16 @@ object ExecutorAvulso {
         val efetiva = if (acao.tipo==ExecucaoTarefas.Tipo.APAGAR && acao.conteudo!="ID")
             throw IllegalArgumentException("Este alvo precisa de um perfil: a mensagem do evento ou a última enviada não existem em tarefa avulsa.")
         else acao
+        // Consulta (031/032): le a API e devolve o JSON na hora, sem chat e sem envio.
+        if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || acao.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS) {
+            aoMudar("enviando")
+            val json=DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""))
+            if (intervaloSegundos>0) Thread.sleep(intervaloSegundos*1000L)
+            return json
+        }
         // Publicar e apagar status sobem para status@broadcast, independente da conversa
         // escolhida. Sem incluir o apagar, ele ia para o numero da conta e o Despachante
-        // recusava com "Destino do status inválido".
+        // recusava com "Destino do status inválido". (A consulta ja saiu no return acima.)
         val chat = if (acao.noStatus()) "status@broadcast" else ExecucaoTarefas.jidEfetivo(destino)
         aoMudar("digitando")
         val motor = paraMotor(efetiva, chat)

@@ -16,7 +16,9 @@ public final class ExecucaoTarefas {
         /** Publica no status do proprio numero (status@broadcast). */
         STATUS_TEXTO, STATUS_IMAGEM, STATUS_VIDEO,
         /** Responde a um status de outra pessoa citando o identificador dele. */
-        RESPONDER_STATUS }
+        RESPONDER_STATUS,
+        /** 031/032 da referencia: consultam a API e guardam o JSON na variavel da tarefa. */
+        OBTER_AVATAR, LISTAR_GRUPOS }
 
     /** Um destinatário: número, LID ou grupo, já normalizado pelo catálogo. */
     public static final class Destinatario {
@@ -143,9 +145,10 @@ public final class ExecucaoTarefas {
             if (!usaDestinatarios() && (!opcoes.isEmpty() && tipo != Tipo.ENQUETE)) throw new IllegalArgumentException("Opções inesperadas");
         }
 
-        /** Apagar mensagem e status não escolhem destinatário. */
+        /** Apagar mensagem/status e as consultas (avatar, grupos) não escolhem destinatário. */
         public boolean usaDestinatarios() {
-            return tipo != Tipo.APAGAR && tipo != Tipo.APAGAR_STATUS && tipo != Tipo.APAGAR_STATUS_ID && !publicaStatus();
+            return tipo != Tipo.APAGAR && tipo != Tipo.APAGAR_STATUS && tipo != Tipo.APAGAR_STATUS_ID
+                && tipo != Tipo.OBTER_AVATAR && tipo != Tipo.LISTAR_GRUPOS && !publicaStatus();
         }
 
         /** Os tres tipos que sobem para o status do proprio numero. */
@@ -155,7 +158,8 @@ public final class ExecucaoTarefas {
 
         /** Publica ou apaga status: mexe no status do proprio numero, nao numa conversa. */
         public boolean noStatus() {
-            return publicaStatus() || tipo == Tipo.APAGAR_STATUS || tipo == Tipo.APAGAR_STATUS_ID;
+            return publicaStatus() || tipo == Tipo.APAGAR_STATUS || tipo == Tipo.APAGAR_STATUS_ID
+                || tipo == Tipo.OBTER_AVATAR || tipo == Tipo.LISTAR_GRUPOS;
         }
     }
 

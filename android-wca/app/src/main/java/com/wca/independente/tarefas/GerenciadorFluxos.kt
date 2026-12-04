@@ -35,10 +35,15 @@ object GerenciadorFluxos {
     internal interface Transporte {
         fun verificar(c: Context, config: LeitorFluxos.Config)
         fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao): String
+        /** Consulta (031/032): le a API e devolve JSON, sem chat. Os transportes de teste
+         *  que nunca consultam herdam esta versao. */
+        fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao): String =
+            error("Consulta não suportada por este transporte.")
     }
     private val real = object : Transporte {
         override fun verificar(c: Context, config: LeitorFluxos.Config) = DespachanteFluxos.verificarConta(c,config)
         override fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao) = DespachanteFluxos.enviar(c,config,chat,acao)
+        override fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao) = DespachanteFluxos.consultar(c,dispositivo,acao)
     }
     @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L,diagnostico: (String)->Unit = {}) {
         fun informar(codigo:String) { runCatching { diagnostico(codigo) } }
@@ -108,7 +113,10 @@ object GerenciadorFluxos {
                 val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
                 // Apagar status nunca age na conversa do evento: o destino e o proprio status.
                 val ehStatus=acao.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || acao.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID || acao.publicaStatus()
-                val destinos=if(ehStatus) listOf("status@broadcast") else (acao.tarefaTexto?.resolver(e.conversa) ?: listOf(e.conversa))
+                // Consultas (031/032) nao tem destinatario nem reserva de envio: leem a API
+                // uma vez e guardam o JSON no resultado da tarefa.
+                val consulta=acao.tipo==MotorFluxo.TipoAcao.OBTER_AVATAR || acao.tipo==MotorFluxo.TipoAcao.LISTAR_GRUPOS
+                val destinos=if(ehStatus) listOf("status@broadcast") else if(consulta) listOf("") else (acao.tarefaTexto?.resolver(e.conversa) ?: listOf(e.conversa))
                 val enviada=when {
                     acao.tipo==MotorFluxo.TipoAcao.APAGAR -> {
                         // As tres opcoes do editor: a mensagem do evento, a ultima enviada pelo
@@ -141,7 +149,13 @@ object GerenciadorFluxos {
                     val current=LeitorFluxos.ler(c).firstOrNull { it.fluxo.id==config.fluxo.id && it.fluxo.ativo && it.textoSomente() && it.revisao==config.revisao }
                     check(current!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Perfil alterado ou pausado." }
                     val intervalo=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(intervalo>0) Thread.sleep(intervalo)
-                    if (enviada.tipo==MotorFluxo.TipoAcao.APAGAR || enviada.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || enviada.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID) {
+                    if (consulta) {
+                        // Mesmo caminho do "enviar", mas sem chat: o resultado e o JSON.
+                        // Perfil nao tem onde guardar o JSON: a consulta roda e o resultado
+                        // fica no diagnostico, sem reserva de envio e sem marcar mensagem.
+                        fase="ENVIO"
+                        transporte.consultar(c,config.dispositivo,enviada);ultimaAcao=SystemClock.elapsedRealtime()
+                    } else if (enviada.tipo==MotorFluxo.TipoAcao.APAGAR || enviada.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || enviada.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID) {
                         // Apagar não cria mensagem: nenhuma reserva de envio é criada.
                         fase="EXCLUSAO"
                         transporte.enviar(c,config,destino,enviada);ultimaAcao=SystemClock.elapsedRealtime()

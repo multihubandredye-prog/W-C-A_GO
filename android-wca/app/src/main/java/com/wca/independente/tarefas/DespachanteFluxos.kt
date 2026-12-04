@@ -103,6 +103,36 @@ object DespachanteFluxos {
         }
         return route to body
     }
+    /** Consultas (031/032): leem a API e devolvem o JSON; não enviam nada a ninguém. */
+    internal fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao): String = when(acao.tipo) {
+        MotorFluxo.TipoAcao.OBTER_AVATAR -> {
+            // GET /user/avatar?phone=...  ->  { url, id, type }
+            val numero=acao.conteudo.trim()
+            require(numero.matches(Regex("[0-9]{5,20}"))) { "Informe o número para buscar o avatar." }
+            val r=ApiLocal.requisicao(c,"GET","/user/avatar?phone=$numero",dispositivo,null)
+            check(r.optString("code")=="SUCCESS") { "A API não devolveu o avatar." }
+            r.optJSONObject("results")?.toString() ?: "{}"
+        }
+        MotorFluxo.TipoAcao.LISTAR_GRUPOS -> {
+            // GET /user/my/groups -> { data:[{JID:{User,Server}, GroupName:{Name}, ...}] }
+            // Devolve só o que a tarefa entrega na referencia: nome e JID de cada grupo.
+            val r=ApiLocal.requisicao(c,"GET","/user/my/groups",dispositivo,null)
+            check(r.optString("code")=="SUCCESS") { "A API não devolveu os grupos." }
+            val dados=r.optJSONObject("results")?.optJSONArray("data") ?: JSONArray()
+            val saida=JSONArray()
+            for(i in 0 until dados.length()) {
+                val g=dados.optJSONObject(i) ?: continue
+                val jidObj=g.optJSONObject("JID") ?: JSONObject()
+                val usuario=jidObj.optString("User")
+                val servidor=jidObj.optString("Server","g.us")
+                val nome=g.optJSONObject("GroupName")?.optString("Name").orEmpty()
+                if (usuario.isBlank()) continue
+                saida.put(JSONObject().put("jid", if(servidor.isBlank()) usuario else "$usuario@$servidor").put("nome",nome))
+            }
+            saida.toString()
+        }
+        else -> error("Esta tarefa não é uma consulta.")
+    }
     fun enviar(c: Context,config: LeitorFluxos.Config,chat: String,acao: MotorFluxo.Acao): String {
         // "Obter localização atual" pede as coordenadas novas a cada envio.
         val efetiva=if(acao.tipo==MotorFluxo.TipoAcao.LOCALIZACAO && acao.tarefaLocalizacao?.atual==true) {

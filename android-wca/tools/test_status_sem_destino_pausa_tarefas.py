@@ -38,7 +38,7 @@ class StatusSemDestinatario(unittest.TestCase):
 
     def test_js_nao_pede_destinatario_para_status_nem_apagar(self):
         self.assertIn("const semDestino=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID']", EXTRA)
-        self.assertIn("if(!soNoStatus&&!destinos.length)", EXTRA)
+        self.assertIn("if(!soConsulta&&!soNoStatus&&!destinos.length)", EXTRA)
 
     def test_bloqueio_de_apagar_com_outras_tarefas_foi_removido(self):
         self.assertNotIn("Apagar não combina com outras tarefas no mesmo envio", EXTRA)
@@ -73,6 +73,9 @@ class DestinoDoStatus(unittest.TestCase):
         # (numero da conta, quando a lista esta vazia) nao pode ir para o chat.
         executor = (TAREFAS / "ExecutorAvulso.kt").read_text(encoding="utf-8")
         self.assertIn('if (acao.noStatus()) "status@broadcast" else', executor)
+        # a consulta (031/032) nao tem chat: sai antes de montar o chat do status
+        self.assertLess(executor.index("DespachanteFluxos.consultar(c, dispositivo, paraMotor"),
+            executor.index('if (acao.noStatus()) "status@broadcast" else'))
         execucao = (TAREFAS / "ExecucaoTarefas.java").read_text(encoding="utf-8")
         regra = execucao[execucao.index("public boolean noStatus()"):]
         self.assertIn("APAGAR_STATUS_ID", regra[:260])

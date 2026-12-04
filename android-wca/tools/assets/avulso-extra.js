@@ -395,8 +395,14 @@ function enviarTudo(){
   // Publicar e apagar status agem no status do proprio numero (status@broadcast) e
   // nao precisam de destinatario. Os demais tipos precisam de pelo menos um.
   const semDestino=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID'];
+  // Consulta (031/032) tambem nao usa destinatario: roda uma vez e mostra o JSON.
+  const consulta=['OBTER_AVATAR','LISTAR_GRUPOS'];
+  const soConsulta=acoes.every(function(a){return consulta.indexOf(a.tipo)>=0});
+  if(acoes.some(function(a){return consulta.indexOf(a.tipo)>=0})&&!soConsulta){
+    aviso(tr('Consulta não se mistura com tarefas de envio.'),'erro');return}
+  if(soConsulta&&acoes.length>1){aviso(tr('Deixe só uma consulta por vez.'),'erro');return}
   const soNoStatus=acoes.every(function(a){return semDestino.indexOf(a.tipo)>=0});
-  if(!soNoStatus&&!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
+  if(!soConsulta&&!soNoStatus&&!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
   // Apagar status nao depende de destinatario e pode conviver com outras tarefas:
   // cada tarefa e executada em separado. Apagar mensagem por ID tambem pode.
   if(acoes.some(a=>a.tipo==='APAGAR')&&destinos.length>1){aviso(tr('Apagar mensagem age numa conversa so: use um destinatário por vez.'));return}
@@ -546,6 +552,31 @@ function envioResultado(ok,erro,enviados,total,falhas){
   lista.slice(0,20).forEach(f=>card.append(el('p',(f.rotulo||'')+': '+(f.erro||''),'notice')));
   AV.progresso=null;AV.resultado=card;desenharAvulso();
 }
+/**
+ * Resultado das consultas (Obter avatar / Listar grupos). Nao ha "enviados": o
+ * cartao mostra o JSON que a API devolveu, para o usuario conferir a resposta.
+ */
+function envioConsultas(json,falhas){
+  AV.fase='';let lista=[];try{lista=JSON.parse(falhas||'[]')}catch(e){}
+  let consultas=[];try{consultas=JSON.parse(json||'{}').consultas||[]}catch(e){}
+  if(AV.painelBarra){AV.painelBarra.style.width='100%';AV.painelPct.textContent='100%'}
+  if(AV.painelResumo)AV.painelResumo.textContent=tr(lista.length?'Consulta com falhas':'Consulta concluída');
+  AV.rotuloAtual='';
+  const card=el('div',undefined,'card');
+  card.append(el('h2',tr('Resultado da consulta')));
+  consultas.forEach(c=>{
+    Object.keys(c).forEach(tipo=>{
+      const rotulo=tipo==='OBTER_AVATAR'?tr('Avatar'):tipo==='LISTAR_GRUPOS'?tr('Grupos'):tipo;
+      const caixa=el('div',undefined,'consulta-saida');
+      caixa.append(el('strong',rotulo));
+      caixa.append(el('pre',String(c[tipo]||'').slice(0,20000)));
+      card.append(caixa);
+    });
+  });
+  if(!consultas.length&&!lista.length)card.append(el('p',tr('A consulta não devolveu dados.'),'muted'));
+  lista.slice(0,20).forEach(f=>card.append(el('p',(f.rotulo||'')+': '+(f.erro||''),'notice')));
+  AV.progresso=null;AV.resultado=card;desenharAvulso();
+}
 function carregarContas(lista){
   // A ponte do Android manda uma string JSON; a versao do editor (acima) tambem.
   // Aceitar as duas formas evita a lista chegar vazia e a tela dizer "Nenhuma conta conectada".
@@ -635,7 +666,7 @@ const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',D
   ENQUETE:'Enquete',LINK:'Link',LOCALIZACAO:'Localização',APAGAR:'Apagar mensagem',
   APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID',
   STATUS_TEXTO:'Status de texto',STATUS_IMAGEM:'Status com imagem',STATUS_VIDEO:'Status com vídeo',
-  RESPONDER_STATUS:'Responder ao status'};
+  RESPONDER_STATUS:'Responder ao status',OBTER_AVATAR:'Obter avatar',LISTAR_GRUPOS:'Listar grupos'};
 function resumoTarefa(a){
   const t=a.tarefaTexto||{};
   if(a.tipo==='TEXTO')return (a.conteudo||'').slice(0,60);
@@ -655,6 +686,8 @@ function resumoTarefa(a){
   if(a.tipo==='LINK')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='ENQUETE')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='LOCALIZACAO')return tr(a.localizacao&&a.localizacao.atual?'Localização atual':'Localização fixa');
+  if(a.tipo==='OBTER_AVATAR')return (a.conteudo||'').slice(0,40);
+  if(a.tipo==='LISTAR_GRUPOS')return tr('Grupos da conta');
   return (t.mensagem||'').slice(0,60);
 }
 /**
@@ -713,6 +746,9 @@ window.avulsoTemCamada=function(){
   try{
     if(typeof seletorTarefa!=='undefined'&&seletorTarefa)return true;
     if(typeof seletor!=='undefined'&&seletor)return true;
+    // Durante a saida animada o estado ja e null, mas o cartao ainda esta na tela:
+    // o voltar seguinte nao pode fechar o app no meio da animacao.
+    if(document.querySelector('.picker-card'))return true;
     if(typeof galeria!=='undefined'&&galeria)return true;
   }catch(e){}
   return !!document.querySelector('.task-picker-overlay,.galeria-overlay,.salvos-overlay,.catalog-overlay,'+

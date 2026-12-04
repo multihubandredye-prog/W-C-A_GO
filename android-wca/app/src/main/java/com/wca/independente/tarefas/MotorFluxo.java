@@ -9,7 +9,9 @@ public final class MotorFluxo {
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
     public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPONDIDA_ENQUETE, RESPONDIDA_STATUS, LINK, LOCALIZACAO, APAGADA, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR,
-                           APAGAR_STATUS, APAGAR_STATUS_ID, STATUS_TEXTO, STATUS_IMAGEM, STATUS_VIDEO, RESPONDER_STATUS }
+                           APAGAR_STATUS, APAGAR_STATUS_ID, STATUS_TEXTO, STATUS_IMAGEM, STATUS_VIDEO, RESPONDER_STATUS,
+                           /** Consultas da 031/032: leem a API e devolvem JSON, sem enviar nada. */
+                           OBTER_AVATAR, LISTAR_GRUPOS }
     public enum Operador { E, OU }
 
     /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
@@ -133,6 +135,12 @@ public final class MotorFluxo {
             } else if (tipo == TipoAcao.APAGAR_STATUS) {
                 // Revoga todos os status ativos: o ramo da 003 nao pede identificador.
                 if (!conteudo.isEmpty()) throw new IllegalArgumentException("Status completo sem identificador");
+            } else if (tipo == TipoAcao.OBTER_AVATAR) {
+                // 031: o conteudo e o numero consultado. Nada e enviado.
+                if (!conteudo.matches("[0-9]{5,20}")) throw new IllegalArgumentException("Número do avatar inválido");
+            } else if (tipo == TipoAcao.LISTAR_GRUPOS) {
+                // 032: nao tem campo nenhum, so a conta escolhida.
+                if (!conteudo.isEmpty()) throw new IllegalArgumentException("Listar grupos sem texto");
             } else if (tipo == TipoAcao.APAGAR_STATUS_ID) {
                 // Revogar status usa /message/{id}/revoke, que exige um id valido.
                 if (!conteudo.isEmpty()) throw new IllegalArgumentException("Status por ID sem campos extras");

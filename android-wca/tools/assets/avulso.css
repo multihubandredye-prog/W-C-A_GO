@@ -19,6 +19,15 @@ body.aba-avulsa .card{animation:perfil-borda 6s linear infinite,wca-cartao-entra
 body.aba-avulsa .avulso-entra{animation:wca-cartao-entrada .3s ease-out both}
 body.aba-avulsa .card.avulso-entra{animation:perfil-borda 6s linear infinite,wca-cartao-entrada .3s ease-out both}
 body.aba-avulsa .view-enter{animation:none!important}
+/* Seletor de contatos/grupos: entrada e saida animadas. A tela nao e overlay (troca o
+   #app), entao a saida e uma classe posta antes do redesenho e o fechamento espera o
+   keyframe terminar (ver fecharSeletor). O keyframe de entrada e o mesmo dos cartoes. */
+body.aba-avulsa .picker-card{animation:perfil-borda 6s linear infinite,wca-seletor-entrada .26s ease-out}
+body.aba-avulsa .picker-card.saindo{animation:perfil-borda 6s linear infinite,wca-seletor-saida .22s ease-in both}
+@keyframes wca-seletor-entrada{from{opacity:0;transform:translateY(1.8rem) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes wca-seletor-saida{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(-1.2rem) scale(.98)}}
+body.sem-animacao .picker-card{animation:none!important}
+body.sem-animacao .picker-card.saindo{animation:none!important}
 /* O #status do editor (faixa amarela fixa) nao serve aqui: as mensagens vao em toast. */
 body.aba-avulsa #status{display:none!important}
 /* Toast: mensagens passageiras (carregou, salvou, falhou) sem empurrar a tela. */

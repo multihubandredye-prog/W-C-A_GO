@@ -244,6 +244,12 @@ object ArmazenamentoFluxos {
                             require(idStatus.mensagem.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Informe o identificador do status." }
                         else require(idStatus.mensagem.isEmpty()) { "Status completo sem identificador." }
                         acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, idStatus))
+                    } else if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR || tipoAcao == MotorFluxo.TipoAcao.LISTAR_GRUPOS) {
+                        // 031/032: consultas puras. Sem texto de envio, sem midia, sem destinatario.
+                        require(!paraValidar.has("tarefaTexto") && !paraValidar.has("imagem")) { "Consulta não usa tarefa de envio." }
+                        if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR) require(conteudo.matches(Regex("[0-9]{5,20}"))) { "Informe o número do avatar." }
+                        else require(conteudo.isEmpty()) { "Listar grupos não usa texto." }
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null))
                     } else {
                         acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar), encerramento as Int, localizacao))
                     }
