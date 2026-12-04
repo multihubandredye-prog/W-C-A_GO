@@ -278,23 +278,28 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
      * (seletor de tarefa, galeria, tarefas salvas). Se nao havia nada aberto,
      * devolve false e a janela de ENVIOS fecha.
      */
-    fun voltar(): Boolean {
+    /**
+     * Voltar do sistema (gesto ou botao) na aba ENVIOS: fecha primeiro o que esta por
+     * cima na pagina e, se nao havia nada aberto, chama [aoFecharJanela].
+     *
+     * evaluateJavascript entrega a resposta num callback, e o retorno imediato dele
+     * nunca serve para decidir. A espera acontece numa thread separada, com a tela
+     * livre: o main so recebe a resposta pronta.
+     */
+    fun voltar(aoFecharJanela: () -> Unit = {}): Boolean {
         if (encerrada || activity.isDestroyed || activity.isFinishing) return false
-        // evaluateJavascript e assincrono: a resposta util chega no ValueCallback, e o
-        // retorno imediato de evaluateJavascript nunca serve para decidir.
-        var aberto=false
-        val espera=java.util.concurrent.CountDownLatch(1)
         main.post {
             runCatching {
-                web.evaluateJavascript("document.querySelector('.task-picker-overlay,.galeria-overlay,.salvos-overlay,.catalog-overlay,.progresso-overlay,.select-overlay,.exit-overlay,.map-overlay,.image-view-overlay,.remove-overlay,details.task-panel[open]')?'x':''") { valor ->
-                    aberto = valor != null && valor.contains("x")
-                    espera.countDown()
+                web.evaluateJavascript(
+                    "document.querySelector('.task-picker-overlay,.galeria-overlay,.salvos-overlay,.catalog-overlay," +
+                        ".progresso-overlay,.select-overlay,.exit-overlay,.map-overlay,.image-view-overlay," +
+                        ".remove-overlay,details.task-panel[open]')?'x':''"
+                ) { valor ->
+                    if (valor != null && valor.contains("x")) js("window.avulsoVoltar&&window.avulsoVoltar()")
+                    else if (!encerrada && !activity.isDestroyed) aoFecharJanela()
                 }
-            }.onFailure { espera.countDown() }
+            }.onFailure { runCatching { aoFecharJanela() } }
         }
-        if (!espera.await(1, java.util.concurrent.TimeUnit.SECONDS)) return false
-        if (!aberto) return false
-        js("window.avulsoVoltar&&window.avulsoVoltar()")
         return true
     }
     /** Abre a aba: busca agora e segue buscando enquanto ela estiver aberta.

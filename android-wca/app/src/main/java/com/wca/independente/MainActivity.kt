@@ -821,8 +821,52 @@ class MainActivity : Activity() {
         tela.ativar(true)
     }
 
+    /**
+     * Voltar do sistema (botao ou gesto) com janelas modais: a janela mais nova fecha
+     * primeiro e o evento NUNCA sobe para a Activity, senao o app caia na aba principal
+     * em vez de voltar um passo. A janela monta o proprio listener em [janelaModal].
+     */
+    private var voltarEmAndamento = false
+    private fun tratarVoltarEmJanelas(): Boolean {
+        // O gesto entrega o voltar mais de uma vez (cancel + up, as vezes dois ups):
+        // sem esta trava, a primeira chamada fecha a camada de cima e a segunda ja
+        // fecha a janela inteira.
+        if (voltarEmAndamento) return true
+        voltarEmAndamento = true
+        timer.postDelayed({ voltarEmAndamento = false }, 600)
+        val editor = dialogoEditorPerfil
+        if (editor != null && editor.isShowing) {
+            telaTarefas?.voltar { editor.dismiss() } ?: editor.dismiss()
+            return true
+        }
+        val envios = dialogoEnvios
+        if (envios != null && envios.isShowing) {
+            val tela = telaEnvios
+            if (tela != null) tela.voltar { envios.dismiss() } else envios.dismiss()
+            return true
+        }
+        // Lista de perfis: nao tem camada interna, o voltar fecha a janela.
+        val perfis = dialogoListaPerfis
+        if (perfis != null && perfis.isShowing) {
+            // A lista de perfis nao tem camada interna: o voltar fecha a janela,
+            // mas a trava so vale se de fato fechamos alguma coisa.
+            perfis.dismiss();return true
+        }
+        voltarEmAndamento = false
+        return false
+    }
+    /** Instala o voltar na janela: o listener dela recebe o evento antes da Activity. */
+    private fun janelaModal(dialog: DialogoAnimado) {
+        dialog.setOnKeyListener { _, key, event ->
+            if (key != android.view.KeyEvent.KEYCODE_BACK) false
+            else {
+                if (event.action == android.view.KeyEvent.ACTION_UP && !dialog.isFechando()) tratarVoltarEmJanelas()
+                true
+            }
+        }
+    }
     private fun abrirEnvios() {
-        if (dialogoEnvios?.isShowing == true || isFinishing || isDestroyed) return
+        if (dialogoEnvios != null || isFinishing || isDestroyed) return
         val dialog = DialogoAnimado(this)
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val density = resources.displayMetrics.density
@@ -847,6 +891,7 @@ class MainActivity : Activity() {
         dialog.setOnDismissListener { tela.encerrar(); if (dialogoEnvios === dialog) { dialogoEnvios = null; telaEnvios = null } }
         dialogoEnvios = dialog; telaEnvios = tela
         dialog.show()
+        janelaModal(dialog)
         dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout((resources.displayMetrics.widthPixels*.99f).toInt(), ViewGroup.LayoutParams.MATCH_PARENT) }
         tela.atualizar()
     }
@@ -867,6 +912,7 @@ class MainActivity : Activity() {
         fechar.setOnClickListener { dialog.dismiss() }
         val moldura=BordaDialogo(this);moldura.addView(root,FrameLayout.LayoutParams(-1,-1));dialog.setContentView(moldura)
         dialog.setOnDismissListener { tela.encerrar();if(telaTarefas===tela)telaTarefas=null;if(dialogoListaPerfis===dialog)dialogoListaPerfis=null }
+        janelaModal(dialog)
         dialogoListaPerfis=dialog;dialog.show()
         dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent);setLayout((resources.displayMetrics.widthPixels*.99f).toInt(),-1);setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
     }
@@ -884,21 +930,17 @@ class MainActivity : Activity() {
             escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) },localizacao={ acao,cb -> tratarLocalizacao(acao,cb) },editorId=id,
             fecharEditor={ _ -> dialog.dismiss() })
         fechar.setOnClickListener { tela.voltar { dialog.dismiss() } }
-        dialog.setOnKeyListener { _,key,event -> if(key==android.view.KeyEvent.KEYCODE_BACK && event.action==android.view.KeyEvent.ACTION_UP) { tela.voltar { dialog.dismiss() };true } else key==android.view.KeyEvent.KEYCODE_BACK }
         val moldura=BordaDialogo(this);moldura.addView(root,FrameLayout.LayoutParams(-1,-1));dialog.setContentView(moldura)
         dialog.setOnDismissListener { tela.encerrar();if(dialogoEditorPerfil===dialog)dialogoEditorPerfil=null;telaTarefas?.atualizar() }
-        dialogoEditorPerfil=dialog;dialog.show()
+        dialogoEditorPerfil=dialog;janelaModal(dialog);dialog.show()
         dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent);setLayout((resources.displayMetrics.widthPixels*.99f).toInt(),ViewGroup.LayoutParams.MATCH_PARENT);setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
     }
     @Deprecated("Compatibilidade com o botão voltar do Android")
     override fun onBackPressed() {
+        // Janela modal aberta (ENVIOS, editor de perfil): ela mesma trata o voltar;
+        // aqui so a rede de seguranca, para o evento nunca cair na aba principal.
+        if (tratarVoltarEmJanelas()) return
         if (abaAtual == 2 && telaTarefas != null) telaTarefas?.voltar { selecionarAba?.invoke(0) }
-        // ENVIOS: primeiro fecha o que esta por cima na pagina (seletor de tarefa,
-        // tarefas salvas, tarefa aberta); so fecha a janela quando nao ha nada aberto.
-        if (abaAtual == 3 && dialogoEnvios?.isShowing == true) {
-            if (telaEnvios?.voltar() != true) dialogoEnvios?.dismiss()
-            return
-        }
         super.onBackPressed()
     }
     /** Pedido de localização vindo do editor de tarefas: permissão, depois a tela do sistema. */

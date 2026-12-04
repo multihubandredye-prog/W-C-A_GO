@@ -57,6 +57,8 @@ open class DialogoAnimado(private val owner: Activity) : Dialog(owner) {
         if (htmlDireto || !IdiomaWca.animacoes(owner)) { content.alpha=1f;content.scaleX=1f;content.scaleY=1f }
         else zoom(content,true,ticket) {}
     }
+    /** True durante a animacao de saida: evita tratar o voltar duas vezes. */
+    fun isFechando(): Boolean = fechando
     override fun dismiss() {
         if (fechando) return
         fechando=true;val ticket=++sequencia

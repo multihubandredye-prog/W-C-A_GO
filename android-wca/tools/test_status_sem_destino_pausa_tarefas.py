@@ -66,20 +66,43 @@ class PausaEntreTarefas(unittest.TestCase):
 
 
 class VoltarEmCamadas(unittest.TestCase):
-    def test_main_activity_fecha_a_pagina_antes_da_janela(self):
-        trecho = MAIN[MAIN.index("if (abaAtual == 3"):]
-        trecho = trecho[:320]
-        self.assertIn("telaEnvios?.voltar()", trecho)
-        self.assertIn("dialogoEnvios?.dismiss()", trecho)
+    def test_janela_de_envios_tem_o_proprio_voltar(self):
+        # Sem o listener da janela, o voltar ia para a Activity e caia na aba principal.
+        trecho = MAIN[MAIN.index("private fun abrirEnvios()"):]
+        trecho = trecho[:4200]
+        self.assertIn("janelaModal(dialog)", trecho)
+        self.assertIn("dialogoEnvios = dialog; telaEnvios = tela", trecho)
+        self.assertIn("if (dialogoEnvios != null || isFinishing || isDestroyed) return", trecho)
 
-    def test_tela_consulta_o_dom_antes_de_fechar(self):
-        self.assertIn("fun voltar(): Boolean", TELA)
-        self.assertIn("CountDownLatch", TELA)
-        self.assertIn("task-picker-overlay", TELA)
+    def test_janela_modal_trata_a_volta_e_trava_eventos_duplicados(self):
+        trecho = MAIN[MAIN.index("private fun tratarVoltarEmJanelas"):]
+        trecho = trecho[:2200]
+        self.assertIn("if (voltarEmAndamento) return true", trecho)
+        self.assertIn("timer.postDelayed({ voltarEmAndamento = false }, 600)", trecho)
+        self.assertIn("tela.voltar { envios.dismiss() }", trecho)
+        trecho_janela = MAIN[MAIN.index("private fun janelaModal"):]
+        trecho_janela = trecho_janela[:420]
+        self.assertIn("KEYCODE_BACK", trecho_janela)
+        self.assertIn("tratarVoltarEmJanelas()", trecho_janela)
+
+    def test_onbackpress_consulta_a_janela_antes_da_aba(self):
+        trecho = MAIN[MAIN.index("override fun onBackPressed"):]
+        trecho = trecho[:400]
+        self.assertLess(trecho.index("tratarVoltarEmJanelas()"), trecho.index("super.onBackPressed()"))
+        self.assertIn("if (tratarVoltarEmJanelas()) return", trecho)
+
+    def test_tela_consulta_o_dom_e_so_entao_fecha(self):
+        trecho = TELA[TELA.index("fun voltar(aoFecharJanela"):]
+        trecho = trecho[:900]
+        self.assertIn("evaluateJavascript", trecho)
+        self.assertIn("window.avulsoVoltar", trecho)
+        self.assertIn("aoFecharJanela()", trecho)
+        # sem CountDownLatch: a espera travava a thread principal quando a pagina nao respondia
+        self.assertNotIn("CountDownLatch", trecho)
 
     def test_js_fecha_de_dentro_para_fora(self):
         trecho = EXTRA[EXTRA.index("window.avulsoVoltar=function()"):]
-        trecho = trecho[:900]
+        trecho = trecho[:1200]
         ordem = [trecho.index(c) for c in (".task-picker-overlay", ".salvos-overlay", "details.task-panel[open]")]
         self.assertEqual(ordem, sorted(ordem), "o seletor de tarefas tem que fechar antes da tarefa aberta")
         self.assertIn("fecharSeletorTarefa", trecho)
