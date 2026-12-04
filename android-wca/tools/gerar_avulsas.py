@@ -42,19 +42,11 @@ PATCHES = [
         # cadeia antes do else final, para o aviso nunca aparecer numa tarefa valida.
         "sem aviso de tarefa antiga na aba avulsa",
         "}else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
-        "}else if(a.tipo==='OBTER_AVATAR'||a.tipo==='ADICIONAR_AVATAR_AGENDA'||a.tipo==='REMOVER_AVATAR_AGENDA'){"
-        "if(a.tipo==='OBTER_AVATAR'){box.append(el('p',tr('Consulta a API e devolve a foto do número informado. Não envia nada a ninguém.'),'muted'));"
-        "vincular(a,'conteudo',input(box,tr('Número (só dígitos, com DDI)'),a.conteudo||'',v=>a.conteudo=String(v||'').replace(/\\D/g,''),true));"
-        "const l=el('label',undefined,'forward-option'),cb=el('input');cb.type='checkbox';cb.checked=(a.opcoes||[]).includes('SALVAR');"
-        "cb.onchange=()=>a.opcoes=cb.checked?['SALVAR']:(a.opcoes||[]).filter(x=>x!=='SALVAR');"
-        "l.append(cb,document.createTextNode(' '+tr('Salvar a foto em Download')));box.append(l);"
-        "const l2=el('label',undefined,'forward-option'),cb2=el('input');cb2.type='checkbox';cb2.checked=(a.opcoes||[]).includes('LID');"
-        "cb2.onchange=()=>{a.opcoes=(a.opcoes||[]).filter(x=>x!=='LID');if(cb2.checked)a.opcoes.push('LID')};"
-        "l2.append(cb2,document.createTextNode(' '+tr('O número é um LID')));box.append(l2)}"
-        "else if(a.tipo==='ADICIONAR_AVATAR_AGENDA'){box.append(el('p',tr('Copia para a agenda do aparelho as fotos de perfil do WhatsApp dos seus contatos. Não envia nada a ninguém.'),'muted'));"
-        "vincular(a,'conteudo',select(box,tr('Quais contatos'),(a.conteudo==='SO_SEM_FOTO'?'SO_SEM_FOTO':''),[['',tr('Atualizar todos')],['SO_SEM_FOTO',tr('Só os que estão sem foto')]],v=>a.conteudo=v))}"
-        "else{box.append(el('p',tr('Apaga as fotos de perfil que estão na agenda do aparelho. Não mexe no WhatsApp e não envia nada.'),'muted'));a.conteudo=''}"
-        "}else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
+        # O editor ja desenha os tres tipos (029/030/031) no ramo de baixo. Aqui o patch
+        # so cria o ramo que faltava na cadeia: repetir a interface criava DOIS blocos
+        # de "Numero" e duas caixas "Salvar em Download" na mesma tarefa.
+        "}else if(a.tipo==='OBTER_AVATAR'||a.tipo==='ADICIONAR_AVATAR_AGENDA'||a.tipo==='REMOVER_AVATAR_AGENDA'){}"
+        "else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
     ),
     (
         # A tarefa nova ja vem marcada em painelTarefaNova, mas o painel so ficava

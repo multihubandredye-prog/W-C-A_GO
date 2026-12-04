@@ -68,8 +68,9 @@ function adicionarAvatar(w) {
   assert(!w.document.querySelector('[data-avulso=envio]').textContent.includes('Enviados: 0/0'), 'consulta não tem "Enviados: 0/0"');
   const toast = w.document.querySelector('.toast');
   assert(toast && /foto/i.test(toast.textContent), 'o resultado curto precisa subir em toast');
-  const img = w.document.querySelector('.consulta-saida img');
+  const img = w.document.querySelector('.avatar-linha .consulta-avatar');
   assert(img && img.getAttribute('src') === 'https://x/avatar.jpg', 'a foto precisa aparecer no resultado');
+  assert(w.document.querySelector('.avatar-overlay'), 'e abrir em tela cheia');
   w.close();
 }
 
@@ -110,6 +111,45 @@ function adicionarAvatar(w) {
     'falha da consulta vai para o toast, não para o card');
   const toast = w.document.querySelector('.toast');
   assert(toast && toast.textContent.includes('Tipo não suportado'), 'a falha precisa aparecer no toast');
+  w.close();
+}
+
+// 8) a tarefa de avatar não pode vir duplicada (interface desenhada duas vezes)
+{
+  const w = abrir(); adicionarAvatar(w);
+  const sub = w.document.querySelector('.task-panel .sub');
+  assert.equal([...sub.querySelectorAll('label')].filter(l => l.textContent.includes('Número')).length, 1,
+    'uma única caixa de número por tarefa');
+  assert.equal([...sub.querySelectorAll('input[type=checkbox]')].filter(c => c.parentElement.textContent.includes('Salvar')).length, 1,
+    'um único "Salvar a foto em Download"');
+  w.close();
+}
+
+// 9) o resultado abre a foto em tela cheia, com opção de salvar
+{
+  const w = abrir(); adicionarAvatar(w);
+  w.eval(`envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({url:'https://x/avatar.jpg',numero:'558197573129'})}]}),'[]','OBTER_AVATAR')`);
+  const dialogo = w.document.querySelector('.avatar-overlay .avatar-dialog');
+  assert(dialogo, 'a foto abre em tela cheia sozinha, sem precisar procurar');
+  const img = dialogo.querySelector('.avatar-grande');
+  assert(img && img.getAttribute('src') === 'https://x/avatar.jpg', 'a foto grande precisa aparecer');
+  assert([...dialogo.querySelectorAll('button')].some(b => /SALVAR EM DOWNLOAD/.test(b.textContent)),
+    'a tela cheia precisa oferecer salvar');
+  // o voltar do Android fecha primeiro a foto, não a tela inteira
+  assert.equal(w.eval('avulsoTemCamada()'), true, 'com a foto aberta, o voltar não pode fechar a aba');
+  dialogo.querySelector('.galeria-head button').click();
+  assert.equal(w.document.querySelector('.avatar-overlay'), null, 'FECHAR tira a foto da tela');
+  w.close();
+}
+
+// 10) sem foto, o resultado não abre uma janela vazia
+{
+  const w = abrir(); adicionarAvatar(w);
+  w.eval(`envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({numero:'558197573129'})}]}),'[]','OBTER_AVATAR')`);
+  w.eval(`envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({numero:'558197573129'})}]}),'[]','OBTER_AVATAR')`);
+  const vazio = w.document.querySelector('.avatar-vazio');
+  assert(vazio, 'sem foto a linha mostra o marcador de vazio');
+  assert(!w.document.querySelector('.avatar-overlay'), 'sem foto não abre tela cheia');
   w.close();
 }
 

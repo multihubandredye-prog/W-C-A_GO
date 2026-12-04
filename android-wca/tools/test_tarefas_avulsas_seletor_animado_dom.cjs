@@ -108,7 +108,10 @@ function abrir() {
   w.eval("envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({url:'https://x/a.jpg',numero:'558197573129'})}]}),'[]','OBTER_AVATAR')");
   const texto = doc.querySelector('#app').textContent;
   assert(texto.includes('Resultado da consulta'), 'o painel precisa mostrar o resultado');
-  assert(texto.includes('Foto encontrada'), 'o resultado da consulta precisa aparecer');
+  // a foto subiu para a tela cheia; o numero fica no cabecalho dela
+  assert(doc.querySelector('.avatar-grande'), 'a foto precisa abrir em tela cheia');
+  assert(doc.querySelector('.avatar-dialog h2').textContent.includes('558197573129'),
+    'a tela cheia precisa dizer de quem e a foto');
   console.log('OK resultado da consulta no painel');
 }
 console.log('Seletor animado e tarefas de consulta OK');

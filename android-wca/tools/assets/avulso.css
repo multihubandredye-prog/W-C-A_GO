@@ -85,3 +85,17 @@ body.aba-avulsa #status{display:none!important}
 .progresso-op.failed .progresso-res{color:#ffaaaa}
 .progresso-rodape{display:flex;justify-content:flex-end}
 .progresso-rodape button{min-height:5rem;margin:0}
+
+/* Consulta de avatar: a foto aparece na tela (linha de miniaturas) e abre grande.
+   Antes a unica saida era o checkbox "Salvar em Download" na tarefa. */
+.avatar-linha{display:flex;flex-wrap:wrap;gap:.8rem;margin:.6rem 0}
+.avatar-item{display:flex;flex-direction:column;align-items:center;gap:.3rem;width:8.4rem;padding:.5rem;border:.12rem solid #285464;border-radius:1rem;background:#0b202a;color:inherit;font:inherit;cursor:pointer}
+.avatar-item:active{transform:scale(.97)}
+.avatar-item small{font-size:1.1rem;opacity:.8;overflow-wrap:anywhere;text-align:center}
+.avatar-vazio{display:flex;flex-direction:column;align-items:center;justify-content:center;width:6.4rem;height:6.4rem;border-radius:50%;background:#12303c;font-size:2.4rem}
+.avatar-overlay{position:fixed;inset:0;z-index:1260;display:flex;align-items:center;justify-content:center;padding:1.4rem;background:#000000cc;animation:wca-janela-entrada .2s ease-out}
+.avatar-dialog{display:flex;flex-direction:column;gap:.8rem;width:min(100%,34rem);max-height:92vh;padding:1.2rem;border:.14rem solid #285464;border-radius:1.4rem;background:#0b202a;box-shadow:0 .6rem 2rem #00000066}
+.avatar-dialog .galeria-head{display:flex;align-items:center;gap:.6rem}
+.avatar-dialog h2{margin:0;flex:1;font-size:1.6rem}
+.avatar-grande{width:100%;max-height:62vh;object-fit:contain;border-radius:1rem;background:#08161d}
+.avatar-dialog .catalog-actions{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}

@@ -72,6 +72,24 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
         self.assertIn("if(naoUsaDestinos())return;", extra)
         self.assertIn("'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA']", extra)
 
+    def test_foto_do_avatar_abre_na_tela_e_pode_ser_salva(self):
+        extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+        self.assertIn("function abrirAvatar(av)", extra)
+        self.assertIn("avatar-grande", extra)
+        self.assertIn("SALVAR EM DOWNLOAD", extra)
+        self.assertIn("if(comFoto.length)abrirAvatar(comFoto[0]);", extra)
+        css = (RAIZ / "tools/assets/avulso.css").read_text(encoding="utf-8")
+        self.assertIn(".avatar-overlay", css)
+        self.assertIn(".avatar-grande", css)
+
+    def test_interface_da_consulta_nao_duplica(self):
+        gerador = (RAIZ / "tools/gerar_avulsas.py").read_text(encoding="utf-8")
+        # o editor ja desenha a interface dos tres tipos; o patch so cria o ramo
+        self.assertIn("REMOVER_AVATAR_AGENDA'){}", gerador)
+        avulsas = (RAIZ / "app/src/main/assets/tarefas-avulsas.html").read_text(encoding="utf-8")
+        self.assertEqual(avulsas.count("document.createTextNode(' '+tr('Salvar a foto em Download'))"), 1)
+        self.assertEqual(avulsas.count("Número (só dígitos, com DDI)"), 1)
+
     def test_resultado_da_consulta_vira_toast_e_nao_envio(self):
         extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
         trecho = extra[extra.index("function envioConsultas"):]

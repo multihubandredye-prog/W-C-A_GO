@@ -604,40 +604,90 @@ function resumoConsulta(tipo,bruto){
 function envioConsultas(json,falhas,tipoUnico){
   AV.fase='';let lista=[];try{lista=JSON.parse(falhas||'[]')}catch(e){}
   let consultas=[];try{consultas=JSON.parse(json||'{}').consultas||[]}catch(e){}
-  if(AV.painelBarra){AV.painelBarra.style.width='100%';AV.painelPct.textContent='100%'}
   if(AV.painelResumo)AV.painelResumo.textContent=tr(lista.length?'Consulta com falhas':'Consulta concluída');
   AV.rotuloAtual='';
   const card=el('div',undefined,'card');
   card.append(el('h2',tr('Resultado da consulta')));
-  const avisos=[];
+  const titulo=tipoUnico?String(tipoUnico).split(',')[0]:'';
+  const avatares=[];
   consultas.forEach(c=>{
     Object.keys(c).forEach(tipo=>{
-      const rotulo=tipo==='OBTER_AVATAR'?tr('Avatar'):tipo==='ADICIONAR_AVATAR_AGENDA'?tr('Fotos da agenda'):tipo==='REMOVER_AVATAR_AGENDA'?tr('Fotos removidas'):tipo;
       const r=resumoConsulta(tipo,c[tipo]);
+      if(tipo==='OBTER_AVATAR'){avatares.push({numero:r.numero||'',url:r.url||'',arquivo:r.arquivo||''});return}
+      // Agenda nao tem foto para ver: uma linha por resultado basta.
       const caixa=el('div',undefined,'consulta-saida');
-      caixa.append(el('strong',rotulo));
-      if(r.url){
-        const img=el('img',undefined,'consulta-avatar');
-        img.alt=tr('Foto do número')+(r.numero?' '+r.numero:'');
-        img.src=r.url;
-        caixa.append(img);
-      }
-      caixa.append(el('p',r.texto,'muted'));
-      if(r.url){
-        const abrir=el('a',tr('ABRIR FOTO'),'consulta-link');
-        abrir.href=r.url;abrir.target='_blank';abrir.rel='noopener';
-        caixa.append(abrir);
-      }
+      caixa.append(el('strong',tipo==='ADICIONAR_AVATAR_AGENDA'?tr('Fotos da agenda'):tr('Fotos removidas')),el('p',r.texto,'muted'));
       card.append(caixa);
-      avisos.push(rotulo+': '+r.texto);
     });
   });
+  const avisos=[];
+  if(avatares.length){
+    // A foto ABRE na tela, como uma imagem escolhida no WhatsApp. Baixar virou opcao
+    // do visualizador, nao a unica saida da consulta.
+    const linha=el('div',undefined,'avatar-linha');
+    avatares.forEach((av,i)=>{
+      const foto=button('',()=>abrirAvatar(av),'avatar-item');
+      foto.type='button';
+      foto.setAttribute('aria-label',tr('Ver a foto')+(av.numero?' de '+av.numero:''));
+      if(av.url){
+        const img=el('img',undefined,'consulta-avatar');img.alt=foto.getAttribute('aria-label');img.src=av.url;
+        foto.append(img);
+      }else{
+        const vazio=el('span',undefined,'avatar-vazio');
+        vazio.append(el('b','?'),el('small','sem foto'));
+        foto.append(vazio);
+      }
+      foto.append(el('small',av.url?av.numero:tr('sem foto visível')));
+      linha.append(foto);
+      avisos.push(tr('Avatar')+(av.numero?' '+av.numero:'')+': '+(av.url?tr('foto encontrada.'):tr('sem foto visível.')));
+    });
+    card.append(linha);
+    // Toque/Enter abre em tela cheia; um aviso discreto explica que a foto e grande.
+    card.append(el('p',tr('Toque na foto para ver grande.')+(avatares.some(a=>a.url)?tr(' Na tela cheia você pode salvar em Download.'):''),'muted'));
+  }
   if(!consultas.length&&!lista.length)card.append(el('p',tr('A consulta não devolveu dados.'),'muted'));
   AV.progresso=null;AV.resultado=card;desenharAvulso();
-  // Toast: o resultado curto sobe para o topo, como o aviso de API conectada.
+  // Sem foto nao ha o que ver: abre so quando alguma consulta trouxe imagem.
+  const comFoto=avatares.filter(av=>av.url);
+  if(comFoto.length)abrirAvatar(comFoto[0]);
   if(lista.length)toast(tr('Consulta falhou: ')+lista[0].erro,'erro');
-  else toast(avisos.length?avisos.join(' · '):tr('Consulta concluída.'),'ok');
+  else if(avisos.length)toast(avisos.join(' · '),'ok');
 }
+/** Tela cheia da foto da consulta: fechar, salvar em Download e baixar de novo. */
+function abrirAvatar(av){
+  if(document.querySelector('.avatar-overlay'))return;
+  const fundo=el('div',undefined,'avatar-overlay'),caixa=el('div',undefined,'avatar-dialog');
+  caixa.setAttribute('role','dialog');caixa.setAttribute('aria-modal','true');
+  caixa.setAttribute('aria-label',tr('Foto do perfil'));caixa.dataset.numero=av.numero||'';
+  const head=el('div',undefined,'galeria-head');
+  head.append(el('h2',av.numero?tr('Foto do perfil')+' · '+av.numero:tr('Foto do perfil')));
+  const fechar=button(tr('FECHAR'),()=>fecharJanela(fundo));head.append(fechar);
+  caixa.append(head);
+  if(av.url){
+    const img=el('img',undefined,'avatar-grande');img.alt=tr('Foto do perfil')+(av.numero?' '+av.numero:'');img.src=av.url;
+    caixa.append(img);
+  }else{
+    caixa.append(el('p',tr('Este número não tem foto visível no WhatsApp.'),'muted'));
+  }
+  const acoes=el('div',undefined,'catalog-actions');
+  if(av.arquivo)acoes.append(el('p',tr('Salva em Download como ')+av.arquivo,'muted'));
+  const baixar=button(av.arquivo?tr('BAIXAR DE NOVO'):tr('SALVAR EM DOWNLOAD'),()=>{
+    // O arquivo e escrito pelo app (save_to_download da 031); nao ha download no WebView.
+    if(av.arquivo)aviso(tr('A foto já está em Download: ')+av.arquivo);
+    else aviso(tr('Marque "Salvar a foto em Download" na tarefa e dispare de novo para guardar a foto.'));
+  },av.arquivo?'':'primary');
+  acoes.append(baixar);
+  if(av.url){
+    const abrir=el('a',tr('ABRIR NO NAVEGADOR'),'consulta-link');
+    abrir.href=av.url;abrir.target='_blank';abrir.rel='noopener';acoes.append(abrir);
+  }
+  caixa.append(acoes);
+  fundo.append(caixa);
+  fundo.addEventListener('click',ev=>{if(ev.target===fundo)fecharJanela(fundo)});
+  document.body.append(fundo);
+  animarEntrada(fundo,'janela');
+}
+
 function carregarContas(lista){
   // A ponte do Android manda uma string JSON; a versao do editor (acima) tambem.
   // Aceitar as duas formas evita a lista chegar vazia e a tela dizer "Nenhuma conta conectada".
@@ -799,7 +849,7 @@ window.avulsoVoltar=function(){
     else fecharJanela(seletorTarefa);
     return true
   }
-  const camadas=['.galeria-overlay','.salvos-overlay','.catalog-overlay','.progresso-overlay','.select-overlay','.exit-overlay','.map-overlay','.image-view-overlay','.remove-overlay'];
+  const camadas=['.avatar-overlay','.galeria-overlay','.salvos-overlay','.catalog-overlay','.progresso-overlay','.select-overlay','.exit-overlay','.map-overlay','.image-view-overlay','.remove-overlay'];
   for(const seletorCamada of camadas){
     const no=document.querySelector(seletorCamada);
     if(no){fecharJanela(no);return true}
@@ -828,7 +878,7 @@ window.avulsoTemCamada=function(){
     if(document.querySelector('.picker-card'))return true;
     if(typeof galeria!=='undefined'&&galeria)return true;
   }catch(e){}
-  return !!document.querySelector('.task-picker-overlay,.galeria-overlay,.salvos-overlay,.catalog-overlay,'+
+  return !!document.querySelector('.avatar-overlay,.task-picker-overlay,.galeria-overlay,.salvos-overlay,.catalog-overlay,'+
     '.progresso-overlay,.select-overlay,.exit-overlay,.map-overlay,.image-view-overlay,.remove-overlay,'+
     '.picker-card,details.task-panel[open]');
 };
