@@ -24,7 +24,8 @@ object GerenciadorFluxos {
         val body=recebido.optJSONObject("dados")?.optJSONObject("body") ?: run { informar("EVENTO_INVALIDO");return }
         val p=body.optJSONObject("Payload") ?: run { informar("EVENTO_INVALIDO");return }
         val eventoRecebido=body.optString("Event")
-        if(eventoRecebido!="message" && eventoRecebido!="message.revoked") { informar("EVENTO_NAO_APLICAVEL");return }
+        // O webhook novo entrega a resposta a status em um evento proprio.
+        if(eventoRecebido!="message" && eventoRecebido!="message.revoked" && eventoRecebido!="status.response") { informar("EVENTO_NAO_APLICAVEL");return }
         val timestamp=runCatching { Instant.parse(p.optString("Timestamp", "")).toEpochMilli() }.getOrNull() ?: run { informar("HORARIO_INVALIDO");return }
         if (kotlin.math.abs(System.currentTimeMillis()-timestamp)>5*60_000L) { informar("HORARIO_FORA_JANELA");return }
         val e=InterpretadorEvento.ler(body).orElse(null) ?: run { informar("TIPO_OU_DADOS_INVALIDOS");return }
@@ -41,7 +42,7 @@ object GerenciadorFluxos {
     }
     @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L,diagnostico: (String)->Unit = {}) {
         fun informar(codigo:String) { runCatching { diagnostico(codigo) } }
-        if (e.tipo !in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE,MotorFluxo.TipoEvento.LINK,MotorFluxo.TipoEvento.RESPONDIDA_ENQUETE,MotorFluxo.TipoEvento.LOCALIZACAO,MotorFluxo.TipoEvento.APAGADA)) { informar("EVENTO_NAO_APLICAVEL");return }
+        if (e.tipo !in setOf(MotorFluxo.TipoEvento.TEXTO,MotorFluxo.TipoEvento.IMAGEM,MotorFluxo.TipoEvento.AUDIO,MotorFluxo.TipoEvento.VIDEO,MotorFluxo.TipoEvento.DOCUMENTO,MotorFluxo.TipoEvento.FIGURINHA,MotorFluxo.TipoEvento.ENQUETE,MotorFluxo.TipoEvento.LINK,MotorFluxo.TipoEvento.RESPONDIDA_ENQUETE,MotorFluxo.TipoEvento.LOCALIZACAO,MotorFluxo.TipoEvento.APAGADA,MotorFluxo.TipoEvento.RESPONDIDA_STATUS)) { informar("EVENTO_NAO_APLICAVEL");return }
         val configs=LeitorFluxos.ler(c); val dbh=banco(c); val db=dbh.writableDatabase
         var cfg: LeitorFluxos.Config?=null; var decisao: MotorFluxo.Decisao?=null
         db.beginTransaction()
@@ -106,7 +107,7 @@ object GerenciadorFluxos {
                 check(atual!=null && !c.getSharedPreferences("api_local",Context.MODE_PRIVATE).getBoolean("wca_pausado",false)) { "Fluxo alterado ou WCA pausado." }
                 val espera=intervaloMs-(SystemClock.elapsedRealtime()-ultimaAcao);if(espera>0) Thread.sleep(espera)
                 // Apagar status nunca age na conversa do evento: o destino e o proprio status.
-                val ehStatus=acao.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || acao.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID
+                val ehStatus=acao.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || acao.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID || acao.publicaStatus()
                 val destinos=if(ehStatus) listOf("status@broadcast") else (acao.tarefaTexto?.resolver(e.conversa) ?: listOf(e.conversa))
                 val enviada=when {
                     acao.tipo==MotorFluxo.TipoAcao.APAGAR -> {
@@ -123,6 +124,13 @@ object GerenciadorFluxos {
                         require(id.matches(Regex("[0-9A-Za-z._-]{1,200}"))) { "Identificador da mensagem inválido." }
                         MotorFluxo.Acao(acao.tipo,acao.conteudo,acao.opcoes,acao.tarefaTexto,id)
                     }
+                    acao.tipo==MotorFluxo.TipoAcao.RESPONDER_STATUS -> {
+                        // A citacao e o proprio status respondido, que chegou no evento; sem ele
+                        // nada e enviado. O identificador do rascunho e so um recurso de teste.
+                        val idStatusResposta=if (e.statusRespondido.isNotBlank()) e.statusRespondido else acao.idStatusInformado()
+                        require(idStatusResposta.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Status respondido indisponível." }
+                        MotorFluxo.Acao(acao.tipo,acao.conteudo,acao.opcoes,acao.tarefaTexto,idStatusResposta,null,0,null,acao.idStatus)
+                    }
                     acao.tarefaTexto?.citarMensagem==true -> {
                         require(e.id.isNotBlank() && e.id.length<=200 && destinos.size==1 && destinos[0]==FiltroOrigens.normalizar(e.conversa)) { "Mensagem para citação indisponível." }
                         MotorFluxo.Acao(acao.tipo,acao.conteudo,acao.opcoes,acao.tarefaTexto,e.id)
@@ -136,6 +144,11 @@ object GerenciadorFluxos {
                     if (enviada.tipo==MotorFluxo.TipoAcao.APAGAR || enviada.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || enviada.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID) {
                         // Apagar não cria mensagem: nenhuma reserva de envio é criada.
                         fase="EXCLUSAO"
+                        transporte.enviar(c,config,destino,enviada);ultimaAcao=SystemClock.elapsedRealtime()
+                    } else if (enviada.publicaStatus()) {
+                        // Status sobe para status@broadcast: nao ha conversa nem destinatario
+                        // para registrar, e o message_id nao serve como ultima mensagem.
+                        fase="ENVIO"
                         transporte.enviar(c,config,destino,enviada);ultimaAcao=SystemClock.elapsedRealtime()
                     } else {
                         dbh.reservarEnvio(db,e.conta,destino)

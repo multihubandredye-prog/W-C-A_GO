@@ -153,7 +153,8 @@ object ArmazenamentoFluxos {
                         require(escolhas.opt(n) is String); val valor = escolhas.getString(n)
                         require(valor.isNotBlank() && valor.length <= 200); lista.add(valor)
                     }
-                    if (tipoAcao in setOf(MotorFluxo.TipoAcao.IMAGEM, MotorFluxo.TipoAcao.AUDIO, MotorFluxo.TipoAcao.VIDEO, MotorFluxo.TipoAcao.DOCUMENTO)) {
+                    if (tipoAcao in setOf(MotorFluxo.TipoAcao.IMAGEM, MotorFluxo.TipoAcao.AUDIO, MotorFluxo.TipoAcao.VIDEO, MotorFluxo.TipoAcao.DOCUMENTO,
+                            MotorFluxo.TipoAcao.STATUS_IMAGEM, MotorFluxo.TipoAcao.STATUS_VIDEO)) {
                         require(token.matches(conteudo) && File(midias(c), conteudo).isFile) { "Mídia privada não encontrada." }
                     }
                     if (a.has("tarefaImagem") && a.getJSONObject("tarefaImagem").has("imagens")) {
@@ -218,7 +219,21 @@ object ArmazenamentoFluxos {
                         if (conteudo == "ID") require(tarefaApagar.mensagem.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Informe o identificador da mensagem." }
                         else require(tarefaApagar.mensagem.isEmpty()) { "Alvo sem identificador." }
                     }
-                    if (tipoAcao == MotorFluxo.TipoAcao.APAGAR_STATUS || tipoAcao == MotorFluxo.TipoAcao.APAGAR_STATUS_ID) {
+                    if (tipoAcao == MotorFluxo.TipoAcao.RESPONDER_STATUS) {
+                        // Responder status: texto normal, sem citar mensagem; o identificador do
+                        // status respondido e obrigatorio e vai no campo statusId do rascunho.
+                        require(conteudo.isNotBlank()) { "Resposta vazia." }
+                        // O identificador do status respondido vem do evento em tempo de execucao;
+                        // se o rascunho trouxer um, ele precisa ser valido.
+                        val itemStatus = paraValidar.optJSONObject("statusId")
+                        val idStatus = TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(),
+                            itemStatus?.optString("mensagem", "") ?: "", false, 0, 0, true)
+                        require(idStatus.mensagem.isEmpty() || idStatus.mensagem.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Identificador do status inválido." }
+                        val tarefaResposta = LeitorFluxos.lerTarefaTexto(paraValidar)
+                            ?: TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(), conteudo, false, 0, 0)
+                        require(!tarefaResposta.citarMensagem) { "Responder status não cita mensagem." }
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, tarefaResposta, "", null, 0, null, idStatus))
+                    } else if (tipoAcao == MotorFluxo.TipoAcao.APAGAR_STATUS || tipoAcao == MotorFluxo.TipoAcao.APAGAR_STATUS_ID) {
                         // Seguem o ramo da 003: nenhum texto de envio, so o identificador opcional.
                         require(conteudo.isEmpty()) { "Status não usa texto." }
                         require(!paraValidar.has("tarefaTexto")) { "Status não usa tarefa de envio." }
@@ -237,6 +252,10 @@ object ArmazenamentoFluxos {
                     val o=opcoesJson.getJSONObject(k); opcoes.add(MotorFluxo.Opcao(texto(o,"resposta",200), texto(o,"destino",80), if (o.has("descricao")) texto(o,"descricao",200,false) else ""))
                 }
                 require(acoes.count { it.tipo == MotorFluxo.TipoAcao.ENQUETE } <= 1) { "Cada etapa aceita no máximo uma enquete." }
+                // Um status sobe para o proprio numero: publicar dois na mesma etapa
+                // mandaria o segundo por cima do primeiro sem o usuario perceber.
+                require(acoes.count { it.publicaStatus() } <= 1) { "Cada etapa aceita no máximo um status." }
+                require(acoes.count { it.tipo == MotorFluxo.TipoAcao.RESPONDER_STATUS } <= 1) { "Cada etapa aceita no máximo uma resposta a status." }
                 require(acoes.filter { it.tipo == MotorFluxo.TipoAcao.ENQUETE }.all { it.opcoes.size in 2..12 }) { "A enquete precisa de 2 a 12 opções." }
                 require(acoes.filter { it.tipo == MotorFluxo.TipoAcao.LINK }.all { it.conteudo.matches(Regex("(?i)^(https?://|www\\.)\\S{3,}$")) }) { "Link inválido." }
                 val enquete=acoes.firstOrNull { it.tipo == MotorFluxo.TipoAcao.ENQUETE }

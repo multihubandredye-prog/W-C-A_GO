@@ -71,9 +71,25 @@ object DespachanteFluxos {
                 require(chat=="status@broadcast") { "Destino do status inválido." }
                 "/message/" + java.net.URLEncoder.encode(idStatus,"UTF-8") + "/revoke"
             }
-            MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO,MotorFluxo.TipoAcao.DOCUMENTO -> {
-                val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); val maxMidia=if(acao.tipo==MotorFluxo.TipoAcao.VIDEO || acao.tipo==MotorFluxo.TipoAcao.DOCUMENTO) 50L*1024*1024 else 25L*1024*1024; require(f.length() in 1..maxMidia)
-                val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";MotorFluxo.TipoAcao.DOCUMENTO->"file";else->"video" }
+            MotorFluxo.TipoAcao.STATUS_TEXTO -> {
+                // Publicar status usa os endpoints normais apontando para status@broadcast.
+                require(chat=="status@broadcast") { "Destino do status inválido." }
+                body.put("message",acao.conteudo)
+                "/send/message"
+            }
+            MotorFluxo.TipoAcao.RESPONDER_STATUS -> {
+                // A citacao aqui e o status respondido (chega em respostaId): o nucleo so
+                // cita quando o identificador existe no chatstorage.
+                require(acao.respostaId.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Status respondido indisponível." }
+                body.put("message",acao.conteudo).put("reply_message_id",acao.respostaId)
+                "/send/message"
+            }
+            MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.AUDIO,MotorFluxo.TipoAcao.VIDEO,MotorFluxo.TipoAcao.DOCUMENTO,
+            MotorFluxo.TipoAcao.STATUS_IMAGEM,MotorFluxo.TipoAcao.STATUS_VIDEO -> {
+                if (acao.tipo==MotorFluxo.TipoAcao.STATUS_IMAGEM || acao.tipo==MotorFluxo.TipoAcao.STATUS_VIDEO)
+                    require(chat=="status@broadcast") { "Destino do status inválido." }
+                val f=ArmazenamentoFluxos.arquivoMidia(c,acao.conteudo); val maxMidia=if(acao.tipo==MotorFluxo.TipoAcao.VIDEO || acao.tipo==MotorFluxo.TipoAcao.STATUS_VIDEO || acao.tipo==MotorFluxo.TipoAcao.DOCUMENTO) 50L*1024*1024 else 25L*1024*1024; require(f.length() in 1..maxMidia)
+                val campo=when(acao.tipo){ MotorFluxo.TipoAcao.IMAGEM,MotorFluxo.TipoAcao.STATUS_IMAGEM->"image";MotorFluxo.TipoAcao.AUDIO->"audio";MotorFluxo.TipoAcao.DOCUMENTO->"file";else->"video" }
                 body.put("${campo}_path",Base64.encodeToString(f.readBytes(),Base64.NO_WRAP))
                 if(acao.tipo==MotorFluxo.TipoAcao.DOCUMENTO) body.put("file_name","arquivo.pdf")
                 acao.imagem?.let { im ->

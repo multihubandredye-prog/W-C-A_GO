@@ -49,7 +49,13 @@ object ArmazenamentoEnvios {
         novo.put("id", id)
         if (!novo.has("quando")) novo.put("quando", System.currentTimeMillis())
         require(novo.optJSONArray("acoes")?.length() ?: 0 in 1..30) { "Envio sem tarefas." }
-        require(novo.optJSONArray("destinos")?.length() ?: 0 in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Envio sem destinatários." }
+        // Publicar status nao tem destinatario; os demais tipos precisam de 1 a 100.
+        val publica = (0 until (novo.optJSONArray("acoes")?.length() ?: 0)).all { i ->
+            runCatching { ExecucaoTarefas.Tipo.valueOf(novo.getJSONArray("acoes").getJSONObject(i).getString("tipo")).let {
+                it == ExecucaoTarefas.Tipo.STATUS_TEXTO || it == ExecucaoTarefas.Tipo.STATUS_IMAGEM || it == ExecucaoTarefas.Tipo.STATUS_VIDEO } }.getOrDefault(false)
+        }
+        val quantosDestinos = novo.optJSONArray("destinos")?.length() ?: 0
+        require(if (publica) quantosDestinos in 0..ExecucaoTarefas.MAX_DESTINATARIOS else quantosDestinos in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Envio sem destinatários." }
         val atual = ler(c)
         val saida = JSONArray()
         saida.put(novo)
@@ -62,6 +68,13 @@ object ArmazenamentoEnvios {
     }
 
     fun listar(c: Context): String = synchronized(lock) { ler(c).toString() }
+
+    /** Remove TODOS os envios guardados (botao LIMPAR TUDO) e devolve a lista vazia. */
+    fun limpar(c: Context): String = synchronized(lock) {
+        val vazio = JSONArray()
+        gravar(c, vazio)
+        vazio.toString()
+    }
 
     fun apagar(c: Context, id: String): String = synchronized(lock) {
         val atual = ler(c)

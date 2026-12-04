@@ -148,6 +148,13 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     .onFailure { js("aviso(${JSONObject.quote(erro(it))})") }
             }
         }
+        @JavascriptInterface fun limparEnvios() {
+            worker.execute {
+                runCatching { ArmazenamentoEnvios.limpar(activity.applicationContext) }
+                    .onSuccess { js("enviosSalvos(${JSONObject.quote(it)})") }
+                    .onFailure { js("aviso(${JSONObject.quote(erro(it))})") }
+            }
+        }
         @JavascriptInterface fun apagarEnvio(id: String) {
             worker.execute {
                 runCatching { ArmazenamentoEnvios.apagar(activity.applicationContext, id) }
@@ -172,15 +179,21 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                                 else listOf(ExecutorAvulso.lerAcao(pedido.getJSONObject("acao")))
                     check(acoes.isNotEmpty()) { "Adicione pelo menos uma tarefa." }
                     check(acoes.size <= 30) { "Tarefas demais." }
-                    val destinos=pedido.getJSONArray("destinos")
-                    val porDestino=destinos.length()
+                    // Tarefas que nao vao para uma conversa (publicar status) nao precisam de
+                    // destinatario; se so houver elas, a lista de destinos pode vir vazia.
+                    val publica=acoes.all { it.publicaStatus() }
+                    val destinos=pedido.optJSONArray("destinos") ?: JSONArray()
+                    val porDestino=if (publica) maxOf(destinos.length(),1) else destinos.length()
                     total=porDestino * acoes.size
-                    check(porDestino in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Informe de 1 a ${ExecucaoTarefas.MAX_DESTINATARIOS} destinatários." }
+                    check(destinos.length() in 0..ExecucaoTarefas.MAX_DESTINATARIOS) { "Informe no máximo ${ExecucaoTarefas.MAX_DESTINATARIOS} destinatários." }
+                    if (!publica) check(destinos.length() >= 1) { "Informe de 1 a ${ExecucaoTarefas.MAX_DESTINATARIOS} destinatários." }
                     ExecutorAvulso.verificarConta(activity.applicationContext, conta, dispositivo)
-                    for (i in 0 until destinos.length()) {
+                    val quantasVoltas=if (destinos.length()==0) 1 else destinos.length()
+                    for (i in 0 until quantasVoltas) {
                         if (encerrada) break
-                        val d=destinos.getJSONObject(i)
-                        val destino=ExecucaoTarefas.Destinatario(d.getString("jid"), d.optString("rotulo",""))
+                        val d=if (destinos.length()==0) null else destinos.getJSONObject(i)
+                        val destino=if (d==null) ExecucaoTarefas.Destinatario("status@broadcast","Status")
+                                     else ExecucaoTarefas.Destinatario(d.getString("jid"), d.optString("rotulo",""))
                         val nome=(if(destino.rotulo.isBlank()) destino.jid else destino.rotulo) as String
                         for ((indice, acao) in acoes.withIndex()) {
                             if (encerrada) break

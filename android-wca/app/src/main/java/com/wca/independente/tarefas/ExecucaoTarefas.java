@@ -12,7 +12,11 @@ import java.util.*;
 public final class ExecucaoTarefas {
     private ExecucaoTarefas() {}
 
-    public enum Tipo { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR, APAGAR_STATUS, APAGAR_STATUS_ID }
+    public enum Tipo { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR, APAGAR_STATUS, APAGAR_STATUS_ID,
+        /** Publica no status do proprio numero (status@broadcast). */
+        STATUS_TEXTO, STATUS_IMAGEM, STATUS_VIDEO,
+        /** Responde a um status de outra pessoa citando o identificador dele. */
+        RESPONDER_STATUS }
 
     /** Um destinatário: número, LID ou grupo, já normalizado pelo catálogo. */
     public static final class Destinatario {
@@ -121,6 +125,18 @@ public final class ExecucaoTarefas {
                 case APAGAR_STATUS_ID:
                     if (!this.statusId.matches("[0-9A-Za-z._-]{3,200}")) throw new IllegalArgumentException("Informe o identificador do status");
                     break;
+                case STATUS_TEXTO:
+                    if (this.conteudo.trim().isEmpty() || this.conteudo.length() > 5000) throw new IllegalArgumentException("Status vazio");
+                    if (!this.opcoes.isEmpty()) throw new IllegalArgumentException("Status de texto sem opções");
+                    break;
+                case STATUS_IMAGEM: case STATUS_VIDEO:
+                    if (!this.conteudo.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Mídia do status não importada");
+                    if (this.legenda.length() > 5000) throw new IllegalArgumentException("Legenda longa");
+                    break;
+                case RESPONDER_STATUS:
+                    if (!this.statusId.matches("[0-9A-Za-z._-]{3,200}")) throw new IllegalArgumentException("Informe o identificador do status");
+                    if (this.conteudo.trim().isEmpty() || this.conteudo.length() > 5000) throw new IllegalArgumentException("Resposta vazia");
+                    break;
                 default: throw new IllegalArgumentException("Tipo não suportado");
             }
             // Só estes tipos usam destinatários; os demais agem sobre algo já existente.
@@ -129,7 +145,12 @@ public final class ExecucaoTarefas {
 
         /** Apagar mensagem e status não escolhem destinatário. */
         public boolean usaDestinatarios() {
-            return tipo != Tipo.APAGAR && tipo != Tipo.APAGAR_STATUS && tipo != Tipo.APAGAR_STATUS_ID;
+            return tipo != Tipo.APAGAR && tipo != Tipo.APAGAR_STATUS && tipo != Tipo.APAGAR_STATUS_ID && !publicaStatus();
+        }
+
+        /** Os tres tipos que sobem para o status do proprio numero. */
+        public boolean publicaStatus() {
+            return tipo == Tipo.STATUS_TEXTO || tipo == Tipo.STATUS_IMAGEM || tipo == Tipo.STATUS_VIDEO;
         }
     }
 

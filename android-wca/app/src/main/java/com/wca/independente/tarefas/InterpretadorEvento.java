@@ -29,6 +29,12 @@ public final class InterpretadorEvento {
         String evento=body.optString("Event", ""), tipo=p.optString("Type", "");
         MotorFluxo.TipoEvento t;
         if ("message.poll_vote".equals(evento) && "PollResponseMessage".equals(tipo)) t=MotorFluxo.TipoEvento.RESPONDIDA_ENQUETE;
+        // O webhook novo entrega a resposta ao status como evento proprio (status.response);
+        // o antigo mandava "message" com Type StatusResponseMessage. Os dois valem.
+        else if ("StatusResponseMessage".equals(tipo) && ("status.response".equals(evento) || "message".equals(evento))) {
+            if (!p.has("QuotedStatusID") || p.optString("QuotedStatusID", "").trim().isEmpty()) return Optional.empty();
+            t=MotorFluxo.TipoEvento.RESPONDIDA_STATUS;
+        }
         // A referencia do Tasker entrega link e enquete tambem com nomes proprios (e a variante de grupo).
         else if ("message.revoked".equals(evento)) {
             // A referencia entrega Type "Unknown" no aviso de mensagem apagada.
@@ -97,12 +103,17 @@ public final class InterpretadorEvento {
             apagada=p.optString("RevokedMessageID", "");
             if (!apagada.matches("[0-9A-Za-z._-]{1,200}")) return Optional.empty();
         }
+        String statusRespondido="";
+        if (t==MotorFluxo.TipoEvento.RESPONDIDA_STATUS) {
+            statusRespondido=p.optString("QuotedStatusID", "").trim();
+            if (!statusRespondido.matches("[0-9A-Za-z._-]{1,200}")) return Optional.empty();
+        }
         long instante; try { instante=java.time.Instant.parse(p.optString("Timestamp", "")).toEpochMilli(); } catch(Exception ex) { return Optional.empty(); }
         // Mensagem apagada vale para qualquer pessoa: o IsFromMe do aviso é de quem apagou,
         // então o gatilho nunca é descartado por "mensagem própria".
         boolean proprio = t == MotorFluxo.TipoEvento.APAGADA ? false : p.optBoolean("IsFromMe");
         return Optional.of(new MotorFluxo.Evento(conta, chat, autor, id,
             grupo ? MotorFluxo.Origem.GRUPO : MotorFluxo.Origem.INDIVIDUAL, t, proprio,
-            p.optString("Body", ""), votos, original, instante, extensao, confiavel, latitude, longitude, apagada));
+            p.optString("Body", ""), votos, original, instante, extensao, confiavel, latitude, longitude, apagada, statusRespondido));
     }
 }

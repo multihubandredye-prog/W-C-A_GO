@@ -38,8 +38,13 @@ object ExecutorAvulso {
             ExecucaoTarefas.Tipo.APAGAR -> MotorFluxo.TipoAcao.APAGAR
             ExecucaoTarefas.Tipo.APAGAR_STATUS -> MotorFluxo.TipoAcao.APAGAR_STATUS
             ExecucaoTarefas.Tipo.APAGAR_STATUS_ID -> MotorFluxo.TipoAcao.APAGAR_STATUS_ID
+            ExecucaoTarefas.Tipo.STATUS_TEXTO -> MotorFluxo.TipoAcao.STATUS_TEXTO
+            ExecucaoTarefas.Tipo.STATUS_IMAGEM -> MotorFluxo.TipoAcao.STATUS_IMAGEM
+            ExecucaoTarefas.Tipo.STATUS_VIDEO -> MotorFluxo.TipoAcao.STATUS_VIDEO
+            ExecucaoTarefas.Tipo.RESPONDER_STATUS -> MotorFluxo.TipoAcao.RESPONDER_STATUS
         }
-        val imagem = if (acao.tipo in setOf(ExecucaoTarefas.Tipo.IMAGEM, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.VIDEO, ExecucaoTarefas.Tipo.DOCUMENTO))
+        val imagem = if (acao.tipo in setOf(ExecucaoTarefas.Tipo.IMAGEM, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.VIDEO,
+                ExecucaoTarefas.Tipo.DOCUMENTO, ExecucaoTarefas.Tipo.STATUS_IMAGEM, ExecucaoTarefas.Tipo.STATUS_VIDEO))
             MotorFluxo.Imagem(acao.legenda, acao.visualizacaoUnica, acao.comprimir) else null
         val loc = if (acao.tipo==ExecucaoTarefas.Tipo.LOCALIZACAO)
             (if (acao.localizacaoAtual) MotorFluxo.TarefaLocalizacao.atual()
@@ -62,14 +67,27 @@ object ExecutorAvulso {
         // Como conteudo e o TOKEN do arquivo, a mensagem recebe o token; a legenda que vai
         // para o WhatsApp esta em acao.legenda (lida pelo DespachanteFluxos).
         val tarefaMidia = if (imagem!=null && acao.tipo in setOf(ExecucaoTarefas.Tipo.IMAGEM,
-                ExecucaoTarefas.Tipo.VIDEO, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.DOCUMENTO))
+                ExecucaoTarefas.Tipo.VIDEO, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.DOCUMENTO,
+                ExecucaoTarefas.Tipo.STATUS_IMAGEM, ExecucaoTarefas.Tipo.STATUS_VIDEO))
             TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(),
                 acao.conteudo, acao.encaminhada, acao.duracaoSegundos, acao.digitandoSegundos)
         else null
-        return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, tarefaMidia, "", imagem, acao.encerramentoMinutos, loc,
-            if (acao.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS || acao.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS_ID)
-                TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(), acao.statusId, false, 0, 0, true)
-            else null)
+        // Status de texto e resposta a status levam o texto em tarefaTexto; a resposta
+        // ainda leva o identificador do status respondido em idStatus (sem citar mensagem).
+        val tarefaTexto = when (acao.tipo) {
+            ExecucaoTarefas.Tipo.STATUS_TEXTO, ExecucaoTarefas.Tipo.RESPONDER_STATUS ->
+                TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(), acao.conteudo, false, 0, 0)
+            else -> tarefaMidia
+        }
+        // Responder a um status cita o status respondido: o identificador vai em respostaId,
+        // que e o campo lido pelo DespachanteFluxos para o reply_message_id.
+        val citacao = if (acao.tipo==ExecucaoTarefas.Tipo.RESPONDER_STATUS) acao.statusId else ""
+        return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, tarefaTexto, citacao, imagem, acao.encerramentoMinutos, loc,
+            when (acao.tipo) {
+                ExecucaoTarefas.Tipo.APAGAR_STATUS, ExecucaoTarefas.Tipo.APAGAR_STATUS_ID, ExecucaoTarefas.Tipo.RESPONDER_STATUS ->
+                    TarefaTexto(TarefaTexto.Destino.CONVERSA_DO_EVENTO, emptyList(), acao.statusId, false, 0, 0, true)
+                else -> null
+            })
     }
 
     /** Lê o rascunho enviado pelo editor avulso. */
@@ -138,7 +156,8 @@ object ExecutorAvulso {
         val efetiva = if (acao.tipo==ExecucaoTarefas.Tipo.APAGAR && acao.conteudo!="ID")
             throw IllegalArgumentException("Este alvo precisa de um perfil: a mensagem do evento ou a última enviada não existem em tarefa avulsa.")
         else acao
-        val chat = ExecucaoTarefas.jidEfetivo(destino)
+        // Publicar status sobe para status@broadcast, independente da conversa escolhida.
+        val chat = if (acao.publicaStatus()) "status@broadcast" else ExecucaoTarefas.jidEfetivo(destino)
         aoMudar("digitando")
         val motor = paraMotor(efetiva, chat)
         if (motor.tarefaTexto?.digitandoSegundos ?: 0 > 0) {

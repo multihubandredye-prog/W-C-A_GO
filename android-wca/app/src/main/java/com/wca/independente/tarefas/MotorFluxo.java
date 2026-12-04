@@ -7,9 +7,9 @@ public final class MotorFluxo {
     private MotorFluxo() {}
     public enum Comparacao { IGUAL, CONTEM, INICIA }
     public enum Origem { INDIVIDUAL, GRUPO, AMBOS }
-    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPONDIDA_ENQUETE, LINK, LOCALIZACAO, APAGADA, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
+    public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPONDIDA_ENQUETE, RESPONDIDA_STATUS, LINK, LOCALIZACAO, APAGADA, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR,
-                           APAGAR_STATUS, APAGAR_STATUS_ID }
+                           APAGAR_STATUS, APAGAR_STATUS_ID, STATUS_TEXTO, STATUS_IMAGEM, STATUS_VIDEO, RESPONDER_STATUS }
     public enum Operador { E, OU }
 
     /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
@@ -59,6 +59,8 @@ public final class MotorFluxo {
         public String alvoExclusao() { return conteudo.isEmpty() ? "EVENTO" : conteudo; }
         /** Identificador informado quando o alvo e ID (vazio nos demais alvos). */
         public String idExclusao() { return tarefaTexto==null ? "" : tarefaTexto.mensagem; }
+        /** Publicar status: sobe para o status do proprio numero, sem destinatarios. */
+        public boolean publicaStatus() { return tipo==TipoAcao.STATUS_TEXTO || tipo==TipoAcao.STATUS_IMAGEM || tipo==TipoAcao.STATUS_VIDEO; }
         /** Identificador do status; existe apenas nos dois tipos de apagar status. */
         public final TarefaTexto idStatus;
         /** Identificador informado em "apagar status por ID" (vazio no modo completo). */
@@ -94,21 +96,33 @@ public final class MotorFluxo {
             if (tipo==TipoAcao.LOCALIZACAO && tarefaLocalizacao==null) throw new IllegalArgumentException("Localização ausente");
             if (tipo!=TipoAcao.LOCALIZACAO && tarefaLocalizacao!=null) throw new IllegalArgumentException("Localização inesperada");
             this.imagem=imagem;
-            if (imagem!=null && (tipo!=TipoAcao.IMAGEM && tipo!=TipoAcao.VIDEO && tipo!=TipoAcao.AUDIO && tipo!=TipoAcao.DOCUMENTO || tarefaTexto==null || tarefaTexto.citarMensagem)) throw new IllegalArgumentException("Imagem inválida");
+            if (imagem!=null && (tipo!=TipoAcao.IMAGEM && tipo!=TipoAcao.VIDEO && tipo!=TipoAcao.AUDIO && tipo!=TipoAcao.DOCUMENTO && tipo!=TipoAcao.STATUS_IMAGEM && tipo!=TipoAcao.STATUS_VIDEO || tarefaTexto==null || tarefaTexto.citarMensagem)) throw new IllegalArgumentException("Imagem inválida");
             if (imagem!=null && tipo!=TipoAcao.AUDIO && tarefaTexto.digitandoSegundos>0 && imagem.legenda.trim().isEmpty()) throw new IllegalArgumentException("Digitação exige legenda");
             this.respostaId=Objects.requireNonNull(respostaId);
-            if (!respostaId.isEmpty() && (tarefaTexto==null || !tarefaTexto.citarMensagem || respostaId.length()>200)) throw new IllegalArgumentException("Citação inválida");
+            // Responder ao status manda o identificador do status (vem de idStatus, sem citar mensagem).
+            boolean respostaStatus = tipo==TipoAcao.RESPONDER_STATUS;
+            if (respostaStatus) {
+                if (tarefaTexto==null || tarefaTexto.citarMensagem || tarefaTexto.destino!=TarefaTexto.Destino.CONVERSA_DO_EVENTO
+                    || tarefaTexto.duracaoSegundos!=0 || tarefaTexto.digitandoSegundos!=0) throw new IllegalArgumentException("Resposta ao status inválida");
+            } else if (!respostaId.isEmpty() && (tarefaTexto==null || !tarefaTexto.citarMensagem || respostaId.length()>200)) {
+                throw new IllegalArgumentException("Citação inválida");
+            }
             this.tarefaTexto=tarefaTexto;
-            if (tarefaTexto!=null && (!((tipo==TipoAcao.TEXTO) || (tipo==TipoAcao.IMAGEM && imagem!=null) || (tipo==TipoAcao.VIDEO && imagem!=null) || (tipo==TipoAcao.AUDIO && imagem!=null) || (tipo==TipoAcao.DOCUMENTO && imagem!=null) || tipo==TipoAcao.APAGAR) || !tarefaTexto.mensagem.equals(tipo==TipoAcao.APAGAR?tarefaTexto.mensagem:conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
+            if (tarefaTexto!=null && (!((tipo==TipoAcao.TEXTO) || (tipo==TipoAcao.IMAGEM && imagem!=null) || (tipo==TipoAcao.VIDEO && imagem!=null) || (tipo==TipoAcao.AUDIO && imagem!=null) || (tipo==TipoAcao.DOCUMENTO && imagem!=null) || tipo==TipoAcao.APAGAR || tipo==TipoAcao.STATUS_TEXTO || (tipo==TipoAcao.STATUS_IMAGEM && imagem!=null) || (tipo==TipoAcao.STATUS_VIDEO && imagem!=null) || tipo==TipoAcao.RESPONDER_STATUS) || !tarefaTexto.mensagem.equals(tipo==TipoAcao.APAGAR?tarefaTexto.mensagem:conteudo))) throw new IllegalArgumentException("Tarefa de texto inválida");
             if (tarefaTexto!=null && tipo==TipoAcao.APAGAR && tarefaTexto.citarMensagem) throw new IllegalArgumentException("Exclusão não cita mensagem");
             this.tipo = Objects.requireNonNull(tipo);
             this.conteudo = Objects.requireNonNull(conteudo);
             // "Apagar mensagem" usa tarefaTexto; "apagar status" usa idStatus, que nunca cita nem
             // tem destinatarios. Cada tipo so aceita o seu proprio campo.
             boolean status=tipo==TipoAcao.APAGAR_STATUS || tipo==TipoAcao.APAGAR_STATUS_ID;
-            if (idStatus!=null && !status) throw new IllegalArgumentException("Identificador de status inesperado");
+            boolean respondeStatus=tipo==TipoAcao.RESPONDER_STATUS;
+            if (idStatus!=null && !(status || respondeStatus)) throw new IllegalArgumentException("Identificador de status inesperado");
             if (status && idStatus==null) throw new IllegalArgumentException("Identificador de status ausente");
             if (status && tarefaTexto!=null) throw new IllegalArgumentException("Status não usa tarefa de envio");
+            // Responder ao status cita o status que ACIONOU o perfil: o identificador chega no
+            // evento. O campo do rascunho e opcional e serve so para o teste/conferencia.
+            if (respondeStatus && idStatus!=null && !idStatus.mensagem.isEmpty()
+                && !idStatus.mensagem.matches("[0-9A-Za-z._-]{1,200}")) throw new IllegalArgumentException("Status respondido inválido");
             this.idStatus = idStatus;
             if (tipo == TipoAcao.LOCALIZACAO) {
                 if (!conteudo.isEmpty()) throw new IllegalArgumentException("Localização sem texto");
@@ -201,7 +215,8 @@ public final class MotorFluxo {
                         if (this.texto.isEmpty()) throw new IllegalArgumentException("Texto do gatilho inválido");
                     }
                     break;
-                case QUALQUER: case BOAS_VINDAS: case FIGURINHA: case ENQUETE: case RESPONDIDA_ENQUETE: case LOCALIZACAO: case APAGADA:
+                case QUALQUER: case BOAS_VINDAS: case FIGURINHA: case ENQUETE: case RESPONDIDA_ENQUETE: case RESPONDIDA_STATUS:
+                case LOCALIZACAO: case APAGADA:
                     if (!this.texto.isEmpty() || !fs.isEmpty()) throw new IllegalArgumentException("Gatilho inesperado");
                     break;
                 default: throw new IllegalArgumentException("Gatilho não suportado");
@@ -287,6 +302,8 @@ public final class MotorFluxo {
         public final double latitude, longitude;
         /** Identificador da mensagem apagada quando o evento e APAGADA. */
         public final String mensagemApagada;
+        /** Identificador do status respondido quando o evento e RESPONDIDA_STATUS. */
+        public final String statusRespondido;
         public final long instante;
         public final List<String> escolhasEnquete;
         public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
@@ -305,7 +322,15 @@ public final class MotorFluxo {
         public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
                       boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal, long instante,
                       String extensao, boolean extensaoConfiavel, double latitude, double longitude, String mensagemApagada) {
+            this(conta,conversa,remetente,id,origem,tipo,enviadoPorMim,texto,escolhasEnquete,enqueteOriginal,instante,extensao,extensaoConfiavel,latitude,longitude,mensagemApagada,"");
+        }
+        /** Resposta a status: o identificador do status respondido acompanha o evento. */
+        public Evento(String conta, String conversa, String remetente, String id, Origem origem, TipoEvento tipo,
+                      boolean enviadoPorMim, String texto, List<String> escolhasEnquete, String enqueteOriginal, long instante,
+                      String extensao, boolean extensaoConfiavel, double latitude, double longitude, String mensagemApagada,
+                      String statusRespondido) {
             this.latitude=latitude; this.longitude=longitude; this.mensagemApagada=Objects.requireNonNull(mensagemApagada);
+            this.statusRespondido=Objects.requireNonNull(statusRespondido);
             this.instante=instante;
             this.conta=Objects.requireNonNull(conta); this.conversa=Objects.requireNonNull(conversa);
             this.remetente=Objects.requireNonNull(remetente); this.id=Objects.requireNonNull(id);
@@ -348,7 +373,7 @@ public final class MotorFluxo {
                 if (!MIDIAS.contains(evento.tipo)) return false;
                 if (g.formatos.isEmpty()) return true;
                 return evento.extensaoConfiavel && g.formatos.contains(canonico(evento.extensao));
-            case FIGURINHA: case ENQUETE: case LOCALIZACAO: case APAGADA: return evento.tipo == g.tipo;
+            case FIGURINHA: case ENQUETE: case LOCALIZACAO: case APAGADA: case RESPONDIDA_STATUS: return evento.tipo == g.tipo;
             case RESPONDIDA_ENQUETE: return evento.tipo == TipoEvento.RESPONDIDA_ENQUETE;
             default: return false;
         }
@@ -374,8 +399,10 @@ public final class MotorFluxo {
             if (fluxo.tipoGatilho == TipoEvento.BOAS_VINDAS && !boasVindasPermitidas) return Optional.empty();
             if (fluxo.tipoGatilho == TipoEvento.QUALQUER || fluxo.tipoGatilho == TipoEvento.BOAS_VINDAS) {
                 if (!MENSAGENS.contains(evento.tipo)) return Optional.empty();
-            } else if (evento.tipo != fluxo.tipoGatilho && !(fluxo.tipoGatilho == TipoEvento.RESPONDIDA_ENQUETE && evento.tipo == TipoEvento.RESPONDIDA_ENQUETE)) return Optional.empty();
-            if (!fluxo.gatilho.isEmpty()) {
+            } else if (evento.tipo != fluxo.tipoGatilho) return Optional.empty();
+            // Resposta a status: o texto do gatilho procura no proprio texto respondido; o
+            // identificador do status fica em statusRespondido e nao serve de comparacao.
+            if (!fluxo.gatilho.isEmpty() && evento.tipo != TipoEvento.RESPONDIDA_STATUS) {
                 boolean corresponde = evento.tipo == TipoEvento.RESPONDIDA_ENQUETE
                     ? evento.escolhasEnquete.stream().anyMatch(x -> compara(x, fluxo.gatilho, fluxo.comparacao))
                     : compara(evento.texto, fluxo.gatilho, fluxo.comparacao);
