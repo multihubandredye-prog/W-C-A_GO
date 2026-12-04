@@ -893,7 +893,12 @@ class MainActivity : Activity() {
     @Deprecated("Compatibilidade com o botão voltar do Android")
     override fun onBackPressed() {
         if (abaAtual == 2 && telaTarefas != null) telaTarefas?.voltar { selecionarAba?.invoke(0) }
-        if (abaAtual == 3 && dialogoEnvios?.isShowing == true) { dialogoEnvios?.dismiss(); return }
+        // ENVIOS: primeiro fecha o que esta por cima na pagina (seletor de tarefa,
+        // tarefas salvas, tarefa aberta); so fecha a janela quando nao ha nada aberto.
+        if (abaAtual == 3 && dialogoEnvios?.isShowing == true) {
+            if (telaEnvios?.voltar() != true) dialogoEnvios?.dismiss()
+            return
+        }
         super.onBackPressed()
     }
     /** Pedido de localização vindo do editor de tarefas: permissão, depois a tela do sistema. */

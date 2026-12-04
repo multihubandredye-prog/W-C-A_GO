@@ -35,6 +35,13 @@ PATCHES = [
         "if(false)resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('span',a.tipo==='TEXTO'?",
     ),
     (
+        # A tarefa nova ja vem marcada em painelTarefaNova, mas o painel so ficava
+        # aberto no proximo desenho: aqui ela nasce aberta e entra em tarefasAbertas.
+        "nova tarefa: painel novo nasce aberto na aba avulsa",
+        "if(painelTarefaNova===a)painel.dataset.tarefaNova='1';",
+        "if(painelTarefaNova===a){painel.dataset.tarefaNova='1';painel.open=true;tarefasAbertas.add(a)}if(!painel.open)painel.dataset.tarefaNova='';",
+    ),
+    (
         "estado: tarefasAbertas precisa continuar recriavel",
         "let tarefasAbertas=new WeakSet();const blocosAbertos=new WeakSet(),gatilhosExpandidos=new WeakSet();",
         "let tarefasAbertas=new WeakSet(),blocosAbertos=new WeakSet(),gatilhosExpandidos=new WeakSet();",
@@ -158,7 +165,7 @@ def gerar() -> str:
 def main() -> None:
     novo = gerar()
     AVULSO.write_text(novo, encoding="utf-8")
-    print(f"[gerar_avulsas] {AVULSO.relative_to(RAIZ)} — {len(novo)} bytes")
+    print(f"[gerar_avulsas] {AVULSO.relative_to(RAIZ)} — {AVULSO.stat().st_size} bytes")
 
 
 if __name__ == "__main__":

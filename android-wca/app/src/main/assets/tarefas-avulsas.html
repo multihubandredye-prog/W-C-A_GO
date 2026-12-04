@@ -437,7 +437,7 @@ function render(){const area=$('app'),modoNovo=seletor?'conversas':atual?'editor
  if(usandoAtendimento)vincular(f,'inicio',select(base,tr('Bloco inicial'),f.inicio,blocosVisiveis(f).map((e,i)=>[e.id,tr('Bloco ')+(i+1)]),v=>f.inicio=v).previousElementSibling);
  const visiveis=blocosVisiveis(f);
 function desenharEtapa(e,i,pai,nivel){if(nivel>100)return;const atendendo=window.abaAvulsa?false:usandoAtendimento;const bloco=el('section',undefined,e.interno?'branch-node':'card');pai.append(bloco);const c=el('div',undefined,'stage-content');const cabecalho=el('div',undefined,'stage-header');if(atendendo&&!e.interno){const alternar=button('',()=>{const aberto=c.hidden;c.hidden=!aberto;alternar.setAttribute('aria-expanded',String(aberto));if(aberto)blocosAbertos.add(e);else blocosAbertos.delete(e)},'stage-toggle');alternar.setAttribute('aria-expanded',String(blocosAbertos.has(e)));alternar.append(el('h2',tr('Bloco ')+(i+1)),chevron());cabecalho.append(alternar);c.hidden=!blocosAbertos.has(e);cabecalho.append(lixeira(tr('REMOVER BLOCO'),()=>confirmarRemocao(tr('Remover bloco')+' '+(i+1)+'?',tr('As opções que apontam para este bloco também serão removidas.'),()=>{const ids=filhosPrivados(f,e);f.etapas=f.etapas.filter(x=>!ids.has(x.id));f.etapas.forEach(x=>x.opcoes=x.opcoes.filter(o=>!ids.has(o.destino)));if(ids.has(f.inicio))f.inicio=blocosVisiveis(f)[0]?.id||'';render()}),'danger icon-trash'))}else if(e.interno){cabecalho.append(el('h3',tr(e.modoRamo==='REGRA'?'Respostas deste caminho':'Tarefas deste caminho')));const trilha=el('div',undefined,'branch-path');trilha.setAttribute('aria-label',tr('Caminho'));trilha.dataset.etapa=e.id;trilha.append(el('b',tr('Nível ')+nivelInterno(f,e)),el('span','· '+trilhaCaminho(f,e)));cabecalho.append(trilha)}else cabecalho.append(el('h2',tr('Tarefas')));bloco.append(cabecalho,c);
- e.acoes.forEach((a,n)=>{const painel=el('details',undefined,'task-panel');painel.open=tarefasAbertas.has(a);if(painelTarefaNova===a)painel.dataset.tarefaNova='1';painel.addEventListener('toggle',()=>{if(painel.open){tarefasAbertas=new WeakSet();tarefasAbertas.add(a);[...document.querySelectorAll('.task-panel')].forEach(outro=>{if(outro!==painel&&outro.open)outro.open=false});}else tarefasAbertas.delete(a)});const resumo=el('summary',undefined,'task-summary');resumo.addEventListener('click',ev=>{ev.preventDefault();if(painel.open){fecharPainel(painel);return}painel.open=true;tarefasAbertas.add(a);animarPainel(painel,true)});resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('b',ROTULO_TIPO[a.tipo]?tr(ROTULO_TIPO[a.tipo]):tr('Tarefa'),'task-type'),el('span',resumoTarefa(a),'muted'));if(false)resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('span',a.tipo==='TEXTO'?tr(a.tarefaTexto&&a.tarefaTexto.citarMensagem?'Texto com citação':'Texto'):a.tipo==='IMAGEM'&&a.tarefaImagem?tr('Imagem'):a.tipo==='VIDEO'&&a.tarefaVideo?tr('Vídeo'):a.tipo==='AUDIO'&&a.tarefaAudio?tr('Áudio'):a.tipo==='DOCUMENTO'&&a.tarefaDocumento?tr('Arquivo'):a.tipo==='ENQUETE'?tr('Enquete'):a.tipo==='LINK'?tr('Link'):a.tipo==='LOCALIZACAO'?tr('Localização'):a.tipo==='APAGAR'?tr('Apagar mensagem'):a.tipo==='APAGAR_STATUS'?tr('Apagar todos os status'):a.tipo==='APAGAR_STATUS_ID'?tr('Apagar status por ID'):tr('Tarefa anterior indisponível'),'muted'));painel.append(resumo);const box=el('div',undefined,'sub');painel.append(box);c.append(painel);if(a.tipo!=='TEXTO'&&a.tipo!=='STATUS_TEXTO'&&a.tipo!=='RESPONDER_STATUS'&&!(a.tipo==='IMAGEM'&&a.tarefaImagem&&a.tarefaTexto)&&!(a.tipo==='STATUS_IMAGEM'&&a.tarefaImagem&&a.tarefaTexto)&&!(a.tipo==='STATUS_VIDEO'&&a.tarefaVideo&&a.tarefaTexto)&&!(a.tipo==='VIDEO'&&a.tarefaVideo&&a.tarefaTexto)&&!(a.tipo==='AUDIO'&&a.tarefaAudio&&a.tarefaTexto)&&!(a.tipo==='DOCUMENTO'&&a.tarefaDocumento&&a.tarefaTexto)&&a.tipo!=='ENQUETE'&&a.tipo!=='LINK'&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'){box.append(el('p',tr('Tarefa antiga indisponível; seus dados foram preservados.'),'notice'))}else{if(a.tipo==='TEXTO'||a.tipo==='STATUS_TEXTO'||a.tipo==='RESPONDER_STATUS')vincular(a,'conteudo',input(box,tr(a.tipo==='STATUS_TEXTO'?"Texto do status":a.tipo==='RESPONDER_STATUS'?"Resposta ao status":'Mensagem'),a.conteudo,v=>a.conteudo=v,true));if(a.tipo==='STATUS_TEXTO')box.append(el('p',tr('O status vai para todos os seus contatos, como um story. Não usa a lista de destinatários.'),'muted'));if(a.tipo==='RESPONDER_STATUS')box.append(el('p',tr('A resposta cita o status que acionou o perfil e vai para quem respondeu.'),'muted'));else if(a.tipo==='IMAGEM'||a.tipo==='STATUS_IMAGEM'){const b=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR IMAGENS':'SELECIONAR IMAGENS'),()=>{pendente=a;if(window.FluxosBridge)window.FluxosBridge.escolherMidia('IMAGEM')}));box.append(b);resumoMidias(box,a,'tarefaImagem','imagens','Imagem selecionada','Nenhuma imagem selecionada');const im=a.tarefaImagem;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir imagem']]){const l=el('label',undefined,'forward-option'),cb=el('input');cb.type='checkbox';cb.checked=!!im[campo];cb.onchange=()=>im[campo]=cb.checked;l.append(cb,document.createTextNode(' '+tr(rotulo)));box.append(l)}}else if(a.tipo==='VIDEO'||a.tipo==='STATUS_VIDEO'){const bv=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR VÍDEOS':'SELECIONAR VÍDEOS'),()=>{pendente=a;if(window.FluxosBridge)window.FluxosBridge.escolherMidia('VIDEO')}));box.append(bv);resumoMidias(box,a,'tarefaVideo','videos','Vídeo selecionado','Nenhum vídeo selecionado');const vd=a.tarefaVideo;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir vídeo']]){const lv=el('label',undefined,'forward-option'),cbv=el('input');cbv.type='checkbox';cbv.checked=!!vd[campo];cbv.onchange=()=>vd[campo]=cbv.checked;lv.append(cbv,document.createTextNode(' '+tr(rotulo)));box.append(lv)}}else if(a.tipo==='AUDIO'){const ba=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ÁUDIOS':'SELECIONAR ÁUDIOS'),()=>{pendente=a;if(window.FluxosBridge)window.FluxosBridge.escolherMidia('AUDIO')}));box.append(ba);resumoMidias(box,a,'tarefaAudio','audios','Áudio selecionado','Nenhum áudio selecionado');const au=a.tarefaAudio;}else if(a.tipo==='DOCUMENTO'){const bd=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ARQUIVOS':'SELECIONAR ARQUIVOS'),()=>{pendente=a;if(window.FluxosBridge)window.FluxosBridge.escolherMidia('DOCUMENTO')}));box.append(bd);resumoMidias(box,a,'tarefaDocumento','documentos','Arquivo selecionado','Nenhum arquivo selecionado');const dc=a.tarefaDocumento;}else if(a.tipo==='ENQUETE'){const etapaAtual=()=>atual&&atual.etapas.find(x=>x.acoes.includes(a));vincular(a,'conteudo',input(box,tr('Pergunta da enquete'),a.conteudo||'',v=>a.conteudo=v,true));const lista=el('div',undefined,'poll-options');const desenhar=()=>{lista.replaceChildren();a.opcoes.forEach((op,ix)=>{const linha=el('div',undefined,'poll-option');linha.append(el('label',tr('Opção')+' '+(ix+1),'poll-label'));const acoesOpcao=el('div',undefined,'poll-option-row');const campo=el('input');campo.type='text';campo.value=op;campo.oninput=()=>{a.opcoes[ix]=campo.value;sincronizarEnquete(atual,etapaAtual(),a)};campo.setAttribute('aria-label',tr('Opção')+' '+(ix+1));const rem=button('×',()=>{a.opcoes.splice(ix,1);sincronizarEnquete(atual,etapaAtual(),a);desenhar();render()},'danger poll-remove');rem.setAttribute('aria-label',tr('Remover opção')+' '+(ix+1));acoesOpcao.append(campo,rem);linha.append(acoesOpcao);lista.append(linha)});if(a.opcoes.length<12)lista.append(button(tr('+ ADICIONAR OPÇÃO'),()=>{a.opcoes.push('');desenhar()}));};desenhar();box.append(lista,el('p',tr('Mínimo de duas opções. Cada opção vira uma resposta possível do bloco.'),'muted'));
+ e.acoes.forEach((a,n)=>{const painel=el('details',undefined,'task-panel');painel.open=tarefasAbertas.has(a);if(painelTarefaNova===a){painel.dataset.tarefaNova='1';painel.open=true;tarefasAbertas.add(a)}if(!painel.open)painel.dataset.tarefaNova='';painel.addEventListener('toggle',()=>{if(painel.open){tarefasAbertas=new WeakSet();tarefasAbertas.add(a);[...document.querySelectorAll('.task-panel')].forEach(outro=>{if(outro!==painel&&outro.open)outro.open=false});}else tarefasAbertas.delete(a)});const resumo=el('summary',undefined,'task-summary');resumo.addEventListener('click',ev=>{ev.preventDefault();if(painel.open){fecharPainel(painel);return}painel.open=true;tarefasAbertas.add(a);animarPainel(painel,true)});resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('b',ROTULO_TIPO[a.tipo]?tr(ROTULO_TIPO[a.tipo]):tr('Tarefa'),'task-type'),el('span',resumoTarefa(a),'muted'));if(false)resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('span',a.tipo==='TEXTO'?tr(a.tarefaTexto&&a.tarefaTexto.citarMensagem?'Texto com citação':'Texto'):a.tipo==='IMAGEM'&&a.tarefaImagem?tr('Imagem'):a.tipo==='VIDEO'&&a.tarefaVideo?tr('Vídeo'):a.tipo==='AUDIO'&&a.tarefaAudio?tr('Áudio'):a.tipo==='DOCUMENTO'&&a.tarefaDocumento?tr('Arquivo'):a.tipo==='ENQUETE'?tr('Enquete'):a.tipo==='LINK'?tr('Link'):a.tipo==='LOCALIZACAO'?tr('Localização'):a.tipo==='APAGAR'?tr('Apagar mensagem'):a.tipo==='APAGAR_STATUS'?tr('Apagar todos os status'):a.tipo==='APAGAR_STATUS_ID'?tr('Apagar status por ID'):tr('Tarefa anterior indisponível'),'muted'));painel.append(resumo);const box=el('div',undefined,'sub');painel.append(box);c.append(painel);if(a.tipo!=='TEXTO'&&a.tipo!=='STATUS_TEXTO'&&a.tipo!=='RESPONDER_STATUS'&&!(a.tipo==='IMAGEM'&&a.tarefaImagem&&a.tarefaTexto)&&!(a.tipo==='STATUS_IMAGEM'&&a.tarefaImagem&&a.tarefaTexto)&&!(a.tipo==='STATUS_VIDEO'&&a.tarefaVideo&&a.tarefaTexto)&&!(a.tipo==='VIDEO'&&a.tarefaVideo&&a.tarefaTexto)&&!(a.tipo==='AUDIO'&&a.tarefaAudio&&a.tarefaTexto)&&!(a.tipo==='DOCUMENTO'&&a.tarefaDocumento&&a.tarefaTexto)&&a.tipo!=='ENQUETE'&&a.tipo!=='LINK'&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'){box.append(el('p',tr('Tarefa antiga indisponível; seus dados foram preservados.'),'notice'))}else{if(a.tipo==='TEXTO'||a.tipo==='STATUS_TEXTO'||a.tipo==='RESPONDER_STATUS')vincular(a,'conteudo',input(box,tr(a.tipo==='STATUS_TEXTO'?"Texto do status":a.tipo==='RESPONDER_STATUS'?"Resposta ao status":'Mensagem'),a.conteudo,v=>a.conteudo=v,true));if(a.tipo==='STATUS_TEXTO')box.append(el('p',tr('O status vai para todos os seus contatos, como um story. Não usa a lista de destinatários.'),'muted'));if(a.tipo==='RESPONDER_STATUS')box.append(el('p',tr('A resposta cita o status que acionou o perfil e vai para quem respondeu.'),'muted'));else if(a.tipo==='IMAGEM'||a.tipo==='STATUS_IMAGEM'){const b=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR IMAGENS':'SELECIONAR IMAGENS'),()=>{pendente=a;if(window.FluxosBridge)window.FluxosBridge.escolherMidia('IMAGEM')}));box.append(b);resumoMidias(box,a,'tarefaImagem','imagens','Imagem selecionada','Nenhuma imagem selecionada');const im=a.tarefaImagem;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir imagem']]){const l=el('label',undefined,'forward-option'),cb=el('input');cb.type='checkbox';cb.checked=!!im[campo];cb.onchange=()=>im[campo]=cb.checked;l.append(cb,document.createTextNode(' '+tr(rotulo)));box.append(l)}}else if(a.tipo==='VIDEO'||a.tipo==='STATUS_VIDEO'){const bv=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR VÍDEOS':'SELECIONAR VÍDEOS'),()=>{pendente=a;if(window.FluxosBridge)window.FluxosBridge.escolherMidia('VIDEO')}));box.append(bv);resumoMidias(box,a,'tarefaVideo','videos','Vídeo selecionado','Nenhum vídeo selecionado');const vd=a.tarefaVideo;for(const [campo,rotulo] of [['visualizacaoUnica','Visualização única'],['comprimir','Comprimir vídeo']]){const lv=el('label',undefined,'forward-option'),cbv=el('input');cbv.type='checkbox';cbv.checked=!!vd[campo];cbv.onchange=()=>vd[campo]=cbv.checked;lv.append(cbv,document.createTextNode(' '+tr(rotulo)));box.append(lv)}}else if(a.tipo==='AUDIO'){const ba=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ÁUDIOS':'SELECIONAR ÁUDIOS'),()=>{pendente=a;if(window.FluxosBridge)window.FluxosBridge.escolherMidia('AUDIO')}));box.append(ba);resumoMidias(box,a,'tarefaAudio','audios','Áudio selecionado','Nenhum áudio selecionado');const au=a.tarefaAudio;}else if(a.tipo==='DOCUMENTO'){const bd=vincular(a,'conteudo',button(tr(a.conteudo?'ADICIONAR ARQUIVOS':'SELECIONAR ARQUIVOS'),()=>{pendente=a;if(window.FluxosBridge)window.FluxosBridge.escolherMidia('DOCUMENTO')}));box.append(bd);resumoMidias(box,a,'tarefaDocumento','documentos','Arquivo selecionado','Nenhum arquivo selecionado');const dc=a.tarefaDocumento;}else if(a.tipo==='ENQUETE'){const etapaAtual=()=>atual&&atual.etapas.find(x=>x.acoes.includes(a));vincular(a,'conteudo',input(box,tr('Pergunta da enquete'),a.conteudo||'',v=>a.conteudo=v,true));const lista=el('div',undefined,'poll-options');const desenhar=()=>{lista.replaceChildren();a.opcoes.forEach((op,ix)=>{const linha=el('div',undefined,'poll-option');linha.append(el('label',tr('Opção')+' '+(ix+1),'poll-label'));const acoesOpcao=el('div',undefined,'poll-option-row');const campo=el('input');campo.type='text';campo.value=op;campo.oninput=()=>{a.opcoes[ix]=campo.value;sincronizarEnquete(atual,etapaAtual(),a)};campo.setAttribute('aria-label',tr('Opção')+' '+(ix+1));const rem=button('×',()=>{a.opcoes.splice(ix,1);sincronizarEnquete(atual,etapaAtual(),a);desenhar();render()},'danger poll-remove');rem.setAttribute('aria-label',tr('Remover opção')+' '+(ix+1));acoesOpcao.append(campo,rem);linha.append(acoesOpcao);lista.append(linha)});if(a.opcoes.length<12)lista.append(button(tr('+ ADICIONAR OPÇÃO'),()=>{a.opcoes.push('');desenhar()}));};desenhar();box.append(lista,el('p',tr('Mínimo de duas opções. Cada opção vira uma resposta possível do bloco.'),'muted'));
  // Encerramento da votacao: um botao liga/desliga e so entao mostra o tempo.
  const ativoPrazo=(a.encerramentoMinutos||0)>0;
  const prazo=el('div',undefined,'poll-end');
@@ -713,6 +713,11 @@ function desenharEnvio(box){
   inte.setAttribute('aria-label',tr('Intervalo entre destinatários'));
   inte.oninput=()=>{AV.intervalo=Number(inte.value)||0};
   card.append(el('label',tr('Intervalo entre destinatários (segundos)')),inte,el('p',tr('De 0 a 10. Ajuda a não parecer disparo em massa.'),'muted'));
+  const pausa=el('input');pausa.type='number';pausa.min='0';pausa.max='600';pausa.value=String(AV.intervaloTarefas??0);
+  pausa.setAttribute('aria-label',tr('Intervalo entre tarefas'));
+  pausa.oninput=()=>{AV.intervaloTarefas=Math.max(0,Math.min(600,Number(pausa.value)||0))};
+  card.append(el('label',tr('Intervalo entre tarefas (segundos)')),pausa,
+    el('p',tr('De 0 a 600. Espera esta pausa depois de cada tarefa, antes de começar a próxima.'),'muted'));
   const total=destinosFinais().length;
   card.append(el('p',tr('Serão ') + total + tr(' destinatários. Os envios ficam em TAREFAS SALVAS, prontos para repetir.'),'muted'));
   const disparar=button(AV.fase==='enviando'?tr('ENVIANDO…'):tr('ENVIAR AGORA'),()=>enviarTudo(),'primary');
@@ -774,7 +779,7 @@ function enviosSalvos(json){
 function assinaturaEnvio(item){
   const conta=(item.conta||'')+'|'+(item.dispositivo||'');
   const destinos=(item.destinos||[]).map(function(d){return d&&d.jid?d.jid:String(d||'')}).sort();
-  return conta+'|'+destinos.join(',')+'|'+(item.intervaloSegundos||0)+'|'+(item.nome||'').trim();
+  return conta+'|'+destinos.join(',')+'|'+(item.intervaloSegundos||0)+'|'+(item.intervaloTarefasSegundos||0)+'|'+(item.nome||'').trim();
 }
 
 /**
@@ -860,6 +865,7 @@ function carregarEnvio(item){
     AV.escolhidos=[];AV.marcados=[];
     if(item.dispositivo){AV.dispositivo=item.dispositivo;AV.conta=item.conta||AV.conta}
     AV.intervalo=Number(item.intervaloSegundos)||0;
+    AV.intervaloTarefas=Number(item.intervaloTarefasSegundos)||0;
     AV.resultado=null;AV.progresso=null;AV.painel=null;
     tarefasAbertas=new WeakSet();
     desenharAvulso();
@@ -880,18 +886,23 @@ function enviarTudo(){
   if(!contaAtual||contaAtual.estado!=='CONECTADO'){aviso(tr('A conta escolhida ainda está conectando. Aguarde ela ficar conectada e atualize.'),'erro');return}
   const caixa=$('destinos-caixa');if(caixa&&caixa.value.trim()&&!lerCaixa())return;
   const destinos=destinosFinais();
-  if(!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
   const acoes=atual.etapas[0].acoes;
   if(!acoes.length){aviso(tr('Adicione pelo menos uma tarefa.'),'erro');return}
-  // Apagar mensagem e status agem sobre algo existente: sozinhos e um por vez.
-  if(acoes.length>1&&acoes.some(a=>['APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(a.tipo))){aviso(tr('Apagar não combina com outras tarefas no mesmo envio.'));return}
-  if(acoes.some(a=>['APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(a.tipo))&&destinos.length>1){aviso(tr('Apagar age em uma coisa só: use um destinatário por vez.'));return}
+  // Publicar e apagar status agem no status do proprio numero (status@broadcast) e
+  // nao precisam de destinatario. Os demais tipos precisam de pelo menos um.
+  const semDestino=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID'];
+  const soNoStatus=acoes.every(function(a){return semDestino.indexOf(a.tipo)>=0});
+  if(!soNoStatus&&!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
+  // Apagar status nao depende de destinatario e pode conviver com outras tarefas:
+  // cada tarefa e executada em separado. Apagar mensagem por ID tambem pode.
+  if(acoes.some(a=>a.tipo==='APAGAR')&&destinos.length>1){aviso(tr('Apagar mensagem age numa conversa so: use um destinatário por vez.'));return}
   const a=acoes[0];
   if(a.tipo==='APAGAR'&&(a.conteudo||'EVENTO')!=='ID'){aviso(tr('Em tarefa avulsa, escolha "Uma mensagem pelo identificador".'));return}
   try{validar({...atual,conta:AV.conta,dispositivo:AV.dispositivo,gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}]})}catch(e){if(!mostrarErroCampo(e))aviso(e.message);return}
   // Todas as tarefas seguem juntas: antes ia so a primeira ("acao") e as outras eram
   // descartadas no envio, mesmo aparecendo na tela.
   const corpo={conta:AV.conta,dispositivo:AV.dispositivo,intervaloSegundos:Math.max(0,Math.min(10,Number(AV.intervalo)||0)),
+    intervaloTarefasSegundos:Math.max(0,Math.min(600,Number(AV.intervaloTarefas)||0)),
     destinos:destinos,
     acao:paraAcaoAvulsa(a),
     acoes:acoes.map(paraAcaoAvulsa)};
@@ -1118,7 +1129,9 @@ function ponteAvulsa(){return window.AvulsoBridge||null}
 })();
 const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',DOCUMENTO:'Arquivo',
   ENQUETE:'Enquete',LINK:'Link',LOCALIZACAO:'Localização',APAGAR:'Apagar mensagem',
-  APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID'};
+  APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID',
+  STATUS_TEXTO:'Status de texto',STATUS_IMAGEM:'Status com imagem',STATUS_VIDEO:'Status com vídeo',
+  RESPONDER_STATUS:'Responder ao status'};
 function resumoTarefa(a){
   const t=a.tarefaTexto||{};
   if(a.tipo==='TEXTO')return (a.conteudo||'').slice(0,60);
@@ -1130,11 +1143,49 @@ function resumoTarefa(a){
       a.tipo==='AUDIO'?(n>1?'áudios':'áudio'):(n>1?'arquivos':'arquivo');
     return n?(n+' '+tr(nome)):tr('Nenhuma mídia');
   }
+  if(a.tipo==='STATUS_TEXTO'||a.tipo==='RESPONDER_STATUS')return (a.conteudo||'').slice(0,60);
+  if(a.tipo==='STATUS_IMAGEM'||a.tipo==='STATUS_VIDEO'){
+    const md=a.tarefaImagem||a.tarefaVideo||{};
+    return (md.legenda||'').slice(0,60)||(a.conteudo?'1 mídia':'Nenhuma mídia');
+  }
   if(a.tipo==='LINK')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='ENQUETE')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='LOCALIZACAO')return tr(a.localizacao&&a.localizacao.atual?'Localização atual':'Localização fixa');
   return (t.mensagem||'').slice(0,60);
 }
+/**
+ * Depois de adicionar uma tarefa, garante que ela (a ultima) apareca aberta.
+ * O render do editor nao reaplica a abertura no painel ja existente, entao o
+ * painel novo ficava recolhido.
+ */
+function abrirUltimaTarefa(){
+  const paineis=$('app').querySelectorAll('.task-panel');
+  if(!paineis.length)return;
+  const ultimo=paineis[paineis.length-1];
+  ultimo.open=true;
+  ultimo.scrollIntoView&&ultimo.scrollIntoView({block:'nearest'});
+}
+/**
+ * Botao voltar do Android na aba ENVIOS: fecha o que esta por cima, de dentro
+ * para fora, como um app normal. Devolve true quando fechou alguma coisa.
+ */
+window.avulsoVoltar=function(){
+  const seletorTarefa=document.querySelector('.task-picker-overlay');
+  if(seletorTarefa){
+    // Mesmo caminho do CANCELAR: limpa o estado do seletor e redesenha a aba.
+    if(typeof fecharSeletorTarefa==='function')fecharSeletorTarefa();
+    else fecharJanela(seletorTarefa);
+    return true
+  }
+  const camadas=['.galeria-overlay','.salvos-overlay','.catalog-overlay','.progresso-overlay','.select-overlay','.exit-overlay','.map-overlay','.image-view-overlay','.remove-overlay'];
+  for(const seletorCamada of camadas){
+    const no=document.querySelector(seletorCamada);
+    if(no){fecharJanela(no);return true}
+  }
+  const aberto=document.querySelector('details.task-panel[open]');
+  if(aberto){aberto.open=false;return true}
+  return false;
+};
 function desenharAvulso(){
   if(!window.AvulsoBridge)return;
   const area=$('app');
@@ -1154,6 +1205,7 @@ function desenharAvulso(){
   // O render() do editor limpa #app e desenha o cartao de Tarefas. Os cartoes
   // avulsos entram depois e o de destinatarios vai para o topo.
   render();
+  if(AV.abrirUltima){AV.abrirUltima=false;abrirUltimaTarefa()}
   // Abertura animada: por um instante depois de a aba abrir, todo cartao novo recebe
   // a animacao de entrada. Passado esse instante (o ciclo de contas redesenha a cada
   // 5 s) nada mais anima, então a tela nao fica piscando.

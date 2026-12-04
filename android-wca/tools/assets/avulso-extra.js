@@ -209,6 +209,11 @@ function desenharEnvio(box){
   inte.setAttribute('aria-label',tr('Intervalo entre destinatários'));
   inte.oninput=()=>{AV.intervalo=Number(inte.value)||0};
   card.append(el('label',tr('Intervalo entre destinatários (segundos)')),inte,el('p',tr('De 0 a 10. Ajuda a não parecer disparo em massa.'),'muted'));
+  const pausa=el('input');pausa.type='number';pausa.min='0';pausa.max='600';pausa.value=String(AV.intervaloTarefas??0);
+  pausa.setAttribute('aria-label',tr('Intervalo entre tarefas'));
+  pausa.oninput=()=>{AV.intervaloTarefas=Math.max(0,Math.min(600,Number(pausa.value)||0))};
+  card.append(el('label',tr('Intervalo entre tarefas (segundos)')),pausa,
+    el('p',tr('De 0 a 600. Espera esta pausa depois de cada tarefa, antes de começar a próxima.'),'muted'));
   const total=destinosFinais().length;
   card.append(el('p',tr('Serão ') + total + tr(' destinatários. Os envios ficam em TAREFAS SALVAS, prontos para repetir.'),'muted'));
   const disparar=button(AV.fase==='enviando'?tr('ENVIANDO…'):tr('ENVIAR AGORA'),()=>enviarTudo(),'primary');
@@ -270,7 +275,7 @@ function enviosSalvos(json){
 function assinaturaEnvio(item){
   const conta=(item.conta||'')+'|'+(item.dispositivo||'');
   const destinos=(item.destinos||[]).map(function(d){return d&&d.jid?d.jid:String(d||'')}).sort();
-  return conta+'|'+destinos.join(',')+'|'+(item.intervaloSegundos||0)+'|'+(item.nome||'').trim();
+  return conta+'|'+destinos.join(',')+'|'+(item.intervaloSegundos||0)+'|'+(item.intervaloTarefasSegundos||0)+'|'+(item.nome||'').trim();
 }
 
 /**
@@ -356,6 +361,7 @@ function carregarEnvio(item){
     AV.escolhidos=[];AV.marcados=[];
     if(item.dispositivo){AV.dispositivo=item.dispositivo;AV.conta=item.conta||AV.conta}
     AV.intervalo=Number(item.intervaloSegundos)||0;
+    AV.intervaloTarefas=Number(item.intervaloTarefasSegundos)||0;
     AV.resultado=null;AV.progresso=null;AV.painel=null;
     tarefasAbertas=new WeakSet();
     desenharAvulso();
@@ -376,18 +382,23 @@ function enviarTudo(){
   if(!contaAtual||contaAtual.estado!=='CONECTADO'){aviso(tr('A conta escolhida ainda está conectando. Aguarde ela ficar conectada e atualize.'),'erro');return}
   const caixa=$('destinos-caixa');if(caixa&&caixa.value.trim()&&!lerCaixa())return;
   const destinos=destinosFinais();
-  if(!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
   const acoes=atual.etapas[0].acoes;
   if(!acoes.length){aviso(tr('Adicione pelo menos uma tarefa.'),'erro');return}
-  // Apagar mensagem e status agem sobre algo existente: sozinhos e um por vez.
-  if(acoes.length>1&&acoes.some(a=>['APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(a.tipo))){aviso(tr('Apagar não combina com outras tarefas no mesmo envio.'));return}
-  if(acoes.some(a=>['APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(a.tipo))&&destinos.length>1){aviso(tr('Apagar age em uma coisa só: use um destinatário por vez.'));return}
+  // Publicar e apagar status agem no status do proprio numero (status@broadcast) e
+  // nao precisam de destinatario. Os demais tipos precisam de pelo menos um.
+  const semDestino=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID'];
+  const soNoStatus=acoes.every(function(a){return semDestino.indexOf(a.tipo)>=0});
+  if(!soNoStatus&&!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
+  // Apagar status nao depende de destinatario e pode conviver com outras tarefas:
+  // cada tarefa e executada em separado. Apagar mensagem por ID tambem pode.
+  if(acoes.some(a=>a.tipo==='APAGAR')&&destinos.length>1){aviso(tr('Apagar mensagem age numa conversa so: use um destinatário por vez.'));return}
   const a=acoes[0];
   if(a.tipo==='APAGAR'&&(a.conteudo||'EVENTO')!=='ID'){aviso(tr('Em tarefa avulsa, escolha "Uma mensagem pelo identificador".'));return}
   try{validar({...atual,conta:AV.conta,dispositivo:AV.dispositivo,gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}]})}catch(e){if(!mostrarErroCampo(e))aviso(e.message);return}
   // Todas as tarefas seguem juntas: antes ia so a primeira ("acao") e as outras eram
   // descartadas no envio, mesmo aparecendo na tela.
   const corpo={conta:AV.conta,dispositivo:AV.dispositivo,intervaloSegundos:Math.max(0,Math.min(10,Number(AV.intervalo)||0)),
+    intervaloTarefasSegundos:Math.max(0,Math.min(600,Number(AV.intervaloTarefas)||0)),
     destinos:destinos,
     acao:paraAcaoAvulsa(a),
     acoes:acoes.map(paraAcaoAvulsa)};
@@ -614,7 +625,9 @@ function ponteAvulsa(){return window.AvulsoBridge||null}
 })();
 const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',DOCUMENTO:'Arquivo',
   ENQUETE:'Enquete',LINK:'Link',LOCALIZACAO:'Localização',APAGAR:'Apagar mensagem',
-  APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID'};
+  APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID',
+  STATUS_TEXTO:'Status de texto',STATUS_IMAGEM:'Status com imagem',STATUS_VIDEO:'Status com vídeo',
+  RESPONDER_STATUS:'Responder ao status'};
 function resumoTarefa(a){
   const t=a.tarefaTexto||{};
   if(a.tipo==='TEXTO')return (a.conteudo||'').slice(0,60);
@@ -626,11 +639,49 @@ function resumoTarefa(a){
       a.tipo==='AUDIO'?(n>1?'áudios':'áudio'):(n>1?'arquivos':'arquivo');
     return n?(n+' '+tr(nome)):tr('Nenhuma mídia');
   }
+  if(a.tipo==='STATUS_TEXTO'||a.tipo==='RESPONDER_STATUS')return (a.conteudo||'').slice(0,60);
+  if(a.tipo==='STATUS_IMAGEM'||a.tipo==='STATUS_VIDEO'){
+    const md=a.tarefaImagem||a.tarefaVideo||{};
+    return (md.legenda||'').slice(0,60)||(a.conteudo?'1 mídia':'Nenhuma mídia');
+  }
   if(a.tipo==='LINK')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='ENQUETE')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='LOCALIZACAO')return tr(a.localizacao&&a.localizacao.atual?'Localização atual':'Localização fixa');
   return (t.mensagem||'').slice(0,60);
 }
+/**
+ * Depois de adicionar uma tarefa, garante que ela (a ultima) apareca aberta.
+ * O render do editor nao reaplica a abertura no painel ja existente, entao o
+ * painel novo ficava recolhido.
+ */
+function abrirUltimaTarefa(){
+  const paineis=$('app').querySelectorAll('.task-panel');
+  if(!paineis.length)return;
+  const ultimo=paineis[paineis.length-1];
+  ultimo.open=true;
+  ultimo.scrollIntoView&&ultimo.scrollIntoView({block:'nearest'});
+}
+/**
+ * Botao voltar do Android na aba ENVIOS: fecha o que esta por cima, de dentro
+ * para fora, como um app normal. Devolve true quando fechou alguma coisa.
+ */
+window.avulsoVoltar=function(){
+  const seletorTarefa=document.querySelector('.task-picker-overlay');
+  if(seletorTarefa){
+    // Mesmo caminho do CANCELAR: limpa o estado do seletor e redesenha a aba.
+    if(typeof fecharSeletorTarefa==='function')fecharSeletorTarefa();
+    else fecharJanela(seletorTarefa);
+    return true
+  }
+  const camadas=['.galeria-overlay','.salvos-overlay','.catalog-overlay','.progresso-overlay','.select-overlay','.exit-overlay','.map-overlay','.image-view-overlay','.remove-overlay'];
+  for(const seletorCamada of camadas){
+    const no=document.querySelector(seletorCamada);
+    if(no){fecharJanela(no);return true}
+  }
+  const aberto=document.querySelector('details.task-panel[open]');
+  if(aberto){aberto.open=false;return true}
+  return false;
+};
 function desenharAvulso(){
   if(!window.AvulsoBridge)return;
   const area=$('app');
@@ -650,6 +701,7 @@ function desenharAvulso(){
   // O render() do editor limpa #app e desenha o cartao de Tarefas. Os cartoes
   // avulsos entram depois e o de destinatarios vai para o topo.
   render();
+  if(AV.abrirUltima){AV.abrirUltima=false;abrirUltimaTarefa()}
   // Abertura animada: por um instante depois de a aba abrir, todo cartao novo recebe
   // a animacao de entrada. Passado esse instante (o ciclo de contas redesenha a cada
   // 5 s) nada mais anima, então a tela nao fica piscando.

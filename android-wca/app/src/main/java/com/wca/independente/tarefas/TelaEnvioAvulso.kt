@@ -172,6 +172,10 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     val pedido=JSONObject(json)
                     val conta=pedido.getString("conta"); val dispositivo=pedido.getString("dispositivo")
                     val intervalo=pedido.optInt("intervaloSegundos",0)
+                    // Pausa entre uma tarefa e a proxima (por destinatario). Antes so existia
+                    // o intervalo entre destinatarios, e varias tarefas saiam coladas.
+                    val pausaTarefas=pedido.optInt("intervaloTarefasSegundos",0)
+                    require(pausaTarefas in 0..600) { "Intervalo entre tarefas inválido." }
                     // A aba pode ter varias tarefas. Antes vinha so uma ("acao") e as outras
                     // eram ignoradas; agora vem "acoes" e todas rodam, em ordem, por destinatario.
                     val acoesJson = pedido.optJSONArray("acoes")
@@ -179,9 +183,11 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                                 else listOf(ExecutorAvulso.lerAcao(pedido.getJSONObject("acao")))
                     check(acoes.isNotEmpty()) { "Adicione pelo menos uma tarefa." }
                     check(acoes.size <= 30) { "Tarefas demais." }
-                    // Tarefas que nao vao para uma conversa (publicar status) nao precisam de
-                    // destinatario; se so houver elas, a lista de destinos pode vir vazia.
-                    val publica=acoes.all { it.publicaStatus() }
+                    // Tarefas que nao vao para uma conversa (publicar status, apagar status)
+                    // nao precisam de destinatario: se so houver elas, a lista pode vir vazia
+                    // e a volta unica usa status@broadcast.
+                    val publica=acoes.all { it.publicaStatus() ||
+                        it.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS || it.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS_ID }
                     val destinos=pedido.optJSONArray("destinos") ?: JSONArray()
                     val porDestino=if (publica) maxOf(destinos.length(),1) else destinos.length()
                     total=porDestino * acoes.size
@@ -201,6 +207,10 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                             // Diz ao painel qual tarefa e de que tipo esta indo.
                             js("envioProgresso($i,$porDestino,${JSONObject.quote(nome)},${indice + 1},${acoes.size},${JSONObject.quote(acao.tipo.name)})")
                             // Uma tarefa com galeria envia TODAS as midias dela.
+                            if (indice>0 && pausaTarefas>0) {
+                                js("envioFase($i,${JSONObject.quote("pausa")},${indice + 1},${JSONObject.quote(chave)})")
+                                Thread.sleep(pausaTarefas*1000L)
+                            }
                             runCatching { ExecutorAvulso.enviarMidias(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
                                 { fase -> js("envioFase($i,${JSONObject.quote(fase)},${indice + 1},${JSONObject.quote(chave)})") },
                                 { pos, quantos ->
@@ -262,6 +272,30 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
         val original=activity.assets.open("tarefas-avulsas.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
         val html=original.replace("<script>","<script>window.wcaAnimacoes=${IdiomaWca.animacoes(activity)};</script><script>")
         web.loadDataWithBaseURL("https://tarefas.wca.invalid/",IdiomaWca.html(activity,html),"text/html","UTF-8",null)
+    }
+    /**
+     * Botao voltar do Android: fecha primeiro o que estiver por cima na pagina
+     * (seletor de tarefa, galeria, tarefas salvas). Se nao havia nada aberto,
+     * devolve false e a janela de ENVIOS fecha.
+     */
+    fun voltar(): Boolean {
+        if (encerrada || activity.isDestroyed || activity.isFinishing) return false
+        // evaluateJavascript e assincrono: a resposta util chega no ValueCallback, e o
+        // retorno imediato de evaluateJavascript nunca serve para decidir.
+        var aberto=false
+        val espera=java.util.concurrent.CountDownLatch(1)
+        main.post {
+            runCatching {
+                web.evaluateJavascript("document.querySelector('.task-picker-overlay,.galeria-overlay,.salvos-overlay,.catalog-overlay,.progresso-overlay,.select-overlay,.exit-overlay,.map-overlay,.image-view-overlay,.remove-overlay,details.task-panel[open]')?'x':''") { valor ->
+                    aberto = valor != null && valor.contains("x")
+                    espera.countDown()
+                }
+            }.onFailure { espera.countDown() }
+        }
+        if (!espera.await(1, java.util.concurrent.TimeUnit.SECONDS)) return false
+        if (!aberto) return false
+        js("window.avulsoVoltar&&window.avulsoVoltar()")
+        return true
     }
     /** Abre a aba: busca agora e segue buscando enquanto ela estiver aberta.
      *  O nucleo pode levar alguns segundos para subir, e antes a tela parava na primeira resposta vazia. */

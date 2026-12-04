@@ -48,11 +48,15 @@ object ArmazenamentoEnvios {
         val id = novo.optString("id").ifBlank { java.util.UUID.randomUUID().toString().replace("-", "").take(16) }
         novo.put("id", id)
         if (!novo.has("quando")) novo.put("quando", System.currentTimeMillis())
+        // Pausa entre tarefas: 0 a 600 segundos, como a tela oferece.
+        require(!novo.has("intervaloTarefasSegundos") || novo.optInt("intervaloTarefasSegundos",0) in 0..600) { "Intervalo entre tarefas inválido." }
         require(novo.optJSONArray("acoes")?.length() ?: 0 in 1..30) { "Envio sem tarefas." }
-        // Publicar status nao tem destinatario; os demais tipos precisam de 1 a 100.
+        // Publicar/apagar status nao tem destinatario; os demais tipos precisam de 1 a 100.
         val publica = (0 until (novo.optJSONArray("acoes")?.length() ?: 0)).all { i ->
             runCatching { ExecucaoTarefas.Tipo.valueOf(novo.getJSONArray("acoes").getJSONObject(i).getString("tipo")).let {
-                it == ExecucaoTarefas.Tipo.STATUS_TEXTO || it == ExecucaoTarefas.Tipo.STATUS_IMAGEM || it == ExecucaoTarefas.Tipo.STATUS_VIDEO } }.getOrDefault(false)
+                it == ExecucaoTarefas.Tipo.STATUS_TEXTO || it == ExecucaoTarefas.Tipo.STATUS_IMAGEM ||
+                    it == ExecucaoTarefas.Tipo.STATUS_VIDEO || it == ExecucaoTarefas.Tipo.APAGAR_STATUS ||
+                    it == ExecucaoTarefas.Tipo.APAGAR_STATUS_ID } }.getOrDefault(false)
         }
         val quantosDestinos = novo.optJSONArray("destinos")?.length() ?: 0
         require(if (publica) quantosDestinos in 0..ExecucaoTarefas.MAX_DESTINATARIOS else quantosDestinos in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Envio sem destinatários." }
