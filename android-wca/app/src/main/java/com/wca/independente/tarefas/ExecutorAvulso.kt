@@ -56,7 +56,7 @@ object ExecutorAvulso {
              else MotorFluxo.TarefaLocalizacao.fixa(acao.latitude, acao.longitude)) else null
         // Consultas (avatar, grupos) nao enviam nada: vao direto para DespachanteFluxos.consultar.
         if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || acao.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS) {
-            return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, null, "", null, 0, tarefaLocalizacao=null)
+            return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, null, "", null, 0, null, null)
         }
         // O MotorFluxo so aceita tarefaTexto em TEXTO e em midia. LINK e LOCALIZACAO
         // vao sem ela: localizacao nem tem mensagem (e o texto sairia como "tarefa de

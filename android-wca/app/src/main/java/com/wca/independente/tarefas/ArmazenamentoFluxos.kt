@@ -251,7 +251,7 @@ object ArmazenamentoFluxos {
                         else require(conteudo.isEmpty()) { "Listar grupos não usa texto." }
                         // O ultimo argumento nomeado evita a ambiguidade entre as duas
                         // sobrecargas do construtor (localizacao x idStatus).
-                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, tarefaLocalizacao=null))
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, null))
                     } else {
                         acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar), encerramento as Int, localizacao))
                     }

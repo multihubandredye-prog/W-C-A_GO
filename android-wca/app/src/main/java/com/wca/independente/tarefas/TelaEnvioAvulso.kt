@@ -230,13 +230,11 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                                 js("envioFase($i,${JSONObject.quote("pausa")},${indice + 1},${JSONObject.quote(chave)})")
                                 Thread.sleep(pausaTarefas*1000L)
                             }
-                            // runCatching<String>: o retorno do envio e descartado, mas o tipo
-                            // precisa combinar com o resultado do bloco de consulta.
-                            runCatching<String> { ExecutorAvulso.enviarMidias(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
+                            runCatching { ExecutorAvulso.enviarMidias(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
                                 { fase -> js("envioFase($i,${JSONObject.quote(fase)},${indice + 1},${JSONObject.quote(chave)})") },
                                 { pos, quantos ->
                                     js("envioOperacao(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},$pos,$quantos,${JSONObject.quote(acao.tipo.name)})")
-                                }); "" }
+                                }) }
                                 .onSuccess {
                                     enviados++
                                     // Uma linha por midia: fecha todas as operacoes desta tarefa.
@@ -251,6 +249,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                                 }
                         }
                     }
+                    null // o bloco do envio nao devolve JSON: so a consulta devolve
                 }
                 enviando=false
                 // Consulta nao "envia": o painel recebe as linhas prontas em envioConsultas.
