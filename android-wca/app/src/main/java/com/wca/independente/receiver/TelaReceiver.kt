@@ -81,7 +81,11 @@ class TelaReceiver(private val activity: Activity, parent: ViewGroup, private va
         }
         parent.addView(web,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
         val html=activity.assets.open("receiver-eventos.html").bufferedReader().use{it.readText()}
-        web.loadDataWithBaseURL("https://receiver.wca.invalid/",com.wca.independente.IdiomaWca.html(activity,html),"text/html","UTF-8",null)
+        // A pagina precisa saber o ajuste de animacoes do app para ligar/desligar a
+        // borda dos cartoes junto com o resto do app (antes ela nunca recebia isso).
+        val pagina = html.replace("<script>",
+            "<script>window.wcaAnimacoes=${com.wca.independente.IdiomaWca.animacoes(activity)};</script><script>", ignoreCase = true)
+        web.loadDataWithBaseURL("https://receiver.wca.invalid/",com.wca.independente.IdiomaWca.html(activity,pagina),"text/html","UTF-8",null)
     }
     fun ativar(show:Boolean){active=show;handler.removeCallbacks(refresh);if(show){last="";handler.post(refresh)}}
     fun atualizarAgora() { last=""; if (active && !destroyed) { handler.removeCallbacks(refresh); handler.post(refresh) } }
