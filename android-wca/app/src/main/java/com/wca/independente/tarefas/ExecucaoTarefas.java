@@ -18,7 +18,9 @@ public final class ExecucaoTarefas {
         /** Responde a um status de outra pessoa citando o identificador dele. */
         RESPONDER_STATUS,
         /** Tarefas da referencia que nao enviam mensagem: foto do numero e fotos da agenda. */
-        OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA }
+        OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA,
+        /** Grupos: criar grupo com participantes e promover administradores. */
+        CRIAR_GRUPO, GERENCIAR_ADMIN }
 
     /** Limite de contatos/grupos numa consulta de avatar (a lista da aba aceita 100). */
     public static final int MAX_ALVOS_AVATAR = 100;
@@ -173,6 +175,33 @@ public final class ExecucaoTarefas {
                 case REMOVER_AVATAR_AGENDA:
                     if (!this.conteudo.isEmpty()) throw new IllegalArgumentException("Remover fotos sem texto");
                     break;
+                case CRIAR_GRUPO:
+                    // Nome do grupo em conteudo; participantes em alvos. A opcao ADMIN
+                    // marca quem entra promovido (a tela manda a lista final).
+                    if (this.conteudo.trim().isEmpty() || this.conteudo.length() > 100) throw new IllegalArgumentException("Informe o nome do grupo");
+                    if (this.alvos.isEmpty()) throw new IllegalArgumentException("Escolha ao menos um participante");
+                    if (this.alvos.size() > MotorFluxo.MAX_PARTICIPANTES_GRUPO) throw new IllegalArgumentException("Participantes demais para o grupo");
+                    for (String alvo : this.alvos) MotorFluxo.requireParticipante(alvo);
+                    // ADMIN:<jid>: quem entra promovido. Precisa estar entre os alvos.
+                    for (String o : this.opcoes) {
+                        if (!o.startsWith("ADMIN:")) throw new IllegalArgumentException("Opção do grupo inválida");
+                        String quem = o.substring(6);
+                        MotorFluxo.requireParticipante(quem);
+                        if (!this.alvos.contains(quem)) throw new IllegalArgumentException("Administrador fora da lista de participantes");
+                    }
+                    break;
+                case GERENCIAR_ADMIN:
+                    // alvos.get(0) e o grupo; o resto sao os participantes promovidos.
+                    if (!this.conteudo.isEmpty()) throw new IllegalArgumentException("Promover administradores nao usa texto");
+                    // Sem os jids o size ainda nao conta o grupo (o app junta depois);
+                    // por isso a exigencia minima e so ter pelo menos um participante.
+                    if (this.alvos.isEmpty()) throw new IllegalArgumentException("Escolha ao menos um participante");
+                    if (this.alvos.size() > MotorFluxo.MAX_ADMINS_GRUPO + 1) throw new IllegalArgumentException("Administradores demais");
+                    int inicio = 0;
+                    if (this.alvos.get(0).endsWith("@g.us")) { MotorFluxo.requireGrupo(this.alvos.get(0)); inicio = 1; }
+                    for (int i = inicio; i < this.alvos.size(); i++) MotorFluxo.requireParticipante(this.alvos.get(i));
+                    if (!this.opcoes.isEmpty()) throw new IllegalArgumentException("Opção de administrador inválida");
+                    break;
                 default: throw new IllegalArgumentException("Tipo não suportado");
             }
             // Só estes tipos usam destinatários; os demais agem sobre algo já existente.
@@ -195,10 +224,15 @@ public final class ExecucaoTarefas {
         /** Consulta ou acao na agenda: roda uma vez, sem destinatario e sem envio. */
         public boolean consulta() {
             return tipo == Tipo.OBTER_AVATAR || tipo == Tipo.ADICIONAR_AVATAR_AGENDA
-                || tipo == Tipo.REMOVER_AVATAR_AGENDA;
+                || tipo == Tipo.REMOVER_AVATAR_AGENDA || tipo == Tipo.CRIAR_GRUPO || tipo == Tipo.GERENCIAR_ADMIN;
         }
+
+        /** Criar grupo / promover administrador: agem na conta, nao no status. */
+        public boolean grupo() { return tipo == Tipo.CRIAR_GRUPO || tipo == Tipo.GERENCIAR_ADMIN; }
         public boolean noStatus() {
-            return publicaStatus() || tipo == Tipo.APAGAR_STATUS || tipo == Tipo.APAGAR_STATUS_ID || consulta();
+            // Grupo nao publica nada no status: a consulta dele e na conta, nao no broadcast.
+            return publicaStatus() || tipo == Tipo.APAGAR_STATUS || tipo == Tipo.APAGAR_STATUS_ID
+                || (consulta() && !grupo());
         }
     }
 
@@ -211,7 +245,10 @@ public final class ExecucaoTarefas {
     public static boolean semDestinatario(Tipo t) {
         return t == Tipo.STATUS_TEXTO || t == Tipo.STATUS_IMAGEM || t == Tipo.STATUS_VIDEO
             || t == Tipo.APAGAR_STATUS || t == Tipo.APAGAR_STATUS_ID
-            || t == Tipo.OBTER_AVATAR || t == Tipo.ADICIONAR_AVATAR_AGENDA || t == Tipo.REMOVER_AVATAR_AGENDA;
+            || t == Tipo.OBTER_AVATAR || t == Tipo.ADICIONAR_AVATAR_AGENDA || t == Tipo.REMOVER_AVATAR_AGENDA
+            // Grupo cria/promove na conta: nao passa pela lista de destinatarios nem conta
+            // na pausa entre envios.
+            || t == Tipo.CRIAR_GRUPO || t == Tipo.GERENCIAR_ADMIN;
     }
 
     private static double numero(String v) {

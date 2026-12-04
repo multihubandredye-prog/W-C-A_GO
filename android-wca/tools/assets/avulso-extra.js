@@ -141,8 +141,8 @@ function desenharDestinos(box){
   box.append(card);
 }
 const TIPOS_SEM_DESTINO=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID',
-  'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA'];
-const TIPOS_CONSULTA=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA'];
+  'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN'];
+const TIPOS_CONSULTA=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN'];
 /** A lista de tarefas inteira dispensa destinatario? (status/consulta) */
 function naoUsaDestinos(){
   const acoes=(atual&&atual.etapas&&atual.etapas[0]&&atual.etapas[0].acoes)||[];
@@ -236,7 +236,7 @@ function desenharContaAvulsa(box){
  * [iniciais]/[aoEscolher] servem a tarefa "Obter avatar", que tem lista propria:
  * o seletor devolve a escolha para ela em vez de mexer nos destinatarios do envio.
  */
-function abrirSeletorDestinos(iniciais,aoEscolher){
+function abrirSeletorDestinos(iniciais,aoEscolher,tiposPedidos){
   if(!AV.dispositivo){aviso(tr('Escolha a conta que envia antes de selecionar contatos.'));return}
   const escalar=typeof iniciais==='function'&&aoEscolher===undefined;   // chamada antiga: abrirSeletorDestinos()
   const paraAvatar=Array.isArray(iniciais)?iniciais:(Array.isArray(aoEscolher)?aoEscolher:null);
@@ -247,8 +247,10 @@ function abrirSeletorDestinos(iniciais,aoEscolher){
   AV.pilhaSeletor.push({y:window.scrollY||0});
   // `avulso:true` diz ao fecharSeletor que esta tela e o proprio #app da aba (nao um
   // overlay do editor); sem isso ele chamava trocarTela() e a aba piscava ao concluir.
-  const s={id:++sequenciaCatalogo,destino:true,avulso:true,device:AV.dispositivo,tipos:['contatos','grupos'],
-    aba:'contatos',selecionados:new Set(paraAvatar?paraAvatar:destinosFinais().map(d=>d.jid)),limite:100,
+  // Criar grupo usa so contatos; "Tornar administradores" abre direto nos grupos.
+  const tipos=Array.isArray(tiposPedidos)&&tiposPedidos.length?tiposPedidos:['contatos','grupos'];
+  const s={id:++sequenciaCatalogo,destino:true,avulso:true,device:AV.dispositivo,tipos:tipos,
+    aba:tipos[0],selecionados:new Set(paraAvatar?paraAvatar:destinosFinais().map(d=>d.jid)),limite:100,
     consulta:'',erros:{},carregando:{},mostrados:100};
   s.aplicar=(jids)=>{
     if(paraAvatar){if(devolver)devolver([...jids]);return}
@@ -299,10 +301,8 @@ function desenharEnvio(box){
   disparar.disabled=AV.fase==='enviando';
   const barra=el('div',undefined,'envio-acoes');
   barra.append(disparar);
-  // Ver o progresso de novo sem disparar nada: a janela guarda onde parou.
-  const ver=button(tr('VER PROGRESSO'),()=>reabrirProgresso(),'secundario');
-  ver.disabled=!AV.painel;
-  barra.append(ver);
+  // A janela de progresso se reabre sozinha ao voltar para a tela (retomada); nao ha
+  // botao proprio: o usuario pediu para tirar.
   barra.append(button(tr('TAREFAS SALVAS'),()=>abrirSalvos()));
   card.append(barra);
   if(AV.progresso)card.append(AV.progresso);
@@ -561,13 +561,28 @@ function paraAcaoAvulsa(a){
     conteudo=bruto.indexOf('SO_SEM_FOTO')>=0||bruto.indexOf('SEM FOTO')>=0?'SO_SEM_FOTO':'';}
 
   if(a.tipo==='REMOVER_AVATAR_AGENDA')conteudo='';
+  // Numero do participante: mantem @lid (o identificador inteiro) e so cai o dominio
+  // padrao do WhatsApp. Grupo nunca e participante.
+  const paraNumero=j=>{const t=String(j||'').trim();return t.endsWith('@g.us')?'':t.replace(/@s\.whatsapp\.net$/,'')};
   // Obter avatar (031): o numero digitado e opcional. Com contatos/grupos escolhidos,
   // a lista vai no envio e o Android consulta cada um (contato ou grupo).
   // avatarSelecionados e o campo da tela; alvos e o mesmo dado quando a tarefa veio
   // de um perfil salvo. Sem os dois, o envio da aba perdia a lista escolhida.
   const escolhidos=a.avatarSelecionados||a.alvos||[];
-  const alvos=a.tipo==='OBTER_AVATAR'?[...new Set([String(conteudo||''),...escolhidos.map(j=>String(j).replace(/@.*$/,''))])].filter(Boolean):[];
-  return {tipo:a.tipo,conteudo:conteudo,opcoes:a.opcoes||[],alvos:alvos,legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
+  // Grupo: os participantes/administradores escolhidos viram alvos (sem @) e a
+  // opcao ADMIN:<jid> diz quem entra promovido. Gerenciar manda o grupo no alvos[0].
+  let alvos=a.tipo==='OBTER_AVATAR'?[...new Set([String(conteudo||''),...escolhidos.map(j=>String(j).replace(/@.*$/,''))])].filter(Boolean):[];
+  let opcoes=a.opcoes||[];
+  if(a.tipo==='CRIAR_GRUPO'){
+    alvos=(a.participantes||a.alvos||[]).map(paraNumero).filter(Boolean);
+    opcoes=(a.admins||[]).map(paraNumero).filter(j=>j&&alvos.includes(j)).map(j=>'ADMIN:'+j);
+  }
+  if(a.tipo==='GERENCIAR_ADMIN'){
+    // O grupo mantem o @g.us: e ele que diz para onde vao as promocoes.
+    alvos=[String(a.grupo||''),...(a.participantes||a.alvos||[]).map(paraNumero)].filter(Boolean);
+    opcoes=[];
+  }
+  return {tipo:a.tipo,conteudo:conteudo,opcoes:opcoes,alvos:alvos,legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
     visualizacaoUnica:!!(a.tarefaImagem||a.tarefaVideo||{}).visualizacaoUnica,comprimir:!!(a.tarefaImagem||a.tarefaVideo||{}).comprimir,
     encaminhada:!!t.encaminhada,duracao:Number(t.duracao)||0,digitando:Number(t.digitando)||0,encerramentoMinutos:Number(a.encerramentoMinutos)||0,
     localizacao:a.localizacao?{atual:!!a.localizacao.atual,latitude:String(a.localizacao.latitude||'').replace(',','.'),longitude:String(a.localizacao.longitude||'').replace(',','.')}:{atual:false},
@@ -609,20 +624,6 @@ function progressoRetomado(json){
   return true
 }
 
-/** Reabre o painel com o progresso que ja correu (o usuario fecha e quer ver de novo). */
-function reabrirProgresso(){
-  if(!AV.painel){aviso(tr('Nenhum progresso para mostrar agora.'));return}
-  if(AV.painel.isConnected){AV.painel.style.display='';return}
-  // O painel saiu do documento porque a aba foi redesenhada: refaz com o que ficou guardado.
-  AV.painel=null;
-  painelEnvio();
-  if(AV.progressoGuardado){
-    AV.painelLista.replaceChildren();
-    AV.progressoGuardado.blocos.forEach(function(b){AV.painelLista.append(b)});
-    AV.painelOps=AV.progressoGuardado.ops;AV.painelFeitas=AV.progressoGuardado.feitas;AV.painelFalhou=AV.progressoGuardado.falhou;
-    progressoAtualizar();
-  }
-}
 function painelEnvio(){
   if(AV.painel&&AV.painel.isConnected)return AV.painel;
   const fundo=el('div',undefined,'progresso-overlay'),caixa=el('div',undefined,'progresso-dialog');
@@ -903,6 +904,16 @@ function envioConsultas(json,falhas,tipoUnico){
         });
         return
       }
+      // Grupo: mostra o JID criado e quantos entraram como administrador.
+      if(tipo==='CRIAR_GRUPO'||tipo==='GERENCIAR_ADMIN'){
+        const caixa=el('div',undefined,'consulta-saida');
+        caixa.append(el('strong',tipo==='CRIAR_GRUPO'?tr('Grupo criado'):tr('Administradores promovidos')),
+          el('p',(r.nome?r.nome+' · ':'')+(r.grupo||'')+' · '+(r.admins&&r.admins.length?r.admins.length+' ADM':tr('sem administrador')),'muted'));
+        if(r.aviso)caixa.append(el('p',r.aviso,'notice'));
+        card.append(caixa);
+        if(r.grupo)avisos.push(tr(tipo==='CRIAR_GRUPO'?'Grupo criado: ':'Administradores promovidos: ')+r.grupo);
+        return
+      }
       // Agenda nao tem foto para ver: uma linha por resultado basta.
       const caixa=el('div',undefined,'consulta-saida');
       caixa.append(el('strong',tipo==='ADICIONAR_AVATAR_AGENDA'?tr('Fotos da agenda'):tr('Fotos removidas')),el('p',r.texto,'muted'));
@@ -1088,6 +1099,40 @@ function alternarPerfil(){}
 function prepararNovo(){$('app').replaceChildren();desenharAvulso();return false}
 
 // Chamado no fim de todo render da aba. Idempotente: nunca duplica cartoes.
+/**
+ * Painel de criar grupo / tornar administradores na aba ENVIOS. O gerador substitui o
+ * ramo vazio do editor por uma chamada a esta funcao (o editor de perfis nao tem os
+ * tiles, mas o patch precisa casar nos dois arquivos).
+ */
+function grupoDaTarefa(box,a){
+  if(a.tipo==='CRIAR_GRUPO'){
+    box.append(el('p',tr('Cria um grupo novo com os participantes escolhidos. O primeiro entra como administrador; toque em ADM / NÃO ADM para mudar quem administra.'),'muted'));
+    vincular(a,'conteudo',input(box,tr('Nome do grupo'),a.conteudo||'',v=>a.conteudo=String(v||'').slice(0,100),false));
+    ajudaParticipantes(box,a,true);
+    return;
+  }
+  const cardGrupo=el('div',undefined,'grupo-alvo');
+  const pintarGrupo=()=>{
+    cardGrupo.replaceChildren();
+    if(!a.grupo){
+      cardGrupo.append(el('p',tr('Escolha o grupo que vai receber os administradores.'),'muted'));return
+    }
+    const atualNome=rotuloDestino(a.grupo)||'';
+    cardGrupo.append(el('p',tr('Grupo escolhido'),'muted'),el('strong',atualNome||a.grupo));
+    if(atualNome)cardGrupo.append(el('small',a.grupo));
+  };
+  const escolherGrupo=button(tr('ESCOLHER GRUPO'),()=>{
+    const destino=v=>{a.grupo=v&&v[0]?String(v[0]):'';pintarGrupo();atualizarOpcoesParticipantes(a,false)};
+    if(typeof abrirSeletorDestinos==='function'&&typeof AV!=='undefined'&&AV&&AV.dispositivo){
+      abrirSeletorDestinos(a.grupo?[a.grupo]:[],destino,['grupos']);return
+    }
+    abrirSeletor(a.grupo?[a.grupo]:[],['grupos'],1,destino);
+  });
+  box.append(escolherGrupo,cardGrupo);
+  pintarGrupo();
+  ajudaParticipantes(box,a,false);
+}
+
 function completarAvulso(root){
   const area=root||$('app');
   area.querySelectorAll('[data-avulso]').forEach(x=>x.remove());
@@ -1124,7 +1169,8 @@ const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',D
   APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID',
   STATUS_TEXTO:'Status de texto',STATUS_IMAGEM:'Status com imagem',STATUS_VIDEO:'Status com vídeo',
   RESPONDER_STATUS:'Responder ao status',OBTER_AVATAR:'Obter avatar',
-  ADICIONAR_AVATAR_AGENDA:'Atualizar fotos da agenda',REMOVER_AVATAR_AGENDA:'Remover fotos da agenda'};
+  ADICIONAR_AVATAR_AGENDA:'Atualizar fotos da agenda',REMOVER_AVATAR_AGENDA:'Remover fotos da agenda',
+  CRIAR_GRUPO:'Criar grupo',GERENCIAR_ADMIN:'Tornar administradores'};
 function resumoTarefa(a){
   const t=a.tarefaTexto||{};
   if(a.tipo==='TEXTO')return (a.conteudo||'').slice(0,60);
@@ -1150,6 +1196,12 @@ function resumoTarefa(a){
     return quantos?quantos+' '+tr(quantos===1?'contato ou grupo':'contatos ou grupos'):tr('Escolha o número ou os contatos');}
   if(a.tipo==='ADICIONAR_AVATAR_AGENDA')return tr(a.conteudo==='SO_SEM_FOTO'?'Só os contatos sem foto':'Todos os contatos');
   if(a.tipo==='REMOVER_AVATAR_AGENDA')return tr('Apaga as fotos da agenda');
+  if(a.tipo==='CRIAR_GRUPO'){
+    const n=(a.participantes||a.alvos||[]).length,adm=(a.admins||[]).length;
+    return (a.conteudo||tr('Sem nome'))+' · '+n+' '+tr(n===1?'participante':'participantes')+(adm?' · '+adm+' ADM':'');}
+  if(a.tipo==='GERENCIAR_ADMIN'){
+    const n=(a.participantes||[]).length;
+    return (n?n+' '+tr(n===1?'administrador':'administradores'):tr('Escolha o grupo'))+(a.grupo?' · '+a.grupo:'');}
   return (t.mensagem||'').slice(0,60);
 }
 /**

@@ -48,6 +48,8 @@ object ExecutorAvulso {
             ExecucaoTarefas.Tipo.OBTER_AVATAR -> MotorFluxo.TipoAcao.OBTER_AVATAR
             ExecucaoTarefas.Tipo.ADICIONAR_AVATAR_AGENDA -> MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA
             ExecucaoTarefas.Tipo.REMOVER_AVATAR_AGENDA -> MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA
+            ExecucaoTarefas.Tipo.CRIAR_GRUPO -> MotorFluxo.TipoAcao.CRIAR_GRUPO
+            ExecucaoTarefas.Tipo.GERENCIAR_ADMIN -> MotorFluxo.TipoAcao.GERENCIAR_ADMIN
         }
         val imagem = if (acao.tipo in setOf(ExecucaoTarefas.Tipo.IMAGEM, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.VIDEO,
                 ExecucaoTarefas.Tipo.DOCUMENTO, ExecucaoTarefas.Tipo.STATUS_IMAGEM, ExecucaoTarefas.Tipo.STATUS_VIDEO))
@@ -148,6 +150,16 @@ object ExecutorAvulso {
             aoMudar("enviando")
             // 031 com contatos/grupos: um avatar por alvo, cada um numa entrada propria da
             // mesma tarefa. Antes so o numero digitado era consultado.
+            // Grupo e criacao/promocao: UMA chamada para a tarefa inteira (a API recebe
+            // todos os participantes juntos). O progresso por participante e emitido
+            // dentro do Despachante, na mesma janela.
+            if (acao.tipo==ExecucaoTarefas.Tipo.CRIAR_GRUPO || acao.tipo==ExecucaoTarefas.Tipo.GERENCIAR_ADMIN) {
+                runCatching { DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""), aoMudar) }
+                    .onSuccess { partes.put(JSONObject().put(acao.tipo.name, it)) }
+                    .onFailure { falhas.add("Tarefa ${indice + 1} · ${acao.tipo.name}: ${it.message ?: "falhou"}") }
+                continue
+            }
+            // 031 com contatos/grupos escolhidos: um avatar por alvo.
             val alvos = if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR) acao.alvos else emptyList()
             if (alvos.isEmpty()) {
                 // O numero digitado e o proprio rotulo do progresso.

@@ -164,6 +164,16 @@ object DespachanteFluxos {
             require(AgendaContatos.permitida(c)) { "Permita o acesso aos contatos para atualizar as fotos da agenda." }
             AgendaContatos.atualizar(c, dispositivo, acao.conteudo == "SO_SEM_FOTO", aoMudar)
         }
+        MotorFluxo.TipoAcao.CRIAR_GRUPO -> {
+            criarGrupo(c, dispositivo, acao, aoMudar)
+        }
+        MotorFluxo.TipoAcao.GERENCIAR_ADMIN -> {
+            // alvos[0] e o grupo; o resto sao os participantes. Todos saem promovidos.
+            val grupo=acao.alvos.firstOrNull().orEmpty()
+            val pessoas=acao.alvos.drop(1)
+            require(grupo.isNotEmpty() && pessoas.isNotEmpty()) { "Escolha o grupo e ao menos um participante." }
+            promoverAdministradores(c, dispositivo, grupo, pessoas, aoMudar)
+        }
         MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA -> {
             // 030: apaga as fotos que estao na agenda (nao mexe no WhatsApp).
             require(AgendaContatos.permitida(c)) { "Permita o acesso aos contatos para remover as fotos da agenda." }
@@ -194,5 +204,79 @@ object DespachanteFluxos {
         // Revogar não devolve message_id: o chamador não pode gravar "" como última mensagem.
         if (efetiva.tipo==MotorFluxo.TipoAcao.APAGAR || efetiva.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || efetiva.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID) return ""
         return result.optJSONObject("results")?.optString("message_id").orEmpty()
+    }
+
+    /**
+     * Cria o grupo com os participantes escolhidos e, em seguida, promove os que a
+     * tela marcou como administrador. A API devolve o JID do grupo em results.group_id;
+     * se ele nao vier, a promocao e abortada (ninguem sabe em qual grupo mexer).
+     */
+    private fun criarGrupo(c: Context, dispositivo: String, acao: MotorFluxo.Acao, aoMudar: (String) -> Unit): String {
+        val nome=acao.conteudo.trim()
+        val participantes=acao.alvos.distinct()
+        require(nome.isNotEmpty()) { "Informe o nome do grupo." }
+        require(participantes.isNotEmpty()) { "Escolha ao menos um participante." }
+        // Quem entra: numero com DDD/DDI. A API espera o JID, entao o mesmo tratamento
+        // que o envio usa (@s.whatsapp.net) e aplicado aqui.
+        val corpo=JSONObject().put("title",nome).put("participants",
+            JSONArray().also { arr -> participantes.forEach { arr.put(jidDeParticipante(it)) } })
+        val resposta=ApiLocal.requisicao(c,"POST","/group",dispositivo,corpo.toString())
+        require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não criou o grupo." } }
+        val grupo=resposta.optJSONObject("results")?.optString("group_id").orEmpty()
+        require(grupo.isNotBlank()) { "A API criou o grupo mas não devolveu o identificador." }
+        // O grupo aparece na janela antes da promocao; sem isso o painel ficava mudo
+        // enquanto a API criava e so mostrava os admins no fim. O grupo ocupa a
+        // posicao 1 e os participantes as seguintes, igual ao gerenciar.
+        val total=participantes.size+1
+        aoMudar("contato|1/$total|$grupo|processando")
+        participantes.forEachIndexed { posicao, jid -> aoMudar("contato|${posicao + 2}/$total|$jid|processando") }
+        // ADMIN:<jid> na lista de opcoes diz quem entra promovido. Sem nenhuma marcacao,
+        // o grupo nasce sem administrador (a tela sempre marca o primeiro).
+        val admins=acao.opcoes.filter { it.startsWith("ADMIN:") }.map { it.removePrefix("ADMIN:") }
+            .filter { participantes.contains(it) }.distinct()
+        var aviso=""
+        if (admins.isNotEmpty()) {
+            // O primeiro participante entra como administrador; se esta chamada falhar, o
+            // grupo existe mas continua sem admin — a resposta diz isso em vez de sumir.
+            runCatching { promoverAdministradores(c, dispositivo, grupo, admins.map { jidDeParticipante(it) }, aoMudar) }
+                .onFailure { aviso="O grupo foi criado, mas os administradores não: ${it.message?.take(160).orEmpty()}" }
+        }
+        // Grupo criado: as linhas dos participantes fecham aqui; a promocao, se houver,
+        // reabre as mesmas posicoes com o progresso dos administradores.
+        aoMudar("contato|1/$total|$grupo|ok")
+        participantes.forEachIndexed { posicao, jid -> aoMudar("contato|${posicao + 2}/$total|$jid|ok") }
+        val saida=JSONObject().put("grupo",grupo).put("nome",nome).put("participantes",participantes.size)
+            .put("admins",admins)
+        if (aviso.isNotEmpty()) saida.put("aviso",aviso)
+        return saida.toString()
+    }
+
+    /** Promove participantes a administrador pelo endpoint /group/participants/promote. */
+    private fun promoverAdministradores(c: Context, dispositivo: String, grupo: String,
+                                        pessoas: List<String>, aoMudar: (String) -> Unit): String {
+        require(pessoas.isNotEmpty()) { "Escolha ao menos um participante." }
+        val jids=pessoas.map { jidDeParticipante(it) }
+        // Uma linha por pessoa na janela: a promocao e rapida, mas o usuario precisa ver
+        // quem entrou e quem ficou de fora quando um dos numeros e invalido na conta.
+        // O grupo aparece primeiro; cada participante entra depois, com o mesmo formato
+        // "pos/total|alvo|estado" usado pelas consultas.
+        val total=jids.size+1
+        aoMudar("contato|1/$total|$grupo|processando")
+        jids.forEachIndexed { posicao, jid -> aoMudar("contato|${posicao + 2}/$total|$jid|processando") }
+        val corpo=JSONObject().put("group_id",grupo).put("participants",JSONArray().also { arr -> jids.forEach { arr.put(it) } })
+        val resposta=ApiLocal.requisicao(c,"POST","/group/participants/promote",dispositivo,corpo.toString())
+        require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não promoveu os administradores." } }
+        aoMudar("contato|1/$total|$grupo|ok")
+        jids.forEachIndexed { posicao, jid -> aoMudar("contato|${posicao + 2}/$total|$jid|ok") }
+        return JSONObject().put("grupo",grupo).put("admins",pessoas).toString()
+    }
+
+    /** Numero digitado ganha @s.whatsapp.net; LID escolhido na lista fica como esta. */
+    private fun jidDeParticipante(bruto: String): String {
+        val t=bruto.trim()
+        if (t.endsWith("@g.us")) throw IllegalArgumentException("Um grupo não pode ser participante de outro grupo.")
+        if (t.endsWith("@lid") || t.endsWith("@s.whatsapp.net")) return t
+        require(t.matches(Regex("[0-9]{5,20}"))) { "Participante inválido: $t" }
+        return "$t@s.whatsapp.net"
     }
 }

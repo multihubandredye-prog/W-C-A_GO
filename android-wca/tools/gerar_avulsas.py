@@ -47,7 +47,10 @@ PATCHES = [
         # de "Numero" e duas caixas "Salvar em Download" na mesma tarefa.
         "}else if(a.tipo==='OBTER_AVATAR'||a.tipo==='ADICIONAR_AVATAR_AGENDA'||a.tipo==='REMOVER_AVATAR_AGENDA'){"
         # A tarefa de agenda precisa dizer na tela que falta permissao, com botao para pedir.
+        # Criar grupo / tornar administradores entram na mesma cadeia antes do else
+        # final; sem isso a aba mostrava "Tarefa antiga indisponivel" nos dois tipos.
         "if(a.tipo!=='OBTER_AVATAR')avisoAgenda(box)}"
+        "else if(a.tipo==='CRIAR_GRUPO'||a.tipo==='GERENCIAR_ADMIN'){grupoDaTarefa(box,a)}"
         "else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
     ),
     (
@@ -56,8 +59,8 @@ PATCHES = [
         # com "Preencha todas as tarefas" antes da regra do tipo. Fica valendo so a
         # regra de dentro do ramo do tipo ('' ou SO_SEM_FOTO, aplicada no envio).
         "agenda: validar sem a checagem de conteudo generica",
-        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID')",
-        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'&&a.tipo!=='ADICIONAR_AVATAR_AGENDA'&&a.tipo!=='REMOVER_AVATAR_AGENDA')",
+        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'&&a.tipo!=='GERENCIAR_ADMIN'&&a.tipo!=='CRIAR_GRUPO')",
+        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'&&a.tipo!=='GERENCIAR_ADMIN'&&a.tipo!=='CRIAR_GRUPO'&&a.tipo!=='ADICIONAR_AVATAR_AGENDA'&&a.tipo!=='REMOVER_AVATAR_AGENDA')",
     ),
     (
         # A tarefa nova ja vem marcada em painelTarefaNova, mas o painel so ficava

@@ -11,7 +11,9 @@ public final class MotorFluxo {
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR,
                            APAGAR_STATUS, APAGAR_STATUS_ID, STATUS_TEXTO, STATUS_IMAGEM, STATUS_VIDEO, RESPONDER_STATUS,
                            /** Tarefas que nao enviam mensagem: foto do numero e fotos da agenda. */
-                           OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA }
+                           OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA,
+                           /** Grupos: criar um grupo novo e/ou tornar participantes administradores. */
+                           CRIAR_GRUPO, GERENCIAR_ADMIN }
     public enum Operador { E, OU }
 
     /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
@@ -63,10 +65,16 @@ public final class MotorFluxo {
         public String idExclusao() { return tarefaTexto==null ? "" : tarefaTexto.mensagem; }
         /** Publicar status: sobe para o status do proprio numero, sem destinatarios. */
         public boolean publicaStatus() { return tipo==TipoAcao.STATUS_TEXTO || tipo==TipoAcao.STATUS_IMAGEM || tipo==TipoAcao.STATUS_VIDEO; }
-        /** Consulta ou acao na agenda: sem destinatario, sem chat e sem mensagem. */
-        public boolean consulta() { return tipo==TipoAcao.OBTER_AVATAR || tipo==TipoAcao.ADICIONAR_AVATAR_AGENDA || tipo==TipoAcao.REMOVER_AVATAR_AGENDA; }
+        /** Consulta, acao na agenda ou grupo: sem destinatario, sem chat e sem mensagem. */
+        public boolean consulta() { return tipo==TipoAcao.OBTER_AVATAR || tipo==TipoAcao.ADICIONAR_AVATAR_AGENDA
+            || tipo==TipoAcao.REMOVER_AVATAR_AGENDA || tipo==TipoAcao.CRIAR_GRUPO || tipo==TipoAcao.GERENCIAR_ADMIN; }
+        /** Criar grupo / promover administrador: mexem na conta, nao no status. */
+        public boolean grupo() { return tipo==TipoAcao.CRIAR_GRUPO || tipo==TipoAcao.GERENCIAR_ADMIN; }
+        /** "Tornar administrador" age sempre num grupo que ja existe: o JID vem em alvos. */
+        public boolean promover() { return tipo==TipoAcao.GERENCIAR_ADMIN; }
         /** Tambem mexe no status (publica ou apaga): o chat tem que ser status@broadcast. */
-        public boolean noStatus() { return publicaStatus() || tipo==TipoAcao.APAGAR_STATUS || tipo==TipoAcao.APAGAR_STATUS_ID || consulta(); }
+        public boolean noStatus() { return publicaStatus() || tipo==TipoAcao.APAGAR_STATUS || tipo==TipoAcao.APAGAR_STATUS_ID
+            || (consulta() && !grupo()); }
         /** Identificador do status; existe apenas nos dois tipos de apagar status. */
         public final TarefaTexto idStatus;
         /** Identificador informado em "apagar status por ID" (vazio no modo completo). */
@@ -155,6 +163,30 @@ public final class MotorFluxo {
             } else if (tipo == TipoAcao.REMOVER_AVATAR_AGENDA) {
                 // 030: nao tem campo nenhum.
                 if (!conteudo.isEmpty()) throw new IllegalArgumentException("Remover fotos sem texto");
+            } else if (tipo == TipoAcao.CRIAR_GRUPO) {
+                // Nome do grupo em conteudo; participantes em alvos. O primeiro participante
+                // entra como administrador quando a tela o marcou (opcao "ADMIN").
+                if (conteudo.trim().isEmpty() || conteudo.length() > 100) throw new IllegalArgumentException("Informe o nome do grupo");
+                if (alvos.isEmpty()) throw new IllegalArgumentException("Escolha ao menos um participante");
+                if (alvos.size() > MAX_PARTICIPANTES_GRUPO) throw new IllegalArgumentException("Participantes demais para o grupo");
+                for (String alvo : alvos) requireParticipante(alvo);
+                // ADMIN:<jid> marca QUEM entra promovido; o padrao da tela e o primeiro
+                // participante. As entradas precisam apontar para alguem da lista.
+                for (String o : opcoes) {
+                    if (!o.startsWith("ADMIN:")) throw new IllegalArgumentException("Opção do grupo inválida");
+                    String quem = o.substring(6);
+                    requireParticipante(quem);
+                    if (!alvos.contains(quem)) throw new IllegalArgumentException("Administrador fora da lista de participantes");
+                }
+            } else if (tipo == TipoAcao.GERENCIAR_ADMIN) {
+                // Tornar administrador: o grupo vem em alvos.get(0) e os demais alvos sao
+                // os participantes promovidos. Contem tambem o grupo ja existente da conta.
+                if (!conteudo.isEmpty()) throw new IllegalArgumentException("Promover administradores nao usa texto");
+                if (alvos.size() < 2) throw new IllegalArgumentException("Escolha o grupo e ao menos um participante");
+                if (alvos.size() > MAX_ADMINS_GRUPO + 1) throw new IllegalArgumentException("Administradores demais");
+                requireGrupo(alvos.get(0));
+                for (int i = 1; i < alvos.size(); i++) requireParticipante(alvos.get(i));
+                if (!opcoes.isEmpty()) throw new IllegalArgumentException("Opção de administrador inválida");
             } else if (tipo == TipoAcao.APAGAR_STATUS_ID) {
                 // Revogar status usa /message/{id}/revoke, que exige um id valido.
                 if (!conteudo.isEmpty()) throw new IllegalArgumentException("Status por ID sem campos extras");
@@ -172,6 +204,11 @@ public final class MotorFluxo {
                 throw new IllegalArgumentException("Opção do avatar inválida");
             if ((tipo == TipoAcao.ADICIONAR_AVATAR_AGENDA || tipo == TipoAcao.REMOVER_AVATAR_AGENDA) && !this.opcoes.isEmpty())
                 throw new IllegalArgumentException("Opções inesperadas");
+            // CRIAR_GRUPO usa a opcao ADMIN; GERENCIAR_ADMIN nao tem opcao nenhuma.
+            if (tipo == TipoAcao.CRIAR_GRUPO && !this.opcoes.stream().allMatch(o -> o.startsWith("ADMIN:")))
+                throw new IllegalArgumentException("Opção do grupo inválida");
+            if (tipo == TipoAcao.GERENCIAR_ADMIN && !this.opcoes.isEmpty())
+                throw new IllegalArgumentException("Opção de administrador inválida");
             this.encerramentoMinutos = encerramentoMinutos;
             // O prazo de votacao existe somente na enquete: no minimo 1 minuto e no maximo 1 ano.
             if (encerramentoMinutos < 0 || encerramentoMinutos > MAX_ENCERRAMENTO_MINUTOS) throw new IllegalArgumentException("Prazo da enquete inválido");
@@ -386,6 +423,24 @@ public final class MotorFluxo {
     }
     /** Teto do prazo da enquete: 1 ano, o mesmo limite que a API aceita em end_time. */
     public static final int MAX_ENCERRAMENTO_MINUTOS = 525599;
+    /** Limites dos grupos: mesmo teto pratico do WhatsApp para criacao e promocao. */
+    public static final int MAX_PARTICIPANTES_GRUPO = 50;
+    public static final int MAX_ADMINS_GRUPO = 50;
+
+    /**
+     * Participante de grupo: numero ou LID (nao aceita grupo).
+     * O "1" do @lid e tratado como LID; grupo fica de fora de proposito.
+     */
+    static void requireParticipante(String jid) {
+        if (jid == null || !(jid.matches("[0-9]{5,20}(@s\\.whatsapp\\.net|@lid)?") || jid.matches("-[0-9]{1,20}@lid")))
+            throw new IllegalArgumentException("Participante inválido: " + jid);
+    }
+
+    /** JID de grupo no formato numero-id@g.us. */
+    static void requireGrupo(String jid) {
+        if (jid == null || !jid.matches("[0-9]{5,20}(-[0-9]{1,20})?@g\\.us"))
+            throw new IllegalArgumentException("Grupo inválido: " + jid);
+    }
     private static final EnumSet<TipoEvento> MENSAGENS = EnumSet.of(TipoEvento.TEXTO,TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO,TipoEvento.FIGURINHA,TipoEvento.ENQUETE,TipoEvento.LINK,TipoEvento.LOCALIZACAO);
     private static final EnumSet<TipoEvento> MIDIAS = EnumSet.of(TipoEvento.IMAGEM,TipoEvento.AUDIO,TipoEvento.VIDEO,TipoEvento.DOCUMENTO);
     private static boolean confere(Gatilho g, Evento evento, boolean boasVindasPermitidas) {

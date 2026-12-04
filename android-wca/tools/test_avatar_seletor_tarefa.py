@@ -36,7 +36,8 @@ class BotaoDaTarefa(unittest.TestCase):
     def test_duas_abas_contatos_e_grupos(self):
         trecho = AVULSA[AVULSA.index("function abrirSeletorDestinos("):]
         trecho = trecho[:1600]
-        self.assertIn("tipos:['contatos','grupos']", trecho)
+        # O seletor aceita pedir so contatos (criar grupo) ou so grupos (administradores).
+        self.assertIn("['contatos','grupos']", trecho)
 
     def test_tarefa_mostra_a_contagem_escolhida(self):
         trecho = EDITOR[EDITOR.index("function ajudaAvatarSelecao("):]

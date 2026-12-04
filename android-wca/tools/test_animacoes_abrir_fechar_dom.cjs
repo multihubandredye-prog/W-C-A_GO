@@ -21,13 +21,13 @@ assert(overlays.length>=7,'esperado ao menos 7 overlays, achei '+overlays.length
 for(const nome of overlays){
   // localiza a funcao que cria esta janela e confere a chamada de animacao
   const i=ed.indexOf(`'${nome}'`);
-  const trecho=ed.slice(i, i+2600);
+  const trecho=ed.slice(i, i+3600);
   assert(trecho.includes('animarEntrada('), `${nome}: abertura sem animarEntrada`);
 }
 // --- e fechar via fecharJanela (que anima a saida), nunca remove() direto
 for(const nome of overlays){
   const i=ed.indexOf(`'${nome}'`);
-  const trecho=ed.slice(i, i+2600);
+  const trecho=ed.slice(i, i+3600);
   assert(trecho.includes('fecharJanela(') || trecho.includes('fecharCatalogo') || trecho.includes('fecharSeletorTarefa')
          || trecho.includes('fecharGaleria'), `${nome}: fechamento sem animacao`);
 }

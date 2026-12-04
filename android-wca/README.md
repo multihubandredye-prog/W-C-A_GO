@@ -69,3 +69,17 @@ O progresso deixou de se perder ao fechar a aba ou trocar de tela. Cada chamada 
 Limites conhecidos: o roteiro fica em memória, então encerrar o app (`encerrar()`, que destrói a WebView) zera a retomada; a janela reabre só dentro da mesma execução. Contatos e grupos que já apareceram na lista continuam aparecendo; o que é reexecutado é apenas o desenho da janela, nunca a operação em si, de modo que nada é enviado duas vezes.
 
 As linhas do progresso também deixaram de mostrar texto cru: a interpolação em Kotlin passou a usar `${p[1]} · ${p[2]}` no lugar de `$p[1] · $p[2]`, que imprimia a lista inteira do evento seguida de "[1]". E o envio de consulta — inclusive o de avatar por contatos e grupos, que não tem destinatário comum — passou a ser gravado em TAREFAS SALVAS, com a mesma regra de "sem destinatário" usada pela pausa das tarefas.
+
+## Criar grupo e tornar administradores (dev163)
+
+Duas tarefas novas na aba ENVIOS, sem gatilho: só aparecem ali (o editor de perfis não as mostra) e rodam no disparo manual, como a consulta de avatar.
+
+**Criar grupo** pede o nome (até 100 caracteres) e os participantes (1 a 50). Cada linha de participante tem um botão pequeno que alterna **ADM / NÃO ADM**; o primeiro participante entra como administrador por padrão e os demais não. Tocar no botão muda só aquela linha, e é possível deixar todos sem administrador — o Android aceita zero marcações. O Android recebe o nome em `conteudo`, os participantes em `alvos` (sem `@s.whatsapp.net`; `@lid` é preservado inteiro) e quem administra em `opcoes`, no formato `ADMIN:<jid>`, que precisa apontar para alguém da própria lista.
+
+**Tornar administradores** vale tanto para um grupo recém-criado quanto para um grupo que já existe: escolhe-se o grupo (a lista vem da conta, na aba de grupos) e os participantes, um por um, pela lista de contatos ou digitando o número. Como todos os escolhidos são promovidos, a tela só mostra a marca ADM em cada linha — não há o que alternar. O Android recebe o grupo em `alvos[0]` (`...@g.us`) e as pessoas em `alvos[1..]`, até 50.
+
+Nenhuma das duas consome a lista "Quem vai receber" nem entra na pausa de envio (`semDestinatario` inclui as duas) e nenhuma publica no status, mesmo sendo tarefas de consulta: `noStatus()` devolve falso para os dois tipos. A chamada é uma só por tarefa — `POST /group` com `title` + `participants` devolve `results.group_id`; a promoção usa `POST /group/participants/promote` com `group_id` + `participants`. Se o grupo nascer e a promoção falhar, o resultado mostra o JID do grupo e um aviso com o motivo, em vez de esconder o grupo criado.
+
+O botão **VER PROGRESSO** saiu da aba: a janela se reabre sozinha ao voltar para a tela, e o botão era um terceiro caminho para a mesma coisa. A retomada continua pela ponte `retomarProgresso`, e `reabrirProgresso()` deixou de existir no JavaScript.
+
+Testes: `tools/test_criar_grupo_e_admins.py` (fonte Java/Kotlin, tela, idiomas) e `tools/test_criar_grupo_dom.cjs` (fluxo real em jsdom: nome, toggle ADM, envio e promoção).

@@ -70,7 +70,7 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
         extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
         self.assertIn("function naoUsaDestinos()", extra)
         self.assertIn("if(naoUsaDestinos())return;", extra)
-        self.assertIn("'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA']", extra)
+        self.assertIn("'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN']", extra)
 
     def test_foto_do_avatar_abre_na_tela_e_pode_ser_salva(self):
         extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
@@ -95,7 +95,8 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
     def test_resultado_da_consulta_vira_toast_e_nao_envio(self):
         extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
         trecho = extra[extra.index("function envioConsultas"):]
-        self.assertIn("toast(", trecho[:4000])
+        # O card pode crescer (avatar, agenda, grupo): o toast continua no fim.
+        self.assertIn("toast(", trecho[:12000])
         self.assertIn("function resumoConsulta(tipo,bruto)", extra)
         self.assertIn("consulta-avatar", extra)
 
@@ -105,7 +106,9 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
         self.assertNotIn("'notice'", envio)
         self.assertIn("toast(", envio)
         consulta = extra[extra.index("function envioConsultas"):]
-        self.assertNotIn("'notice'", consulta[:consulta.index("function ", 10)])
+        self.assertNotIn("el('p',erro,'notice')", consulta[:consulta.index("function ", 10)])
+        # Grupo: o aviso da promocao vai como texto simples, nao como cartao de erro.
+        self.assertNotIn("card.append(el('p',erro", consulta[:consulta.index("function ", 10)])
 
     def test_agenda_no_avulso_tem_permissao_na_tela_e_nao_pede_campo(self):
         extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")

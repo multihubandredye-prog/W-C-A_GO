@@ -128,3 +128,17 @@ body.aba-avulsa .image-view-overlay button{min-width:16rem;margin-top:.6rem}
 .envio-cabecalho .muted{margin:0}
 .envio-cabecalho .stage-chevron{flex:0 0 auto}
 .envio-ajustes{margin-top:1.2rem}
+
+/* Criar grupo: cada participante tem o botao ADM / NAO ADM e o de remover.
+   O estado precisa ser lido de relance: ADM em verde cheio, NAO ADM apagado.
+   Medidas na escala do app (html{font-size:1.7vw}): px aqui fica minusculo. */
+.participantes-lista{display:flex;flex-direction:column;gap:.5rem;margin:.6rem 0}
+.participante-linha{display:flex;align-items:center;gap:.6rem;padding:.7rem .9rem;
+  border:.14rem solid #285464;border-radius:1rem;background:#07151e}
+.participante-info{display:flex;flex-direction:column;min-width:0;flex:1}
+.participante-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eaffda}
+.participante-info small{color:#a8bdc1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.adm{flex:0 0 auto;font-size:1.3rem;letter-spacing:.04em;padding:.7rem .9rem;margin:0;
+  border-radius:2rem;border:.14rem solid #36545d;background:#0b202a;color:#9fb3bf}
+button.adm.ativo{background:#b5fb2a;border-color:#b5fb2a;color:#102516;font-weight:800}
+.participante-remover{flex:0 0 auto;min-width:3.2rem;padding:.6rem .7rem;margin:0;font-size:1.6rem;line-height:1}

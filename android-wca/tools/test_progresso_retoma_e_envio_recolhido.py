@@ -80,11 +80,18 @@ class CaixaDoEnvioRecolhida(unittest.TestCase):
         self.assertIn("Pausa de ", trecho)
         self.assertIn("AV.envioAberto", trecho)
 
-    def test_botao_ver_progresso_nao_dispara_envio(self):
+    def test_sem_botao_ver_progresso(self):
+        # A janela se reabre sozinha; o botao era um terceiro caminho e saiu da aba.
         trecho = EXTRA[EXTRA.index("function desenharEnvio("):]
         trecho = trecho[:3200]
-        self.assertIn("VER PROGRESSO", trecho)
-        self.assertIn("reabrirProgresso()", trecho)
+        self.assertNotIn("VER PROGRESSO", trecho)
+        self.assertNotIn("reabrirProgresso()", trecho)
+
+    def test_progresso_ainda_reabre_sozinho(self):
+        # Tirar o botao nao pode tirar a retomada: quem reabre e a ponte do Android.
+        self.assertIn("function progressoRetomado(json)", EXTRA)
+        self.assertIn("retomarProgresso", TELA)
+        self.assertNotIn("reabrirProgresso", EXTRA)
 
     def test_handler_nao_vai_como_texto_do_botao(self):
         # el(tag, texto, classe): o handler vai em onclick

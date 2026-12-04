@@ -244,6 +244,32 @@ object ArmazenamentoFluxos {
                             require(idStatus.mensagem.matches(Regex("[0-9A-Za-z._-]{3,200}"))) { "Informe o identificador do status." }
                         else require(idStatus.mensagem.isEmpty()) { "Status completo sem identificador." }
                         acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, idStatus))
+                    } else if (tipoAcao == MotorFluxo.TipoAcao.CRIAR_GRUPO || tipoAcao == MotorFluxo.TipoAcao.GERENCIAR_ADMIN) {
+                        // Grupo: nome em "conteudo" e participantes em "alvos". Criar aceita
+                        // a opcao ADMIN; gerenciar exige o grupo em alvos[0].
+                        require(!paraValidar.has("tarefaTexto") && !paraValidar.has("imagem")) { "Grupo não usa tarefa de envio." }
+                        val alvos=alvosDoAvatar(paraValidar)
+                        if (tipoAcao == MotorFluxo.TipoAcao.CRIAR_GRUPO) {
+                            require(conteudo.isNotBlank() && conteudo.length <= 100) { "Informe o nome do grupo." }
+                            require(alvos.isNotEmpty()) { "Escolha ao menos um participante." }
+                            require(alvos.size <= MotorFluxo.MAX_PARTICIPANTES_GRUPO) { "Participantes demais para o grupo." }
+                            alvos.forEach { MotorFluxo.requireParticipante(it) }
+                            // ADMIN:<jid> — quem entra promovido; padrao: o primeiro.
+                            lista.forEach { item ->
+                                require(item.startsWith("ADMIN:")) { "Opção do grupo inválida." }
+                                val quem = item.removePrefix("ADMIN:")
+                                MotorFluxo.requireParticipante(quem)
+                                require(alvos.contains(quem)) { "Administrador fora da lista de participantes." }
+                            }
+                        } else {
+                            require(conteudo.isEmpty()) { "Promover administradores não usa texto." }
+                            require(alvos.size >= 2) { "Escolha o grupo e ao menos um participante." }
+                            require(alvos.size <= MotorFluxo.MAX_ADMINS_GRUPO + 1) { "Administradores demais." }
+                            MotorFluxo.requireGrupo(alvos[0])
+                            alvos.drop(1).forEach { MotorFluxo.requireParticipante(it) }
+                            require(lista.isEmpty()) { "Opção de administrador inválida." }
+                        }
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, null, alvos))
                     } else if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR || tipoAcao == MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA || tipoAcao == MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA) {
                         // 029/030/031: sem texto de envio, sem midia, sem destinatario.
                         require(!paraValidar.has("tarefaTexto") && !paraValidar.has("imagem")) { "Consulta não usa tarefa de envio." }
