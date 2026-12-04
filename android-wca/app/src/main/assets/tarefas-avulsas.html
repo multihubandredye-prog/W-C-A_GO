@@ -1899,6 +1899,12 @@ function prepararNovo(){$('app').replaceChildren();desenharAvulso();return false
 /** Grupo que ja existe: foto, nome, modo anuncio e sair (eliminar).
  *  As tres primeiras agem num grupo por vez (seletor com limite 1); eliminar aceita
  *  varios. Sai na aba ENVIOS como as demais consultas, sem gatilho. */
+/** Reescreve so o resumo do painel da tarefa (o <span> do cabecalho). */
+function atualizarResumoDoPainel(box,a){
+  const det=box&&box.closest&&box.closest('.task-panel');
+  const span=det&&det.querySelector('.task-summary .muted');
+  if(span)span.textContent=resumoTarefa(a);
+}
 function grupoExistenteDaTarefa(box,a){
 if(a.tipo==='GRUPO_IMAGEM'||a.tipo==='GRUPO_NOME'||a.tipo==='GRUPO_ANUNCIO'||a.tipo==='GRUPO_SAIR'){
   if(!Array.isArray(a.alvos))a.alvos=[];
@@ -1941,7 +1947,9 @@ if(a.tipo==='GRUPO_IMAGEM'||a.tipo==='GRUPO_NOME'||a.tipo==='GRUPO_ANUNCIO'||a.t
 
   if(a.tipo==='GRUPO_IMAGEM'){
     box.append(el('p',tr('Troca a foto do grupo ou deixa o grupo sem foto. Escolha um grupo por vez.'),'muted'));
-    if(a.conteudo)vincular(a,'conteudo',input(box,tr('Imagem escolhida'),a.conteudo,v=>a.conteudo=v,false));
+    // A foto do grupo e UMA imagem: nada de galeria nem de token na tela.
+    const escolhida=String(a.conteudo||'');
+    box.append(el('p',escolhida?tr('Imagem escolhida')+' · 1 / 1':tr('Nenhuma imagem escolhida'),'muted'));
     const linha=el('div',undefined,'envio-acoes');
     const escolher=button(tr(a.conteudo?'TROCAR IMAGEM':'ESCOLHER IMAGEM'),()=>{
       if(!a.alvos.length){aviso(tr('Escolha o grupo antes da imagem.'));return}
@@ -1961,7 +1969,9 @@ if(a.tipo==='GRUPO_IMAGEM'||a.tipo==='GRUPO_NOME'||a.tipo==='GRUPO_ANUNCIO'||a.t
   }
   if(a.tipo==='GRUPO_NOME'){
     box.append(el('p',tr('Troca o nome do grupo escolhido. Escolha um grupo por vez.'),'muted'));
-    vincular(a,'conteudo',input(box,tr('Novo nome do grupo'),a.conteudo||'',v=>a.conteudo=String(v||'').slice(0,100),false));
+    const campo=vincular(a,'conteudo',input(box,tr('Novo nome do grupo'),a.conteudo||'',v=>{
+      a.conteudo=String(v||'').slice(0,100);atualizarResumoDoPainel(box,a)},false));
+    campo.setAttribute('maxlength','100');
   }
   if(a.tipo==='GRUPO_ANUNCIO'){
     box.append(el('p',tr('No modo anúncio só os administradores podem falar no grupo. Escolha um grupo por vez.'),'muted'));
@@ -2096,8 +2106,14 @@ function resumoTarefa(a){
   if(a.tipo==='GERENCIAR_ADMIN'){
     const n=(a.participantes||[]).length;
     return (n?n+' '+tr(n===1?'administrador':'administradores'):tr('Escolha o grupo'))+(a.grupo?' · '+a.grupo:'');}
-  if(a.tipo==='GRUPO_IMAGEM')return a.conteudo?tr('Trocar a foto')+' · '+(a.alvos||[]).length:tr('Remover a foto')+' · '+(a.alvos||[]).length;
-  if(a.tipo==='GRUPO_NOME')return (a.conteudo||tr('Sem nome'))+(a.alvos&&a.alvos.length?' · '+(rotuloDestino(a.alvos[0])||a.alvos[0]):'');
+  if(a.tipo==='GRUPO_IMAGEM'){
+    const grupo=(a.alvos||[])[0];
+    const alvo=grupo?(rotuloDestino(grupo)||grupo):tr('Escolha o grupo');
+    return (a.conteudo?tr('Trocar a foto'):tr('Remover a foto'))+' · '+alvo;}
+  if(a.tipo==='GRUPO_NOME'){
+    // Enquanto o nome nao e digitado, o resumo mostra so o grupo escolhido.
+    const nome=String(a.conteudo||'').trim(), grupo=a.alvos&&a.alvos.length?(rotuloDestino(a.alvos[0])||a.alvos[0]):'';
+    return [nome||tr('Sem nome'),grupo].filter(Boolean).join(' · ');}
   if(a.tipo==='GRUPO_ANUNCIO')return (a.conteudo==='0'?tr('Desativar'):tr('Ativar'))+' · '+(rotuloDestino((a.alvos||[])[0])||tr('Escolha o grupo'));
   if(a.tipo==='GRUPO_SAIR'){
     const n=(a.alvos||[]).length;
