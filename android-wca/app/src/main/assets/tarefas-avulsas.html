@@ -35,6 +35,12 @@ body.editing{padding-bottom:12rem}#editor-footer:not([hidden]){position:fixed;z-
    davam a impressao de que a tela recarregava sozinha. */
 body.aba-avulsa .card{--wca-fundo:#0b202a}
 body.aba-avulsa .account-row{animation:none!important}
+/* A entrada dos cartoes roda uma vez ao abrir a aba; o que era desligado antes era
+   a repeticao a cada redesenho, e isso o proprio desenharAvulso ja controla. */
+body.aba-avulsa .card{animation:perfil-borda 6s linear infinite,wca-cartao-entrada .26s ease-out}
+/* Cartao recem-criado entra crescendo: e a abertura animada da aba. */
+body.aba-avulsa .avulso-entra{animation:wca-cartao-entrada .3s ease-out both}
+body.aba-avulsa .card.avulso-entra{animation:perfil-borda 6s linear infinite,wca-cartao-entrada .3s ease-out both}
 body.aba-avulsa .view-enter{animation:none!important}
 /* O #status do editor (faixa amarela fixa) nao serve aqui: as mensagens vao em toast. */
 body.aba-avulsa #status{display:none!important}
@@ -50,6 +56,7 @@ body.aba-avulsa #status{display:none!important}
 .salvos-dialog{width:min(100%,46rem);max-height:82vh;display:flex;flex-direction:column;padding:1.5rem;border:.14rem solid #285464;border-radius:1.4rem;background:#0b202a;box-shadow:0 .6rem 2rem #00000066}
 .salvos-dialog h2{margin:.5rem 0;flex:1}
 /* Borda animada nos modais da aba avulsa: TAREFAS SALVAS e progresso. */
+.mesclar-repetidas{flex:1}
 .salvos-dialog,.progresso-dialog{--wca-fundo:#0b202a;border-color:transparent;background:linear-gradient(var(--wca-fundo),var(--wca-fundo)) padding-box,linear-gradient(115deg,#285464,#11a5c0,#b5fb2a,#285464) border-box;background-size:100% 100%,250% 250%}
 @media(prefers-reduced-motion:no-preference){.salvos-dialog,.progresso-dialog{animation:perfil-borda 6s linear infinite}@keyframes perfil-borda{to{background-position:0 0,250% 250%}}}
 .salvos-lista{overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.8rem;margin:.8rem 0}
@@ -562,7 +569,7 @@ function destinosFinais(){
   return [...mapa.values()];
 }
 function desenharDestinos(box){
-  const card=el('div',undefined,'card');
+  const card=cartaoAvulso();
   card.append(el('h2',tr('Quem vai receber')));
   card.append(el('p',tr('Escolha os contatos e grupos da conta selecionada acima.'),'muted'));
   const finais=destinosFinais();
@@ -626,8 +633,10 @@ function desenharDestinos(box){
   card.append(detalhe);
   box.append(card);
 }
+/** Cartao novo da aba: nasce com a animacao de entrada para a tela abrir animando. */
+function cartaoAvulso(){return el('div',undefined,'card avulso-entra')}
 function desenharContaAvulsa(box){
-  const card=el('div',undefined,'card');
+  const card=cartaoAvulso();
   card.append(el('h2',tr('Conta que envia')));
   if(!AV.contas.length){
     const tentando=AV.contasEstado==='carregando'||!!AV.timerContas;
@@ -698,7 +707,7 @@ function abrirSeletorDestinos(){
 }
 
 function desenharEnvio(box){
-  const card=el('div',undefined,'card');
+  const card=cartaoAvulso();
   card.append(el('h2',tr('Envio')));
   const inte=el('input');inte.type='number';inte.min='0';inte.max='10';inte.value=String(AV.intervalo??1);
   inte.setAttribute('aria-label',tr('Intervalo entre destinatários'));
@@ -725,6 +734,10 @@ function abrirSalvos(){
   caixa.append(head,el('p',tr('Envios que você já disparou ficam aqui prontos para repetir.'),'muted'));
   const lista=el('div',undefined,'salvos-lista');caixa.append(lista);
   const rodape=el('div',undefined,'catalog-actions');
+  // MESCLAR REPETIDAS: mesmo destino e mesmas tarefas viram um envio so.
+  const mesclar=button(tr('MESCLAR REPETIDAS'),()=>mesclarSalvos(),'mesclar-repetidas');
+  if((AV.salvos||[]).length<2)mesclar.setAttribute('hidden','1');
+  rodape.append(mesclar);
   // LIMPAR TUDO zera a lista guardada no aparelho.
   const limpar=button(tr('LIMPAR TUDO'),()=>{
     if(!(AV.salvos||[]).length)return;
@@ -749,6 +762,77 @@ function enviosSalvos(json){
   if(no)renderSalvos(no,document.querySelector('.salvos-overlay'));
   const limpar=document.querySelector('.limpar-tudo');
   if(limpar){if((AV.salvos||[]).length)limpar.removeAttribute('hidden');else limpar.setAttribute('hidden','1')}
+  const mesclar=document.querySelector('.mesclar-repetidas');
+  if(mesclar){if((AV.salvos||[]).length>1)mesclar.removeAttribute('hidden');else mesclar.setAttribute('hidden','1')}
+}
+
+/**
+ * Assinatura do que caracteriza um envio repetido: mesma conta, mesmos destinos e
+ * os mesmos ajustes de envio (intervalo e nome). Assim, duas tarefas iguais salvas
+ * na mesma hora contam como repetidas.
+ */
+function assinaturaEnvio(item){
+  const conta=(item.conta||'')+'|'+(item.dispositivo||'');
+  const destinos=(item.destinos||[]).map(function(d){return d&&d.jid?d.jid:String(d||'')}).sort();
+  return conta+'|'+destinos.join(',')+'|'+(item.intervaloSegundos||0)+'|'+(item.nome||'').trim();
+}
+
+/**
+ * Mescla os envios repetidos do jeito que os gerenciadores de arquivo fazem com
+ * arquivos duplicados: fica UM envio por combinacao (conta, destinos, ajustes).
+ *
+ * Nada e perdido: as tarefas que existem nas copias antigas sao juntadas no que fica,
+ * sem repetir a mesma tarefa. O que era a mesma tarefa salva varias vezes vira uma so.
+ */
+function mesclarSalvos(){
+  const lista=(AV.salvos||[]).slice();
+  if(lista.length<2)return;
+  const porAssinatura={};
+  lista.forEach(function(item){
+    const chave=assinaturaEnvio(item);
+    if(!porAssinatura[chave])porAssinatura[chave]=[];
+    porAssinatura[chave].push(item);
+  });
+  let repetidos=0, tarefasJuntadas=0;
+  const finais=[];
+  Object.keys(porAssinatura).forEach(function(chave){
+    const grupo=porAssinatura[chave];
+    const ordenado=grupo.slice().sort(function(a,b){return (Number(b.quando)||0)-(Number(a.quando)||0)});
+    const base=ordenado[0];
+    if(grupo.length>1){
+      repetidos+=grupo.length-1;
+      const vistas={};
+      const acoes=[];
+      // Base primeiro (na ordem dela); depois as tarefas que so aparecem nas copias.
+      ordenado.forEach(function(item){
+        (Array.isArray(item.acoes)?item.acoes:[]).forEach(function(a){
+          const marca=JSON.stringify(a);
+          if(vistas[marca])return;
+          vistas[marca]=true;
+          acoes.push(a);
+        });
+      });
+      tarefasJuntadas=acoes.length-(Array.isArray(base.acoes)?base.acoes.length:0);
+      base.acoes=acoes;
+    }
+    finais.push(base);
+  });
+  if(!repetidos){aviso(tr('Nenhuma tarefa repetida.'));return}
+  const pergunta=tr('Mesclar ')+repetidos+' '+tr('tarefa(s) repetida(s)?')+
+    (tarefasJuntadas>0?' '+tarefasJuntadas+' '+tr('tarefa(s) diferente(s) serão mantidas.'):'');
+  if(!window.confirm(pergunta))return;
+  const ponte=window.AvulsoBridge;
+  if(!ponte||!ponte.salvarEnvio||!ponte.apagarEnvio){aviso(tr('Mesclagem indisponível.'));return}
+  const manter={};
+  finais.forEach(function(item){manter[item.id]=true});
+  // Apaga as copias velhas primeiro; depois regrava as que ficaram com as tarefas juntadas.
+  // Cada chamada e enfileirada pela ponte, entao a ordem se mantem.
+  lista.forEach(function(item){
+    if(!manter[item.id])ponte.apagarEnvio(item.id);
+  });
+  finais.forEach(function(item){ponte.salvarEnvio(JSON.stringify(item))});
+  aviso(repetidos+' '+tr('tarefa(s) repetida(s) removida(s).'));
+  if(ponte.listarEnvios)ponte.listarEnvios();
 }
 function renderSalvos(no,fundo){
   no.replaceChildren();
@@ -1059,12 +1143,28 @@ function desenharAvulso(){
   // O render() do editor troca dataset.modo para 'editor' logo depois; comparar
   // 'avulso' aqui dava sempre diferente e a animacao de entrada rodava a cada
   // redesenho (a cada 5 s o ciclo de contas), fazendo a tela piscar.
-  if(!AV.animou){AV.animou=true;area.classList.remove('view-enter');void area.offsetWidth;area.classList.add('view-enter')}
+  if(!AV.animou){
+    AV.animou=true;
+    area.classList.remove('view-enter');
+    void area.offsetWidth;
+    area.classList.add('view-enter')
+  }
   camposErro=new WeakMap();
   if(seletor){render();return}
   // O render() do editor limpa #app e desenha o cartao de Tarefas. Os cartoes
   // avulsos entram depois e o de destinatarios vai para o topo.
   render();
+  // Abertura animada: por um instante depois de a aba abrir, todo cartao novo recebe
+  // a animacao de entrada. Passado esse instante (o ciclo de contas redesenha a cada
+  // 5 s) nada mais anima, então a tela nao fica piscando.
+  if(!AV.abriuEm)AV.abriuEm=Date.now();
+  if(Date.now()-AV.abriuEm<1800){
+    Array.prototype.slice.call(area.querySelectorAll('.card')).forEach(function(card,ordem){
+      if(card.classList.contains('avulso-entra'))return;
+      card.classList.add('avulso-entra');
+      card.style.animationDelay=(ordem*0.06)+'s';
+    });
+  }
 }
 desenharAvulso();
 window.AvulsoBridge.carregarContas();

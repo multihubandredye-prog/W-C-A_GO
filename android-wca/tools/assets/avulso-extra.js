@@ -1,0 +1,666 @@
+/* ===================== ABA DE TAREFAS AVULSAS =====================
+   Reaproveita todo o editor (tiles, painéis, mídia, validação) e acrescenta:
+   destinatários numa caixa unica (numeros e grupos), conta, intervalo e o disparo. */
+window.abaAvulsa=true;
+const AV={contas:[],conta:null,dispositivo:'',destinos:[],escolhidos:[],catalogo:{contatos:[],grupos:[]},
+  carregandoCat:false,pedidosCat:{},fase:'',progresso:null,resultado:null,contasEstado:'carregando',tentativas:0,marcados:[],timerContas:null};
+// Um "perfil" temporario em memoria: o editor inteiro funciona sobre ele, nada e salvo.
+atual={id:'avulso',nome:'Tarefa avulsa',conta:'',dispositivo:'',ativo:true,origem:'INDIVIDUAL',tipoGatilho:'QUALQUER',
+  gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}],operadorGatilhos:'OU',etapas:[{id:'unica',acoes:[],opcoes:[]}],inicio:'unica'};
+documento={versao:1,fluxos:[atual]};
+// O #status herdado do editor fica oculto nesta aba (visibility:hidden), entao
+// tudo que era "aviso" nunca aparecia. Agora vira toast na base da tela.
+function aviso(msg,tipo){
+  const s=$('status');if(s)s.textContent=msg||'';
+  toast(msg,tipo);
+}
+let toastTimer=null,toastAtual=null;
+function toast(msg,tipo){
+  const texto=String(msg||'').trim();
+  if(!texto)return;
+  const corpo=tr(texto);
+  if(toastAtual&&toastAtual.isConnected&&toastAtual.textContent===corpo){
+    // Mesma mensagem repetida: so reinicia o relogio, sem piscar.
+    clearTimeout(toastTimer);
+  }else{
+    if(toastAtual&&toastAtual.isConnected)toastAtual.remove();
+    const no=el('div',undefined,'toast');
+    no.setAttribute('role','status');
+    no.setAttribute('aria-live','polite');
+    if(tipo)no.dataset.tipo=tipo;
+    no.textContent=corpo;
+    document.body.append(no);
+    toastAtual=no;
+  }
+  toastTimer=setTimeout(()=>{if(toastAtual){toastAtual.remove();toastAtual=null}},tipo==='erro'?6000:3200);
+}
+function normalizaDestino(v){
+  let t=String(v||'').trim();
+  if(!t)return '';
+  // JID de grupo: o hifen faz parte do identificador, entao a limpeza nao pode tocar nele.
+  if(/^-?\d{5,20}(-\d{1,20})?@g\.us$/.test(t))return t;
+  if(/^\d{5,20}@s\.whatsapp\.net$/.test(t))return t;
+  if(/^\d{5,20}@lid$/.test(t))return t;
+  // Numero digitado: aceita +55 (81) 9 7777-6666 e devolve so os digitos.
+  t=t.replace(/[^0-9]/g,'');
+  if(t.length>=5&&t.length<=20)return t+'@s.whatsapp.net';
+  return '';
+}
+function rotuloDestino(jid){
+  const doEditor=[...(catalogos[AV.dispositivo+':contatos']||[]),...(catalogos[AV.dispositivo+':grupos']||[])];
+  const achado=[...doEditor,...(AV.catalogo.contatos||[]),...(AV.catalogo.grupos||[])].find(x=>x.jid===jid);
+  return achado&&achado.nome?achado.nome:'';
+}
+function lerCaixa(){
+  const bruto=$('destinos-caixa').value;
+  const invalidos=[];
+  for(const pedaco of bruto.split(/[\n,;]+/)){const t=pedaco.trim();if(!t)continue;const j=normalizaDestino(t);if(j)AV.destinos.push(j);else invalidos.push(t)}
+  if(invalidos.length){aviso('Não reconheci: '+invalidos.slice(0,3).join(', ')+(invalidos.length>3?'…':'')+' Use número com DDD e código do país ou o JID do grupo.');return false}
+  aviso('');return true;
+}
+function destinosFinais(){
+  const mapa=new Map();
+  for(const j of AV.destinos)mapa.set(j,{jid:j,rotulo:rotuloDestino(j)});
+  for(const j of AV.escolhidos)mapa.set(j,{jid:j,rotulo:rotuloDestino(j)});
+  return [...mapa.values()];
+}
+function desenharDestinos(box){
+  const card=cartaoAvulso();
+  card.append(el('h2',tr('Quem vai receber')));
+  card.append(el('p',tr('Escolha os contatos e grupos da conta selecionada acima.'),'muted'));
+  const finais=destinosFinais();
+  // Marcados que sairam da lista nao podem continuar contando.
+  AV.marcados=AV.marcados.filter(j=>finais.some(d=>d.jid===j));
+  card.append(el('h3',tr('Lista')+' ('+finais.length+')'));
+  if(finais.length){
+    const removerMarcados=()=>{
+      const alvo=new Set(AV.marcados);
+      AV.destinos=AV.destinos.filter(x=>!alvo.has(x));
+      AV.escolhidos=AV.escolhidos.filter(x=>!alvo.has(x));
+      AV.marcados=[];desenharAvulso();
+    };
+    const todos=finais.length>0&&AV.marcados.length===finais.length;
+    const barra=el('div',undefined,'destino-barra');
+    const marcarTudo=el('label',undefined,'destino-marcar-tudo');
+    const checkTudo=el('input');checkTudo.type='checkbox';checkTudo.checked=todos;
+    checkTudo.setAttribute('aria-label',tr('Marcar todos os destinatários'));
+    checkTudo.onchange=()=>{AV.marcados=checkTudo.checked?finais.map(d=>d.jid):[];desenharAvulso()};
+    marcarTudo.append(checkTudo,document.createTextNode(tr(' Marcar todos')));
+    barra.append(marcarTudo);
+    if(AV.marcados.length){
+      barra.append(button(tr('REMOVER')+' ('+AV.marcados.length+')',removerMarcados,'danger'));
+    }
+    card.append(barra);
+    const lista=el('div');
+    finais.forEach(d=>{
+      const marcado=AV.marcados.includes(d.jid);
+      const linha=el('label',undefined,'destino-linha'+(marcado?' marcado':''));
+      const check=el('input');check.type='checkbox';check.checked=marcado;
+      check.setAttribute('aria-label',tr('Selecionar')+' '+(d.rotulo||d.jid));
+      check.onchange=()=>{
+        if(check.checked){if(!AV.marcados.includes(d.jid))AV.marcados.push(d.jid)}
+        else AV.marcados=AV.marcados.filter(x=>x!==d.jid);
+        desenharAvulso();
+      };
+      const info=el('div',undefined,'destino-info');
+      info.append(el('strong',d.rotulo||d.jid),el('small',d.jid));
+      linha.append(check,info);
+      lista.append(linha);
+    });
+    card.append(lista);
+  } else card.append(el('p',tr('Nenhum destinatário na lista.'),'muted'));
+  const pronta=!!(AV.contas.find(c=>c.dispositivo===AV.dispositivo)||{}).estado&&AV.contas.find(c=>c.dispositivo===AV.dispositivo).estado==='CONECTADO';
+  const escolher=button(finais.length?tr('ALTERAR SELEÇÃO'):tr('ESCOLHER CONTATOS E GRUPOS'),()=>abrirSeletorDestinos(),'primary');
+  if(!pronta)escolher.disabled=true;
+  card.append(escolher);
+  card.append(el('p',tr('De 1 a 100 destinatários por envio.'),'muted'));
+  // Avulsos: um número ou JID que não está na agenda. Fica discreto para não virar mural.
+  const detalhe=el('details');
+  detalhe.append(el('summary',tr('Número ou grupo avulso')));
+  detalhe.append(el('p',tr('Para quem não está na lista da conta. Aceita 5581999999999 ou 1234567890-1111111111@g.us.'),'muted'));
+  const caixa=el('textarea');caixa.id='destinos-caixa';caixa.rows=2;
+  caixa.placeholder='5581999999999\n1234567890-1111111111@g.us';
+  caixa.setAttribute('aria-label',tr('Número ou grupo avulso'));
+  detalhe.append(caixa,button(tr('ADICIONAR ESTE DESTINO'),()=>{
+    const antes=destinosFinais().length;
+    lerCaixa();
+    if(destinosFinais().length>antes)caixa.value='';
+  }));
+  card.append(detalhe);
+  box.append(card);
+}
+/** Cartao novo da aba: nasce com a animacao de entrada para a tela abrir animando. */
+function cartaoAvulso(){return el('div',undefined,'card avulso-entra')}
+function desenharContaAvulsa(box){
+  const card=cartaoAvulso();
+  card.append(el('h2',tr('Conta que envia')));
+  if(!AV.contas.length){
+    const tentando=AV.contasEstado==='carregando'||!!AV.timerContas;
+    card.append(el('p',tentando?tr('Buscando contas…'):AV.contasEstado==='erro'?tr('Não foi possível carregar as contas.'):tr('Nenhuma conta conectada.'),'muted'));
+    card.append(button(AV.contasEstado==='carregando'?tr('BUSCANDO CONTAS…'):tr('TENTAR NOVAMENTE'),()=>{
+      AV.contasEstado='carregando';AV.tentativas=0;clearTimeout(AV.timerContas);AV.timerContas=null;desenharAvulso();
+      if(window.AvulsoBridge&&window.AvulsoBridge.carregarContas)window.AvulsoBridge.carregarContas();
+    }),AV.contasEstado==='carregando'?undefined:el('p',tr('Confira Conexões e se há um aparelho conectado.'),'muted'));
+    box.append(card);return;
+  }
+  const lista=el('div',undefined,'accounts-list');
+  lista.setAttribute('role','radiogroup');
+  lista.setAttribute('aria-label',tr('Conta WhatsApp'));
+  AV.contas.forEach(c=>{
+    const conectando=c.estado==='CONECTANDO';
+    const marcada=AV.dispositivo===c.dispositivo;
+    const row=el('button',undefined,'account-row'+(marcada?' selected':''));
+    row.type='button';
+    if(conectando)row.disabled=true;
+    row.setAttribute('role','radio');
+    row.setAttribute('aria-checked',String(marcada));
+    const avatar=el('span',undefined,'account-avatar');
+    if(c.avatar&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.avatar)){const img=el('img');img.src=c.avatar;img.alt='';avatar.append(img)}
+    else avatar.textContent=(c.nome||'?').slice(0,1).toUpperCase();
+    const info=el('span',undefined,'account-info');
+    info.append(el('strong',c.nome||c.conta),el('small',conectando?tr('Conectando…'):c.conta));
+    const marca=el('span',undefined,'account-check');
+    if(!conectando)marca.append(icone(marcada?'confirmar':'desmarcar'));
+    row.append(avatar,info,marca);
+    row.onclick=()=>{
+      if(AV.dispositivo===c.dispositivo)return;
+      AV.dispositivo=c.dispositivo;AV.conta=c.conta;
+      // Trocar de conta troca o catalogo: a lista anterior nao vale para outro aparelho.
+      desenharAvulso();
+    };
+    lista.append(row);
+  });
+  card.append(lista);
+  const atual=AV.contas.find(c=>c.dispositivo===AV.dispositivo);
+  if(atual&&atual.estado==='CONECTANDO'){
+    const avisoConta=el('div',undefined,'notice');
+    avisoConta.append(el('p',tr('Esta conta ainda está conectando. O envio só funciona quando ela ficar conectada.')));
+    avisoConta.append(button(tr('ATUALIZAR CONTAS'),()=>{
+      AV.contasEstado='carregando';desenharAvulso();
+      if(window.AvulsoBridge&&window.AvulsoBridge.carregarContas)window.AvulsoBridge.carregarContas();
+    }));
+    card.append(avisoConta);
+  }
+  box.append(card);
+}
+
+function abrirSeletorDestinos(){
+  if(!AV.dispositivo){aviso(tr('Escolha a conta que envia antes de selecionar contatos.'));return}
+  const s={id:++sequenciaCatalogo,destino:true,device:AV.dispositivo,tipos:['contatos','grupos'],
+    aba:'contatos',selecionados:new Set(destinosFinais().map(d=>d.jid)),limite:100,
+    consulta:'',erros:{},carregando:{},mostrados:100};
+  s.aplicar=(jids)=>{
+    // Mantém os avulsos digitados e troca só o que veio do catálogo.
+    const avulsos=AV.destinos.filter(j=>!rotuloDestino(j));
+    AV.escolhidos=[...jids];
+    AV.destinos=avulsos.filter(j=>!s.selecionados.has(j));
+  };
+  s.retornoY=window.scrollY||0;
+  seletor=s;
+  render();
+  window.scrollTo(0,0);
+  for(const tipo of s.tipos)buscarCatalogo(tipo,false);
+}
+
+function desenharEnvio(box){
+  const card=cartaoAvulso();
+  card.append(el('h2',tr('Envio')));
+  const inte=el('input');inte.type='number';inte.min='0';inte.max='10';inte.value=String(AV.intervalo??1);
+  inte.setAttribute('aria-label',tr('Intervalo entre destinatários'));
+  inte.oninput=()=>{AV.intervalo=Number(inte.value)||0};
+  card.append(el('label',tr('Intervalo entre destinatários (segundos)')),inte,el('p',tr('De 0 a 10. Ajuda a não parecer disparo em massa.'),'muted'));
+  const total=destinosFinais().length;
+  card.append(el('p',tr('Serão ') + total + tr(' destinatários. Os envios ficam em TAREFAS SALVAS, prontos para repetir.'),'muted'));
+  const disparar=button(AV.fase==='enviando'?tr('ENVIANDO…'):tr('ENVIAR AGORA'),()=>enviarTudo(),'primary');
+  disparar.disabled=AV.fase==='enviando';
+  const barra=el('div',undefined,'envio-acoes');
+  barra.append(disparar);
+  barra.append(button(tr('TAREFAS SALVAS'),()=>abrirSalvos()));
+  card.append(barra);
+  if(AV.progresso)card.append(AV.progresso);
+  if(AV.resultado)card.append(AV.resultado);
+  box.append(card);
+}
+function abrirSalvos(){
+  if(document.querySelector('.salvos-overlay'))return;
+  const fundo=el('div',undefined,'salvos-overlay'),caixa=el('div',undefined,'salvos-dialog');
+  caixa.setAttribute('role','dialog');caixa.setAttribute('aria-modal','true');caixa.setAttribute('aria-label',tr('Tarefas salvas'));
+  const head=el('div',undefined,'galeria-head');
+  head.append(el('h2',tr('Tarefas salvas')));
+  caixa.append(head,el('p',tr('Envios que você já disparou ficam aqui prontos para repetir.'),'muted'));
+  const lista=el('div',undefined,'salvos-lista');caixa.append(lista);
+  const rodape=el('div',undefined,'catalog-actions');
+  // MESCLAR REPETIDAS: mesmo destino e mesmas tarefas viram um envio so.
+  const mesclar=button(tr('MESCLAR REPETIDAS'),()=>mesclarSalvos(),'mesclar-repetidas');
+  if((AV.salvos||[]).length<2)mesclar.setAttribute('hidden','1');
+  rodape.append(mesclar);
+  // LIMPAR TUDO zera a lista guardada no aparelho.
+  const limpar=button(tr('LIMPAR TUDO'),()=>{
+    if(!(AV.salvos||[]).length)return;
+    if(!window.confirm(tr('Apagar todas as tarefas salvas?')))return;
+    const ponte=window.AvulsoBridge;
+    if(ponte&&ponte.limparEnvios)ponte.limparEnvios();
+    else aviso(tr('Limpeza indisponível.'));
+  },'danger limpar-tudo');
+  if(!(AV.salvos||[]).length)limpar.setAttribute('hidden','1');
+  rodape.append(limpar,button(tr('FECHAR'),()=>fecharJanela(fundo)));
+  caixa.append(rodape);
+  fundo.append(caixa);
+  fundo.addEventListener('click',ev=>{if(ev.target===fundo)fecharJanela(fundo)});
+  document.body.append(fundo);
+  renderSalvos(lista,fundo);
+  if(window.AvulsoBridge&&window.AvulsoBridge.listarEnvios)window.AvulsoBridge.listarEnvios();
+}
+function enviosSalvos(json){
+  let lista=[];try{lista=JSON.parse(json||'[]')}catch(e){}
+  AV.salvos=Array.isArray(lista)?lista:[];
+  const no=document.querySelector('.salvos-lista');
+  if(no)renderSalvos(no,document.querySelector('.salvos-overlay'));
+  const limpar=document.querySelector('.limpar-tudo');
+  if(limpar){if((AV.salvos||[]).length)limpar.removeAttribute('hidden');else limpar.setAttribute('hidden','1')}
+  const mesclar=document.querySelector('.mesclar-repetidas');
+  if(mesclar){if((AV.salvos||[]).length>1)mesclar.removeAttribute('hidden');else mesclar.setAttribute('hidden','1')}
+}
+
+/**
+ * Assinatura do que caracteriza um envio repetido: mesma conta, mesmos destinos e
+ * os mesmos ajustes de envio (intervalo e nome). Assim, duas tarefas iguais salvas
+ * na mesma hora contam como repetidas.
+ */
+function assinaturaEnvio(item){
+  const conta=(item.conta||'')+'|'+(item.dispositivo||'');
+  const destinos=(item.destinos||[]).map(function(d){return d&&d.jid?d.jid:String(d||'')}).sort();
+  return conta+'|'+destinos.join(',')+'|'+(item.intervaloSegundos||0)+'|'+(item.nome||'').trim();
+}
+
+/**
+ * Mescla os envios repetidos do jeito que os gerenciadores de arquivo fazem com
+ * arquivos duplicados: fica UM envio por combinacao (conta, destinos, ajustes).
+ *
+ * Nada e perdido: as tarefas que existem nas copias antigas sao juntadas no que fica,
+ * sem repetir a mesma tarefa. O que era a mesma tarefa salva varias vezes vira uma so.
+ */
+function mesclarSalvos(){
+  const lista=(AV.salvos||[]).slice();
+  if(lista.length<2)return;
+  const porAssinatura={};
+  lista.forEach(function(item){
+    const chave=assinaturaEnvio(item);
+    if(!porAssinatura[chave])porAssinatura[chave]=[];
+    porAssinatura[chave].push(item);
+  });
+  let repetidos=0, tarefasJuntadas=0;
+  const finais=[];
+  Object.keys(porAssinatura).forEach(function(chave){
+    const grupo=porAssinatura[chave];
+    const ordenado=grupo.slice().sort(function(a,b){return (Number(b.quando)||0)-(Number(a.quando)||0)});
+    const base=ordenado[0];
+    if(grupo.length>1){
+      repetidos+=grupo.length-1;
+      const vistas={};
+      const acoes=[];
+      // Base primeiro (na ordem dela); depois as tarefas que so aparecem nas copias.
+      ordenado.forEach(function(item){
+        (Array.isArray(item.acoes)?item.acoes:[]).forEach(function(a){
+          const marca=JSON.stringify(a);
+          if(vistas[marca])return;
+          vistas[marca]=true;
+          acoes.push(a);
+        });
+      });
+      tarefasJuntadas=acoes.length-(Array.isArray(base.acoes)?base.acoes.length:0);
+      base.acoes=acoes;
+    }
+    finais.push(base);
+  });
+  if(!repetidos){aviso(tr('Nenhuma tarefa repetida.'));return}
+  const pergunta=tr('Mesclar ')+repetidos+' '+tr('tarefa(s) repetida(s)?')+
+    (tarefasJuntadas>0?' '+tarefasJuntadas+' '+tr('tarefa(s) diferente(s) serão mantidas.'):'');
+  if(!window.confirm(pergunta))return;
+  const ponte=window.AvulsoBridge;
+  if(!ponte||!ponte.salvarEnvio||!ponte.apagarEnvio){aviso(tr('Mesclagem indisponível.'));return}
+  const manter={};
+  finais.forEach(function(item){manter[item.id]=true});
+  // Apaga as copias velhas primeiro; depois regrava as que ficaram com as tarefas juntadas.
+  // Cada chamada e enfileirada pela ponte, entao a ordem se mantem.
+  lista.forEach(function(item){
+    if(!manter[item.id])ponte.apagarEnvio(item.id);
+  });
+  finais.forEach(function(item){ponte.salvarEnvio(JSON.stringify(item))});
+  aviso(repetidos+' '+tr('tarefa(s) repetida(s) removida(s).'));
+  if(ponte.listarEnvios)ponte.listarEnvios();
+}
+function renderSalvos(no,fundo){
+  no.replaceChildren();
+  const lista=AV.salvos||[];
+  if(!lista.length){no.append(el('p',tr('Nenhum envio salvo ainda. Ao enviar, ele fica guardado aqui.'),'muted'));return}
+  lista.forEach(item=>{
+    const linha=el('div',undefined,'salvo-item');
+    const devolver=el('div',undefined,'salvo-info');
+    const acoes=Array.isArray(item.acoes)?item.acoes:[];
+    const destinos=Array.isArray(item.destinos)?item.destinos:[];
+    const quando=item.quando?new Date(item.quando):null;
+    devolver.append(el('strong',(item.nome||'').trim()||(acoes.length+' tarefa(s) · '+destinos.length+' destinatário(s)')));
+    devolver.append(el('small',tr(quando?quando.toLocaleDateString()+' '+quando.toLocaleTimeString().slice(0,5):'Envio salvo')));
+    const abrir=button(tr('USAR'),()=>{carregarEnvio(item);fecharJanela(fundo)});
+    const apagar=button(tr('APAGAR'),()=>{if(window.AvulsoBridge&&window.AvulsoBridge.apagarEnvio)window.AvulsoBridge.apagarEnvio(item.id)},'danger');
+    linha.append(devolver,abrir,apagar);
+    no.append(linha);
+  });
+}
+function carregarEnvio(item){
+  try{
+    const acoes=(item.acoes||[]).map(a=>{const cp=JSON.parse(JSON.stringify(a));return cp});
+    atual.etapas[0].acoes=acoes;
+    AV.destinos=(item.destinos||[]).map(d=>String(d.jid||''));
+    AV.escolhidos=[];AV.marcados=[];
+    if(item.dispositivo){AV.dispositivo=item.dispositivo;AV.conta=item.conta||AV.conta}
+    AV.intervalo=Number(item.intervaloSegundos)||0;
+    AV.resultado=null;AV.progresso=null;AV.painel=null;
+    tarefasAbertas=new WeakSet();
+    desenharAvulso();
+    aviso(tr('Envio carregado. Ajuste o que quiser e envie de novo.'),'ok');
+  }catch(e){aviso(e.message)}
+}
+function envioSalvo(id){
+  if(!id)return;
+  AV.ultimoSalvo=id;
+  toast(tr('Envio salvo em TAREFAS SALVAS.'),'ok');
+  if(document.querySelector('.salvos-overlay')&&window.AvulsoBridge&&window.AvulsoBridge.listarEnvios)window.AvulsoBridge.listarEnvios();
+}
+function enviarTudo(){
+  AV.resultado=null;
+  if(!AV.contas.length){aviso(tr('Nenhuma conta conectada.'),'erro');return}
+  if(!AV.dispositivo||!AV.conta){aviso(tr('Escolha a conta que envia.'),'erro');return}
+  const contaAtual=AV.contas.find(c=>c.dispositivo===AV.dispositivo);
+  if(!contaAtual||contaAtual.estado!=='CONECTADO'){aviso(tr('A conta escolhida ainda está conectando. Aguarde ela ficar conectada e atualize.'),'erro');return}
+  const caixa=$('destinos-caixa');if(caixa&&caixa.value.trim()&&!lerCaixa())return;
+  const destinos=destinosFinais();
+  if(!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
+  const acoes=atual.etapas[0].acoes;
+  if(!acoes.length){aviso(tr('Adicione pelo menos uma tarefa.'),'erro');return}
+  // Apagar mensagem e status agem sobre algo existente: sozinhos e um por vez.
+  if(acoes.length>1&&acoes.some(a=>['APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(a.tipo))){aviso(tr('Apagar não combina com outras tarefas no mesmo envio.'));return}
+  if(acoes.some(a=>['APAGAR','APAGAR_STATUS','APAGAR_STATUS_ID'].includes(a.tipo))&&destinos.length>1){aviso(tr('Apagar age em uma coisa só: use um destinatário por vez.'));return}
+  const a=acoes[0];
+  if(a.tipo==='APAGAR'&&(a.conteudo||'EVENTO')!=='ID'){aviso(tr('Em tarefa avulsa, escolha "Uma mensagem pelo identificador".'));return}
+  try{validar({...atual,conta:AV.conta,dispositivo:AV.dispositivo,gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}]})}catch(e){if(!mostrarErroCampo(e))aviso(e.message);return}
+  // Todas as tarefas seguem juntas: antes ia so a primeira ("acao") e as outras eram
+  // descartadas no envio, mesmo aparecendo na tela.
+  const corpo={conta:AV.conta,dispositivo:AV.dispositivo,intervaloSegundos:Math.max(0,Math.min(10,Number(AV.intervalo)||0)),
+    destinos:destinos,
+    acao:paraAcaoAvulsa(a),
+    acoes:acoes.map(paraAcaoAvulsa)};
+  AV.fase='enviando';AV.progresso=el('p',tr('Preparando…'),'muted');AV.resultado=null;desenharAvulso();
+  // Todo envio fica guardado: o botao TAREFAS SALVAS recarrega tudo pronto.
+  if(window.AvulsoBridge&&window.AvulsoBridge.salvarEnvio){
+    try{window.AvulsoBridge.salvarEnvio(JSON.stringify({...corpo,nome:AV.nomeEnvio||''}))}catch(e){}
+  }
+  window.AvulsoBridge.enviar(JSON.stringify(corpo));
+}
+function paraAcaoAvulsa(a){
+  const t=a.tarefaTexto||{};
+  // A galeria guarda varias midias; sem isso so a primeira imagem saia no envio.
+  const md=a.tarefaImagem||a.tarefaVideo||a.tarefaAudio||a.tarefaDocumento;
+  let midias=[],legendas=[];
+  if(md){const chave=a.tipo==='IMAGEM'?'imagens':a.tipo==='VIDEO'?'videos':a.tipo==='AUDIO'?'audios':'documentos';
+    const lista=Array.isArray(md[chave])?md[chave]:(a.conteudo?[{token:a.conteudo,legenda:md.legenda||''}]:[]);
+    midias=lista.map(x=>x.token).filter(t=>/^[a-f0-9]{32}$/.test(t));
+    legendas=lista.map(x=>x.legenda||'').slice(0,midias.length);}
+  return {tipo:a.tipo,conteudo:a.conteudo||'',opcoes:a.opcoes||[],legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
+    visualizacaoUnica:!!(a.tarefaImagem||a.tarefaVideo||{}).visualizacaoUnica,comprimir:!!(a.tarefaImagem||a.tarefaVideo||{}).comprimir,
+    encaminhada:!!t.encaminhada,duracao:Number(t.duracao)||0,digitando:Number(t.digitando)||0,encerramentoMinutos:Number(a.encerramentoMinutos)||0,
+    localizacao:a.localizacao?{atual:!!a.localizacao.atual,latitude:String(a.localizacao.latitude||'').replace(',','.'),longitude:String(a.localizacao.longitude||'').replace(',','.')}:{atual:false},
+    statusId:(a.statusId&&a.statusId.mensagem)||(a.tipo==='APAGAR'?(a.tarefaTexto&&a.tarefaTexto.mensagem)||'':'')};
+}
+// Painel de envio (modelo do multi-envios-disparos-wca): um bloco por TAREFA e,
+// dentro dele, uma linha por operacao (destinatario + midia). Antes era uma linha
+// por destinatario, sem dizer o que estava indo nem o resultado de cada envio.
+
+function painelEnvio(){
+  if(AV.painel&&AV.painel.isConnected)return AV.painel;
+  const fundo=el('div',undefined,'progresso-overlay'),caixa=el('div',undefined,'progresso-dialog');
+  caixa.setAttribute('role','dialog');caixa.setAttribute('aria-modal','true');caixa.setAttribute('aria-label',tr('Progresso do envio'));
+  const head=el('div',undefined,'progresso-head');
+  const titulo=el('div');titulo.append(el('h2',tr('Progresso do envio')));
+  AV.painelResumo=el('p',tr('Enviando…'),'muted');
+  titulo.append(AV.painelResumo);
+  AV.painelPct=el('span','0%','progresso-pct');
+  head.append(titulo,AV.painelPct);
+  const trilha=el('div',undefined,'progresso-trilha');AV.painelBarra=el('div',undefined,'progresso-barra');trilha.append(AV.painelBarra);
+  AV.painelLista=el('div',undefined,'progresso-lista');
+  const rodape=el('div',undefined,'progresso-rodape');
+  rodape.append(button(tr('FECHAR'),()=>{if(AV.painel)fecharJanela(AV.painel)}));
+  caixa.append(head,trilha,AV.painelLista,rodape);fundo.append(caixa);
+  fundo.addEventListener('click',ev=>{if(ev.target===fundo&&AV.painel){fecharJanela(AV.painel);AV.painel=null}});
+  document.body.append(fundo);
+  AV.painel=fundo;AV.painelOps=0;AV.painelFeitas=0;
+  return fundo;
+}
+function progressoAtualizar(){
+  const total=AV.painelOps||1,feitas=AV.painelFeitas||0;
+  const pct=Math.min(100,Math.floor(feitas*100/total));
+  AV.painelBarra.style.width=pct+'%';AV.painelPct.textContent=pct+'%';
+  if(feitas>=total)AV.painelResumo.textContent=tr(AV.painelFalhou?'Concluído com pendências':'Concluído');
+  else AV.painelResumo.textContent=tr('Enviando…')+' '+feitas+'/'+total;
+}
+function blocoTarefa(chave,indice,tipo){
+  painelEnvio();
+  if(!tipo&&AV.tiposPorTarefa)tipo=AV.tiposPorTarefa[indice];
+  let bloco=[...AV.painelLista.children].find(x=>x.dataset.chave===chave);
+  if(!bloco){
+    bloco=el('div',undefined,'progresso-item');
+    bloco.dataset.chave=chave;
+    const cab=el('div',undefined,'progresso-titulo');
+    const nomeBloco=el('span');
+    nomeBloco.append(document.createTextNode(tr('Tarefa')+' '+indice));
+    if(tipo&&ROTULO_TIPO[tipo])nomeBloco.append(el('b',tr(ROTULO_TIPO[tipo]),'task-type'));
+    cab.append(nomeBloco,el('span',tr('Aguardando'),'progresso-estado'));
+    bloco.append(cab,el('div',undefined,'progresso-ops'));
+    AV.painelLista.append(bloco);
+    if(typeof bloco.scrollIntoView==='function')bloco.scrollIntoView({block:'nearest'});
+  }
+  return bloco;
+}
+function envioProgresso(i,total,rotulo,tarefa,qtd,tipo){
+  AV.rotuloAtual=rotulo;
+  if(!AV.tiposPorTarefa)AV.tiposPorTarefa={};
+  if(tarefa&&tipo)AV.tiposPorTarefa[tarefa]=tipo;
+}
+function envioFase(i,fase,tarefa,chave){
+  if(!chave)return;
+  const bloco=blocoTarefa(chave,tarefa||1);
+  const estado=bloco.querySelector('.progresso-estado');
+  if(estado)estado.textContent=tr(fase==='digitando'?'Digitando…':'Enviando…');
+}
+function envioOperacao(chave,tarefa,destino,pos,quantos,tipo){
+  const bloco=blocoTarefa(chave,tarefa,tipo);
+  const ops=bloco.querySelector('.progresso-ops');
+  const id=chave+'|'+pos;
+  let linha=[...ops.children].find(x=>x.dataset.id===id);
+  if(!linha){
+    linha=el('div',undefined,'progresso-op');linha.dataset.id=id;
+    // "Enviando imagem para @Fulano": antes so o destinatario aparecia, sem dizer o que ia.
+    const rotulo=ROTULO_TIPO[tipo]?tr(ROTULO_TIPO[tipo]).toLowerCase():tr('mensagem');
+    const alvo=(quantos>1?tr(rotulo)+' '+pos+'/'+quantos:tr(rotulo))+' → '+destino;
+    linha.append(el('span',alvo,'progresso-alvo'),el('span',tr('Enviando…'),'progresso-res'));
+    ops.append(linha);
+    AV.painelOps=(AV.painelOps||0)+1;progressoAtualizar();
+  }
+  bloco.querySelector('.progresso-estado').textContent=tr('Enviando…');
+}
+function envioOperacaoFim(chave,tarefa,destino,quantos,ok,motivo){
+  const bloco=blocoTarefa(chave,tarefa);
+  const ops=bloco.querySelector('.progresso-ops');
+  const linhas=[...ops.children];
+  // O Android manda quantas midias a tarefa tinha: as operacoes dessa leva sao as
+  // ultimas "quantos" linhas ainda abertas. Fechar so a ultima generica errava a ordem.
+  // A leva desta tarefa e o fim do array; a ultima aberta pertence a ela.
+  let linha=null;
+  for(let k=linhas.length-1;k>=0;k--){const x=linhas[k];if(!x.classList.contains('done')&&!x.classList.contains('failed')){linha=x;break}}
+  if(linha){
+    linha.classList.add(ok?'done':'failed');
+    const res=linha.querySelector('.progresso-res');
+    res.textContent=tr(ok?'Enviado':'Falhou');
+    if(!ok){linha.querySelector('.progresso-alvo').textContent+=' — '+motivo;AV.painelFalhou=true}
+  }
+  AV.painelFeitas=(AV.painelFeitas||0)+1;progressoAtualizar();
+  const blocoFeito=[...ops.children].every(x=>x.classList.contains('done')||x.classList.contains('failed'));
+  if(blocoFeito){
+    bloco.className='progresso-item '+(ops.querySelector('.progresso-op.failed')?'failed':'done');
+    bloco.querySelector('.progresso-estado').textContent=tr(ops.querySelector('.progresso-op.failed')?'Há envio não confirmado':'Enviado');
+  }
+}
+function envioResultado(ok,erro,enviados,total,falhas){
+  AV.fase='';let lista=[];try{lista=JSON.parse(falhas||'[]')}catch(e){}
+  // Fecha o painel deixando o resumo no cartao de Envio.
+  if(AV.painelBarra){AV.painelBarra.style.width='100%';AV.painelPct.textContent='100%'}
+  if(AV.painelResumo)AV.painelResumo.textContent=tr(ok?'Concluído':'Envio interrompido');
+  // O painel so fecha no FECHAR ou clicando fora: fechar sozinho escondia o
+  // resultado justamente quando o usuario ia conferir o que falhou.
+  if(AV.painelPct)AV.painelPct.textContent='100%';
+  AV.rotuloAtual='';
+  const card=el('div',undefined,'card');
+  card.append(el('h2',ok?tr('Envio concluído'):tr('Envio interrompido')));
+  card.append(el('p',tr('Enviados: ')+enviados+'/'+total));
+  if(erro)card.append(el('p',erro,'notice'));
+  lista.slice(0,20).forEach(f=>card.append(el('p',(f.rotulo||'')+': '+(f.erro||''),'notice')));
+  AV.progresso=null;AV.resultado=card;desenharAvulso();
+}
+function carregarContas(lista){
+  // A ponte do Android manda uma string JSON; a versao do editor (acima) tambem.
+  // Aceitar as duas formas evita a lista chegar vazia e a tela dizer "Nenhuma conta conectada".
+  let recebidas=lista;
+  if(typeof recebidas==='string'){try{recebidas=JSON.parse(recebidas)}catch(e){recebidas=[]}}
+  const assinatura=JSON.stringify(recebidas||[]);
+  const mudou=assinatura!==AV.assinaturaContas;
+  AV.assinaturaContas=assinatura;
+  AV.contas=Array.isArray(recebidas)?recebidas:[];
+  AV.contasEstado='pronto';
+  // Sem conta escolhida, marca a principal (ou a primeira): e a que o envio vai usar.
+  if(!AV.contas.some(c=>c.dispositivo===AV.dispositivo)){
+    const escolhida=AV.contas.find(c=>c.principal)||AV.contas.find(c=>c.estado==='CONECTADO')||AV.contas[0];
+    AV.dispositivo=escolhida?escolhida.dispositivo:'';AV.conta=escolhida?escolhida.conta:'';
+  }
+  // Lista vazia nao e resposta final: com o nucleo subindo, a API devolve "sem contas" por
+  // alguns segundos. Antes isso parava o ciclo e a tela ficava em "Nenhuma conta conectada"
+  // ate sair e voltar. Agora continua tentando enquanto estiver vazio.
+  AV.contasEstado='pronto';
+  if(AV.contas.length){AV.tentativas=0;clearTimeout(AV.timerContas);AV.timerContas=null}
+  else repetirContasAvulso();
+  if(!AV.dispositivo&&AV.contas.length){const c=AV.contas.find(x=>x.principal)||AV.contas[0];AV.dispositivo=c.dispositivo;AV.conta=c.conta}
+  // Lista igual a anterior: nao redesenha. O ciclo de 5 s redezenhava a aba inteira
+  // a cada resposta e a tela piscava, parecendo que algo estava sendo recarregado.
+  if(mudou||!AV.desenhou)desenharAvulso();
+}
+function erroContas(){AV.contasEstado='erro';desenharAvulso();repetirContasAvulso()}
+function repetirContasAvulso(){
+  if(AV.timerContas)return;
+  if(AV.tentativas>=20)return;
+  if(!window.AvulsoBridge||!window.AvulsoBridge.carregarContas)return;
+  AV.tentativas=(AV.tentativas||0)+1;
+  // Espera cresce um pouco (1,5s ate 4s) para nao martelar a API enquanto ela sobe.
+  const atraso=Math.min(4000,1500+AV.tentativas*250);
+  AV.timerContas=setTimeout(()=>{
+    AV.timerContas=null;
+    if(!window.AvulsoBridge)return;
+    // Se o usuario esta no seletor, nao redesenha a aba: so busca.
+    window.AvulsoBridge.carregarContas();
+  },atraso);
+}
+function midiasRecebidas(lista,msg){
+  let itens=[];try{itens=JSON.parse(lista||'[]')}catch(e){}
+  if(pendente){const a=pendente;
+    const chave=a.tipo==='IMAGEM'?'tarefaImagem':a.tipo==='VIDEO'?'tarefaVideo':a.tipo==='AUDIO'?'tarefaAudio':'tarefaDocumento';
+    const nome=a.tipo==='IMAGEM'?'imagens':a.tipo==='VIDEO'?'videos':a.tipo==='AUDIO'?'audios':'documentos';
+    a[chave]=a[chave]||{legenda:'',visualizacaoUnica:false,comprimir:false};
+    a[chave][nome]=(a[chave][nome]||[]).concat(itens.map(id=>({token:id,legenda:''})));
+    if(itens.length)a.conteudo=a[chave][nome][0].token;
+    pendente=null}
+  if(msg)aviso(msg);
+  desenharAvulso();
+}
+function voltarEditor(){return false}
+function salvar(){}
+function solicitarEditor(){}
+function excluir(){}
+function alternarPerfil(){}
+function prepararNovo(){$('app').replaceChildren();desenharAvulso();return false}
+
+// Chamado no fim de todo render da aba. Idempotente: nunca duplica cartoes.
+function completarAvulso(root){
+  const area=root||$('app');
+  area.querySelectorAll('[data-avulso]').forEach(x=>x.remove());
+  // Ordem da aba: conta, destinatarios, tarefas (desenhadas pelo render), envio.
+  const conta=el('div');conta.dataset.avulso='conta';
+  desenharContaAvulsa(conta);
+  const destinatarios=el('div');destinatarios.dataset.avulso='destinatarios';
+  desenharDestinos(destinatarios);
+  const envio=el('div');envio.dataset.avulso='envio';
+  desenharEnvio(envio);
+  area.insertBefore(conta,area.firstChild);
+  area.insertBefore(destinatarios,conta.nextSibling);
+  area.append(envio);
+}
+// A aba avulsa usa AvulsoBridge; o codigo herdado do editor procura FluxosBridge.
+// Sem este apelido, botoes como "SELECIONAR ARQUIVOS" nao faziam nada.
+function ponteAvulsa(){return window.AvulsoBridge||null}
+(function ligarPonteAvulsa(){
+  if(!window.AvulsoBridge)return;
+  // Nao sobrescreve uma ponte real do editor, se houver.
+  if(window.FluxosBridge===window.AvulsoBridge)return;
+  if(window.FluxosBridge&&window.FluxosBridge!==window.AvulsoBridge)return;
+  try{window.FluxosBridge=window.AvulsoBridge}catch(e){}
+})();
+const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',DOCUMENTO:'Arquivo',
+  ENQUETE:'Enquete',LINK:'Link',LOCALIZACAO:'Localização',APAGAR:'Apagar mensagem',
+  APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID'};
+function resumoTarefa(a){
+  const t=a.tarefaTexto||{};
+  if(a.tipo==='TEXTO')return (a.conteudo||'').slice(0,60);
+  if(a.tipo==='IMAGEM'||a.tipo==='VIDEO'||a.tipo==='AUDIO'||a.tipo==='DOCUMENTO'){
+    const md=a.tarefaImagem||a.tarefaVideo||a.tarefaAudio||a.tarefaDocumento||{};
+    const chave=a.tipo==='IMAGEM'?'imagens':a.tipo==='VIDEO'?'videos':a.tipo==='AUDIO'?'audios':'documentos';
+    const n=Array.isArray(md[chave])&&md[chave].length?md[chave].length:(a.conteudo?1:0);
+    const nome=a.tipo==='IMAGEM'?(n>1?'imagens':'imagem'):a.tipo==='VIDEO'?(n>1?'vídeos':'vídeo'):
+      a.tipo==='AUDIO'?(n>1?'áudios':'áudio'):(n>1?'arquivos':'arquivo');
+    return n?(n+' '+tr(nome)):tr('Nenhuma mídia');
+  }
+  if(a.tipo==='LINK')return (a.conteudo||'').slice(0,60);
+  if(a.tipo==='ENQUETE')return (a.conteudo||'').slice(0,60);
+  if(a.tipo==='LOCALIZACAO')return tr(a.localizacao&&a.localizacao.atual?'Localização atual':'Localização fixa');
+  return (t.mensagem||'').slice(0,60);
+}
+function desenharAvulso(){
+  if(!window.AvulsoBridge)return;
+  const area=$('app');
+  AV.desenhou=true;
+  document.body.classList.add('aba-avulsa');
+  // O render() do editor troca dataset.modo para 'editor' logo depois; comparar
+  // 'avulso' aqui dava sempre diferente e a animacao de entrada rodava a cada
+  // redesenho (a cada 5 s o ciclo de contas), fazendo a tela piscar.
+  if(!AV.animou){
+    AV.animou=true;
+    area.classList.remove('view-enter');
+    void area.offsetWidth;
+    area.classList.add('view-enter')
+  }
+  camposErro=new WeakMap();
+  if(seletor){render();return}
+  // O render() do editor limpa #app e desenha o cartao de Tarefas. Os cartoes
+  // avulsos entram depois e o de destinatarios vai para o topo.
+  render();
+  // Abertura animada: por um instante depois de a aba abrir, todo cartao novo recebe
+  // a animacao de entrada. Passado esse instante (o ciclo de contas redesenha a cada
+  // 5 s) nada mais anima, então a tela nao fica piscando.
+  if(!AV.abriuEm)AV.abriuEm=Date.now();
+  if(Date.now()-AV.abriuEm<1800){
+    Array.prototype.slice.call(area.querySelectorAll('.card')).forEach(function(card,ordem){
+      if(card.classList.contains('avulso-entra'))return;
+      card.classList.add('avulso-entra');
+      card.style.animationDelay=(ordem*0.06)+'s';
+    });
+  }
+}
+desenharAvulso();
+window.AvulsoBridge.carregarContas();
