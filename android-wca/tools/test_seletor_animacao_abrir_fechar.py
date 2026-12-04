@@ -58,7 +58,9 @@ class Saida(unittest.TestCase):
 
     def test_saida_respeita_sem_animacao(self):
         trecho = SELETOR_JS[SELETOR_JS.index("function fecharSeletor"):]
-        trecho = trecho[:1200]
+        # Janela ate o proximo `function` (a de 1200 chars parava antes do `seguir`
+        # depois que o ramo da aba avulsa entrou na funcao).
+        trecho = trecho[:trecho.index("function renderSeletor")]
         self.assertIn("sem-animacao", trecho)
         self.assertIn("if(!esperar){seguir();return}", trecho)
         # getAnimations evita esperar um animationend que o jsdom (e telas sem

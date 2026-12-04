@@ -75,7 +75,13 @@ function adicionar(w, nome) {
   assert(/Salvo/.test(linhas[0].textContent), 'a linha mostra o resultado do contato');
   assert(linhas[1].textContent.includes('Bruno Lima') && /Sem foto/.test(linhas[1].textContent),
     'o contato sem foto tambem aparece');
-  assert(w.document.querySelector('.progresso-pct').textContent === '100%', 'o progresso anda com os contatos');
+  // O Android manda a posicao real ("13/340"): o painel segue esse total, como na
+  // agenda de 340 contatos. Antes aqui se exigia 100% apos 2 de 340, o que so passava
+  // porque o total era inventado pelo que ja tinha chegado.
+  const pct = parseInt(w.document.querySelector('.progresso-pct').textContent, 10);
+  assert(pct > 0 && pct < 100, 'o progresso anda com os contatos (sem travar em 0%)');
+  assert(/Consultando…/.test(w.document.querySelector('.progresso-dialog p').textContent),
+    'o resumo diz que a consulta esta em andamento, nao "Enviando"');
   assert.equal(w.document.querySelectorAll('.progresso-item').length, 1,
     'todos os contatos ficam no MESMO bloco da tarefa (dataset e texto, nao numero)');
   w.close();
@@ -121,6 +127,69 @@ function adicionar(w, nome) {
   assert(enviado, 'a consulta de agenda precisa sair');
   assert.equal(JSON.parse(enviado).acoes[0].conteudo, 'SO_SEM_FOTO',
     'o rótulo do seletor não pode ir para o Android');
+  w.close();
+}
+
+// 8) Obter avatar com contatos/grupos escolhidos: sem número, a lista vai no envio
+//    (antes a tarefa só aceitava um número digitado e o seletor não existia).
+{
+  const w = abrir({permitida: true});
+  enviado = null;
+  w.eval(`AV.fase='';AV.progresso=null;AV.painel=null;AV.resultado=null;
+    atual.etapas[0].acoes=[{tipo:'OBTER_AVATAR',conteudo:'',opcoes:[],
+      avatarSelecionados:['5581999999999@s.whatsapp.net','120363000000000000@g.us']}];desenharAvulso()`);
+  // A consulta tem alvo próprio: o cartão "Quem vai receber" não aparece e o disparo
+  // não pode exigir destinatário.
+  assert(!w.document.querySelector('[data-avulso=destinatarios] .card'),
+    'consulta de avatar não usa a lista de destinatários');
+  [...w.document.querySelectorAll('button')].find(b => /ENVIAR AGORA/.test(b.textContent)).click();
+  assert(enviado, 'a consulta de avatar precisa sair sem número digitado');
+  const acao = JSON.parse(enviado).acoes[0];
+  assert.equal(acao.conteudo, '');
+  assert.deepEqual(acao.alvos, ['5581999999999', '120363000000000000']);
+  assert.equal(JSON.parse(enviado).destinos.length, 0, 'consulta não leva destinatários');
+  assert.equal(w.document.querySelector('.toast'), null);
+  w.close();
+}
+
+// 9) Sem número e sem contatos escolhidos o recado diz o que falta
+{
+  const w = abrir({permitida: true});
+  enviado = null;
+  w.eval(`AV.fase='';AV.painel=null;AV.resultado=null;
+    atual.etapas[0].acoes=[{tipo:'OBTER_AVATAR',conteudo:'',opcoes:[],avatarSelecionados:[]}];desenharAvulso()`);
+  [...w.document.querySelectorAll('button')].find(b => /ENVIAR AGORA/.test(b.textContent)).click();
+  assert(!enviado, 'sem alvo não dispara');
+  assert(/digite o número ou escolha contatos/i.test(w.document.querySelector('.toast').textContent));
+  w.close();
+}
+
+// 10) Vários alvos: uma foto por contato/grupo, com o rótulo certo e o painel chegando a 100%
+{
+  const w = abrir({permitida: true});
+  // A tarefa precisa existir na tela: com a lista vazia o resultado é limpo de propósito.
+  w.eval(`atual.etapas[0].acoes=[{tipo:'OBTER_AVATAR',conteudo:'',opcoes:[],avatarSelecionados:['5581999999999@s.whatsapp.net','120363000000000000@g.us']}];desenharAvulso();
+    AV.tiposPorTarefa={1:'OBTER_AVATAR'};AV.painelOps=0;AV.painelFeitas=0;AV.consultaOps=new Set()`);
+  for (const [nome, estado] of [['5581999999999','processando'], ['5581999999999', 'ok'],
+                                ['120363000000000000', 'processando'], ['120363000000000000', 'ok']])
+    w.eval(`consultaProgresso(1,${JSON.stringify(nome)},${JSON.stringify(estado)})`);
+  assert.equal(w.document.querySelector('.progresso-pct').textContent, '100%',
+    'o progresso precisa terminar em 100% com vários contatos');
+  w.envioConsultas(JSON.stringify({consultas: [
+    {OBTER_AVATAR: JSON.stringify({url:'https://x/1.jpg', local_url:'https://consulta.wca.invalid/aa/1.jpg',
+      local_id:'aa', numero:'5581999999999', tipo:'contato'})},
+    {OBTER_AVATAR: JSON.stringify({url:'', numero:'120363000000000000', tipo:'grupo'})}]}), '[]', 'OBTER_AVATAR');
+  assert.equal(w.document.querySelectorAll('.avatar-item').length, 2, 'uma entrada por alvo');
+  const rotulos = [...w.document.querySelectorAll('.avatar-item small')].map(x => x.textContent);
+  assert(rotulos.some(t => /5581999999999/.test(t)), 'o contato precisa aparecer');
+  // Sem foto o cartao mostra o "?" e o rotulo do alvo (grupo NNN): o usuario precisa
+  // saber QUAL grupo nao tem foto visivel.
+  const cartaoGrupo = [...w.document.querySelectorAll('.avatar-item')]
+    .find(x => /120363000000000000/.test(x.textContent));
+  assert(cartaoGrupo, 'o grupo precisa aparecer no resultado');
+  assert(/grupo/i.test(cartaoGrupo.textContent), 'o cartao do grupo precisa dizer que e grupo');
+  // Com mais de uma foto o resultado fica na tela; abrir sozinho escondia as outras.
+  assert(!w.document.querySelector('.image-view-overlay'), 'não abre a primeira foto sozinho');
   w.close();
 }
 

@@ -11,7 +11,11 @@ function buscarCatalogo(tipo,forcar){
 function catalogoRecebido(id,tipo,json,erro){
   // O id volta da ponte como numero; comparar como texto cobre as duas formas.
   if(!seletor||String(id)!==String(seletor.id)||!seletor.tipos.includes(tipo))return;seletor.carregando[tipo]=false;if(erro)seletor.erros[tipo]=erro;else try{const dados=JSON.parse(json);if(!Array.isArray(dados))throw Error();catalogos[seletor.device+':'+tipo]=dados}catch(e){seletor.erros[tipo]=tr('Não foi possível ler a lista.')}renderSeletor()}
-function fecharSeletor(aplicar){if(!seletor)return;if(aplicar){if(seletor.selecionados.size>seletor.limite){$('status').textContent=tr('Seleção excede o limite.');return}seletor.aplicar([...seletor.selecionados])}const y=seletor.retornoY,avulso=!!seletor.destino;seletor=null;
+function fecharSeletor(aplicar){if(!seletor)return;if(aplicar){if(seletor.selecionados.size>seletor.limite){$('status').textContent=tr('Seleção excede o limite.');return}seletor.aplicar([...seletor.selecionados])}// `avulso` (e nao `destino`) diz que a tela do seletor e o proprio #app da aba: o
+  // seletor da tarefa "Obter avatar" tambem usa a lista da aba, mas nao e overlay.
+  const y=seletor.retornoY,avulso=!!seletor.avulso;
+  if(avulso&&AV.pilhaSeletor&&AV.pilhaSeletor.length)AV.pilhaSeletor.pop();
+  seletor=null;
   // Saida animada: a tela do seletor e o proprio #app, entao marca o cartao e so
   // redesenha quando o keyframe termina (ou na hora, se animacoes estao desligadas).
   // getAnimations() diz que o motor realmente anima; sem ele (ou com animacoes

@@ -231,12 +231,27 @@ function desenharContaAvulsa(box){
   box.append(card);
 }
 
-function abrirSeletorDestinos(){
+/**
+ * Abre a tela de contatos e grupos.
+ * [iniciais]/[aoEscolher] servem a tarefa "Obter avatar", que tem lista propria:
+ * o seletor devolve a escolha para ela em vez de mexer nos destinatarios do envio.
+ */
+function abrirSeletorDestinos(iniciais,aoEscolher){
   if(!AV.dispositivo){aviso(tr('Escolha a conta que envia antes de selecionar contatos.'));return}
-  const s={id:++sequenciaCatalogo,destino:true,device:AV.dispositivo,tipos:['contatos','grupos'],
-    aba:'contatos',selecionados:new Set(destinosFinais().map(d=>d.jid)),limite:100,
+  const escalar=typeof iniciais==='function'&&aoEscolher===undefined;   // chamada antiga: abrirSeletorDestinos()
+  const paraAvatar=Array.isArray(iniciais)?iniciais:(Array.isArray(aoEscolher)?aoEscolher:null);
+  const devolver=escalar?iniciais:(typeof aoEscolher==='function'?aoEscolher:null);
+  // Uma pilha para a tela de contatos: a tarefa "Obter avatar" pode abrir o seletor e o
+  // botao voltar do Android precisa devolver para a aba exatamente como estava.
+  if(!AV.pilhaSeletor)AV.pilhaSeletor=[];
+  AV.pilhaSeletor.push({y:window.scrollY||0});
+  // `avulso:true` diz ao fecharSeletor que esta tela e o proprio #app da aba (nao um
+  // overlay do editor); sem isso ele chamava trocarTela() e a aba piscava ao concluir.
+  const s={id:++sequenciaCatalogo,destino:true,avulso:true,device:AV.dispositivo,tipos:['contatos','grupos'],
+    aba:'contatos',selecionados:new Set(paraAvatar?paraAvatar:destinosFinais().map(d=>d.jid)),limite:100,
     consulta:'',erros:{},carregando:{},mostrados:100};
   s.aplicar=(jids)=>{
+    if(paraAvatar){if(devolver)devolver([...jids]);return}
     // Mantém os avulsos digitados e troca só o que veio do catálogo.
     const avulsos=AV.destinos.filter(j=>!rotuloDestino(j));
     AV.escolhidos=[...jids];
@@ -436,10 +451,17 @@ function enviarTudo(){
   const semDestino=TIPOS_SEM_DESTINO;
   // Consulta (031/029/030) tambem nao usa destinatario: roda uma vez e mostra o resultado.
   const consulta=TIPOS_CONSULTA;
+  // Avatar sem numero digitado consulta os contatos/grupos escolhidos: a consulta
+  // tem alvo proprio e nao usa a lista de destinatarios de envio.
   const soConsulta=acoes.every(function(a){return consulta.indexOf(a.tipo)>=0});
   if(acoes.some(function(a){return consulta.indexOf(a.tipo)>=0})&&!soConsulta){
     aviso(tr('Consulta não se mistura com tarefas de envio.'),'erro');return}
   if(soConsulta&&acoes.length>1){aviso(tr('Deixe só uma consulta por vez.'),'erro');return}
+  // Avatar: numero digitado OU contatos/grupos escolhidos. Sem nenhum dos dois nao ha
+  // o que consultar; o recado diz exatamente o que falta em vez de um erro generico.
+  if(soConsulta&&acoes[0]&&acoes[0].tipo==='OBTER_AVATAR'
+     &&!String(acoes[0].conteudo||'').trim()&&!(acoes[0].avatarSelecionados||acoes[0].alvos||[]).length){
+    aviso(tr('Obter avatar: digite o número ou escolha contatos e grupos.'),'erro');return}
   const soNoStatus=acoes.every(function(a){return semDestino.indexOf(a.tipo)>=0});
   if(!soConsulta&&!soNoStatus&&!destinos.length){aviso(tr('Adicione pelo menos um destinatário.'),'erro');return}
   // Apagar status nao depende de destinatario e pode conviver com outras tarefas:
@@ -457,6 +479,9 @@ function enviarTudo(){
         if(x.tipo==='ADICIONAR_AVATAR_AGENDA')
           return {...x,conteudo:String(x.conteudo||'').toUpperCase().indexOf('SO_SEM_FOTO')>=0?'SO_SEM_FOTO':''};
         if(x.tipo==='REMOVER_AVATAR_AGENDA')return {...x,conteudo:'ok'};
+        // 031 com contatos/grupos escolhidos vem sem numero: a checagem de conteudo do
+        // editor nao se aplica (a consulta tem alvo proprio, validado acima).
+        if(x.tipo==='OBTER_AVATAR'&&!String(x.conteudo||'').trim())return {...x,conteudo:'0000000000'};
         return x;
       })}}),
       gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}]})
@@ -468,12 +493,23 @@ function enviarTudo(){
     destinos:destinos,
     acao:paraAcaoAvulsa(a),
     acoes:acoes.map(paraAcaoAvulsa)};
-  AV.fase='enviando';AV.progresso=el('p',tr('Preparando…'),'muted');AV.resultado=null;desenharAvulso();
+  // Consulta nao "prepara" nada: mostra o painel com o painel em "Consultando…".
+  const soConsultaAntes=acoes.every(function(x){return TIPOS_CONSULTA.indexOf(x.tipo)>=0});
+  AV.fase='enviando';AV.progresso=soConsultaAntes?null:el('p',tr('Preparando…'),'muted');AV.resultado=null;desenharAvulso();
   // Consulta/agenda nao tem destinatario para listar: a janela ja nasce com o bloco da
   // tarefa, senao ficava em 0% com "Enviando..." e o usuario nao via nada acontecer.
+  AV.emConsulta=soConsulta;
   if(soConsulta){
-    AV.painelOps=0;AV.painelFeitas=0;AV.tiposPorTarefa={1:a.tipo};
-    painelEnvio();blocoTarefa(1,1,a.tipo);
+    // O disparo zera tudo: o mesmo indice de tarefa repetido nao passava pelo guarda
+    // do consultaProgresso e o painel novo ja abria com as operacoes da consulta velha.
+    AV.painelOps=0;AV.painelFeitas=0;AV.painelFalhou=false;
+    AV.consultaOps=new Set();AV.consultaProgresso=null;AV.tipoConsulta=a.tipo;AV.tiposPorTarefa={1:a.tipo};
+    painelEnvio();
+    // Reaproveita o bloco se a janela ficou aberta de uma consulta anterior, mas
+    // descarta as linhas antigas para nao herdar "Encontrado" do disparo passado.
+    const bloco=blocoTarefa('consulta',1,a.tipo);
+    const ops=bloco.querySelector('.progresso-ops');if(ops)ops.replaceChildren();
+    const estado=bloco.querySelector('.progresso-estado');if(estado)estado.textContent=tr('Aguardando');
     if(AV.painelResumo)AV.painelResumo.textContent=tr('Consultando…');
   }
   // Todo envio fica guardado: o botao TAREFAS SALVAS recarrega tudo pronto.
@@ -500,7 +536,13 @@ function paraAcaoAvulsa(a){
     conteudo=bruto.indexOf('SO_SEM_FOTO')>=0||bruto.indexOf('SEM FOTO')>=0?'SO_SEM_FOTO':'';}
 
   if(a.tipo==='REMOVER_AVATAR_AGENDA')conteudo='';
-  return {tipo:a.tipo,conteudo:conteudo,opcoes:a.opcoes||[],legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
+  // Obter avatar (031): o numero digitado e opcional. Com contatos/grupos escolhidos,
+  // a lista vai no envio e o Android consulta cada um (contato ou grupo).
+  // avatarSelecionados e o campo da tela; alvos e o mesmo dado quando a tarefa veio
+  // de um perfil salvo. Sem os dois, o envio da aba perdia a lista escolhida.
+  const escolhidos=a.avatarSelecionados||a.alvos||[];
+  const alvos=a.tipo==='OBTER_AVATAR'?[...new Set([String(conteudo||''),...escolhidos.map(j=>String(j).replace(/@.*$/,''))])].filter(Boolean):[];
+  return {tipo:a.tipo,conteudo:conteudo,opcoes:a.opcoes||[],alvos:alvos,legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
     visualizacaoUnica:!!(a.tarefaImagem||a.tarefaVideo||{}).visualizacaoUnica,comprimir:!!(a.tarefaImagem||a.tarefaVideo||{}).comprimir,
     encaminhada:!!t.encaminhada,duracao:Number(t.duracao)||0,digitando:Number(t.digitando)||0,encerramentoMinutos:Number(a.encerramentoMinutos)||0,
     localizacao:a.localizacao?{atual:!!a.localizacao.atual,latitude:String(a.localizacao.latitude||'').replace(',','.'),longitude:String(a.localizacao.longitude||'').replace(',','.')}:{atual:false},
@@ -532,10 +574,13 @@ function painelEnvio(){
 }
 function progressoAtualizar(){
   const total=AV.painelOps||1,feitas=AV.painelFeitas||0;
-  const pct=Math.min(100,Math.floor(feitas*100/total));
+  let pct=Math.min(100,Math.floor(feitas*100/total));
+  // 2 de 340 contatos da 0% no chao da divisao e o painel parecia travado, que era
+  // justamente a queixa. Um alvo ja concluido conta como 1%.
+  if(feitas>0&&pct===0)pct=1;
   AV.painelBarra.style.width=pct+'%';AV.painelPct.textContent=pct+'%';
   if(feitas>=total)AV.painelResumo.textContent=tr(AV.painelFalhou?'Concluído com pendências':'Concluído');
-  else AV.painelResumo.textContent=tr('Enviando…')+' '+feitas+'/'+total;
+  else AV.painelResumo.textContent=tr(AV.emConsulta?'Consultando…':'Enviando…')+' '+feitas+'/'+total;
 }
 function blocoTarefa(chave,indice,tipo){
   painelEnvio();
@@ -574,29 +619,74 @@ function envioFase(i,fase,tarefa,chave){
  * formato: indice|total|nome|estado  (estado: processando|ok|sem_foto|pulou|falhou)
  */
 function consultaProgresso(tarefa,nome,estado){
-  const bloco=blocoTarefa(1,tarefa||1);
+  // O Android manda "pos/total · alvo" (ex.: "2/3 · 55819..."). O total vem do proprio
+  // Android, entao o percentual nasce certo em vez de crescer so com o que ja chegou.
+  let posicao=0,total=0,alvo=String(nome||'');
+  const partes=/^(\d+)\/(\d+) · (.*)$/.exec(alvo);
+  if(partes){posicao=Number(partes[1]);total=Number(partes[2]);alvo=partes[3]}
+  // consultaProgresso so roda nas consultas: o resumo do painel e "Consultando…", nunca
+  // "Enviando…" (some quando o disparo nao passou por enviarTudo, ex. teste ou retomada).
+  AV.emConsulta=true;
+  // Cada consulta zera a contagem: sem isto, os contatos da consulta ANTERIOR ficavam
+  // no Set e o painel novo ja nascia com operacoes que ninguem ia fazer.
+  if(!AV.consultaOps||AV.consultaProgresso!=tarefa){AV.consultaOps=new Set();AV.consultaProgresso=tarefa}
+  // Mesma chave que o envioFase('consulta') do Android usa. Com a chave 1 aqui, a
+  // fase criava um bloco e os contatos criavam OUTRO: dois blocos e progresso em 0%.
+  const bloco=blocoTarefa('consulta',tarefa||1,AV.tipoConsulta);
+  // A primeira mensagem e so a FASE: guarda o nome para o painel nao ficar em 0%.
+  if(AV.painelPct&&AV.painelPct.textContent==='0%'){
+    if(AV.painelResumo)AV.painelResumo.textContent=tr('Consultando…');
+  }
+  const avatar=AV.tipoConsulta==='OBTER_AVATAR'
+    ||(AV.tiposPorTarefa&&AV.tiposPorTarefa[1]==='OBTER_AVATAR');
   bloco.querySelector('.progresso-estado').textContent=
-    estado==='processando'?tr('Consultando…'):estado==='ok'?tr('Foto salva'):estado==='pulou'?tr('Já tinha foto'):estado==='falhou'?tr('Falhou'):tr('Sem foto');
+    estado==='processando'?tr('Consultando…'):estado==='ok'?tr(avatar?'Foto encontrada':'Foto salva'):estado==='pulou'?tr('Já tinha foto'):estado==='falhou'?tr('Falhou'):tr('Sem foto');
   const ops=bloco.querySelector('.progresso-ops');
+  // Consulta de avatar com varios contatos: o Android nao manda "quantos" no inicio,
+  // entao o total do painel e o numero de ALVOS DISTINTOS ja vistos. Antes o total
+  // ficava preso em 1 e o progresso ficava em 0% mesmo com tudo concluido.
+  if(!AV.consultaOps)AV.consultaOps=new Set();
+  // O Android refaz a posicao 1..N a cada disparo: quando a posicao volta para 1, o
+  // total recomeca do zero para o percentual seguir o disparo novo.
+  // `consultaProgresso` chega como 12/340, 13/340…; so a posicao 1 abre um disparo novo.
+  if(posicao>1&&total>0&&total===AV.consultaTotal){
+    if(total!==AV.painelOps)AV.painelOps=total;
+    progressoAtualizar()
+  }else if(total>0&&(posicao<=1||total!==AV.consultaTotal)){
+    AV.painelOps=total;AV.consultaTotal=total;
+    if(posicao<=1){AV.painelFeitas=0;AV.consultaOps=new Set()}
+    progressoAtualizar()
+  }
+  if(alvo&&!AV.consultaOps.has(alvo)){AV.consultaOps.add(alvo);progressoAtualizar()}
   // O Android manda "processando" e depois o resultado do MESMO contato: a segunda
   // mensagem completa a linha aberta em vez de criar outra.
-  const aberta=[...ops.children].find(x=>x.dataset.contato===nome&&!x.classList.contains('done')&&!x.classList.contains('failed'));
+  const aberta=[...ops.children].find(x=>x.dataset.contato===alvo&&!x.classList.contains('done')&&!x.classList.contains('failed'));
   let linha=aberta;
   if(!linha){
     const id='c|'+(AV.consultaSeq=(AV.consultaSeq||0)+1);
-    linha=el('div',undefined,'progresso-op');linha.dataset.id=id;linha.dataset.contato=nome;
+    linha=el('div',undefined,'progresso-op');linha.dataset.id=id;linha.dataset.contato=alvo;
+    if(posicao)linha.dataset.posicao=String(posicao);
   } else {
     linha.className='progresso-op';
     linha.replaceChildren();
   }
-  const alvo=el('span',(nome||tr('Contato')),'progresso-alvo');
-  const res=el('span',tr(estado==='processando'?'Consultando…':estado==='ok'?'Salvo':estado==='pulou'?'Pulado':estado==='falhou'?'Falhou':'Sem foto'),'progresso-res');
-  linha.append(alvo,res);
+  // Nome do catalogo quando a conta ja conhece o contato; senao o JID/numero.
+  const rotulo=(alvo&&typeof rotuloDestino==='function'&&rotuloDestino(alvo))||alvo||tr('Contato');
+  const nomeLinha=el('span',rotulo,'progresso-alvo');
+  if(alvo)nomeLinha.title=alvo;
+  // 031 nao grava nada: "ok" no avatar significa foto ENCONTRADA (o rotulo "Salvo" era
+  // da agenda e confundia o resultado da consulta).
+  const ehAvatar=AV.tipoConsulta==='OBTER_AVATAR'
+    ||(AV.tiposPorTarefa&&AV.tiposPorTarefa[1]==='OBTER_AVATAR');
+  const res=el('span',tr(estado==='processando'?'Consultando…':estado==='ok'?(ehAvatar?'Encontrado':'Salvo'):estado==='pulou'?'Pulado':estado==='falhou'?'Falhou':'Sem foto'),'progresso-res');
+  linha.append(nomeLinha,res);
   if(!aberta)ops.append(linha);
   if(estado==='ok')linha.classList.add('done');
   else if(estado==='falhou'){linha.classList.add('failed');AV.painelFalhou=true}
   else if(estado!=='processando')linha.classList.add('done');
-  if(estado!=='processando'){AV.painelFeitas=(AV.painelFeitas||0)+1;if(!aberta)AV.painelOps=(AV.painelOps||0)+1;progressoAtualizar()}
+  // O total de operacoes e o numero de alvos distintos (o Set acima); somar +1 aqui
+  // de novo contava o mesmo contato duas vezes e o percentual nunca fechava.
+  if(estado!=='processando'){AV.painelFeitas=(AV.painelFeitas||0)+1;AV.painelOps=Math.max(AV.painelOps||0,AV.consultaOps.size);progressoAtualizar()}
   if(typeof linha.scrollIntoView==='function')linha.scrollIntoView({block:'nearest'});
 }
 function envioOperacao(chave,tarefa,destino,pos,quantos,tipo){
@@ -671,6 +761,16 @@ function resumoConsulta(tipo,bruto){
   let dados=null;try{dados=JSON.parse(bruto)}catch(e){}
   if(!dados||typeof dados!=='object')return {texto:String(bruto||'').slice(0,400)};
   if(tipo==='OBTER_AVATAR'){
+    // Vários contatos/grupos: a lista vem em {avatares:[...]}.
+    if(Array.isArray(dados.avatares)){
+      const lista=dados.avatares.map(d=>{
+        const url=String(d.url||'');
+        return {url:url,local:String(d.local_url||''),id:String(d.local_id||''),arquivo:String(d.arquivo||''),
+          numero:String(d.numero||''),tipo:String(d.tipo||''),alvo:String(d.alvo||'')};
+      });
+      const comFoto=lista.filter(x=>x.url).length;
+      return {extra:lista,texto:comFoto+'/'+lista.length+' '+tr('fotos encontradas.')};
+    }
     const url=String(dados.url||'');
     // local_url e a foto ja baixada pelo app (consulta.wca.invalid). O WebView nao
     // alcanca a API em 127.0.0.1: sem ela a foto nao aparecia de jeito nenhum.
@@ -678,7 +778,11 @@ function resumoConsulta(tipo,bruto){
     const id=String(dados.local_id||'');
     const arquivo=String(dados.arquivo||'');
     const numero=String(dados.numero||'');
-    return {url:url,local:local,id:id,arquivo:arquivo,numero:numero,
+    // tipo diz se o alvo e contato ou grupo (o Android manda nas consultas por lista).
+    const tipoAlvo=String(dados.tipo||'');
+    // alvo e o JID completo (contato ou grupo): com ele a tela acha o NOME no catalogo.
+    const alvo=String(dados.alvo||'');
+    return {url:url,local:local,id:id,arquivo:arquivo,numero:numero,tipo:tipoAlvo,alvo:alvo,
       texto:url?(arquivo?tr('Foto salva em ')+arquivo:tr('Foto encontrada.')):tr('Este número não tem foto visível.')};
   }
   if(tipo==='ADICIONAR_AVATAR_AGENDA'){
@@ -699,6 +803,7 @@ function envioConsultas(json,falhas,tipoUnico){
   AV.fase='';let lista=[];try{lista=JSON.parse(falhas||'[]')}catch(e){}
   let consultas=[];try{consultas=JSON.parse(json||'{}').consultas||[]}catch(e){}
   if(AV.painelResumo)AV.painelResumo.textContent=tr(lista.length?'Consulta com falhas':'Consulta concluída');
+  AV.emConsulta=false;
   AV.rotuloAtual='';
   const card=el('div',undefined,'card');
   card.append(el('h2',tr('Resultado da consulta')));
@@ -708,8 +813,13 @@ function envioConsultas(json,falhas,tipoUnico){
     Object.keys(c).forEach(tipo=>{
       const r=resumoConsulta(tipo,c[tipo]);
       if(tipo==='OBTER_AVATAR'){
-        const foto=r.local||r.url;   // local primeiro: o WebView nao abre 127.0.0.1
-        avatares.push({numero:r.numero||'',url:foto,remota:r.url||'',local:r.local||'',id:r.id||'',arquivo:r.arquivo||''});
+        // Um alvo devolve uma foto; varios devolvem {avatares:[...]}. Antes so o
+        // primeiro formato aparecia e os contatos escolhidos ficavam invisiveis.
+        const lista=Array.isArray(r.extra)?r.extra:[r];
+        lista.forEach(um=>{
+          const foto=um.local||um.url;   // local primeiro: o WebView nao abre 127.0.0.1
+          avatares.push({numero:um.numero||'',alvo:um.alvo||'',url:foto,remota:um.url||'',local:um.local||'',id:um.id||'',arquivo:um.arquivo||'',tipo:um.tipo||''});
+        });
         return
       }
       // Agenda nao tem foto para ver: uma linha por resultado basta.
@@ -735,7 +845,14 @@ function envioConsultas(json,falhas,tipoUnico){
         vazio.append(el('b','?'),el('small','sem foto'));
         foto.append(vazio);
       }
-      foto.append(el('small',av.url?av.numero:tr('sem foto visível')));
+      // O rotulo embaixo da foto e sempre o alvo (contato ou grupo). O circulo com
+      // "?" ja diz que nao ha foto; trocar o rotulo por "sem foto visivel" escondia
+      // QUAL contato/grupo falhou quando a consulta tinha varios.
+      const nomeAlvo=(av.alvo&&typeof rotuloDestino==='function')?rotuloDestino(av.alvo):'';
+      const rotuloAlvo=nomeAlvo||(av.tipo==='grupo'?tr('grupo')+' '+av.numero:av.numero);
+      const legenda=el('small',rotuloAlvo||tr('sem foto visível'));
+      if(av.alvo)legenda.title=av.alvo;
+      foto.append(legenda);
       linha.append(foto);
       avisos.push(tr('Avatar')+(av.numero?' '+av.numero:'')+': '+(av.url?tr('foto encontrada.'):tr('sem foto visível.')));
     });
@@ -745,9 +862,11 @@ function envioConsultas(json,falhas,tipoUnico){
   }
   if(!consultas.length&&!lista.length)card.append(el('p',tr('A consulta não devolveu dados.'),'muted'));
   AV.progresso=null;AV.resultado=card;desenharAvulso();
-  // Sem foto nao ha o que ver: abre so quando alguma consulta trouxe imagem.
+  // Sem foto nao ha o que ver: abre so quando alguma consulta trouxe imagem. Uma
+  // consulta com VARIOS contatos nao abre a primeira foto sozinha: o resultado fica
+  // na tela (uma foto por contato) e o usuario toca na que quiser ver grande.
   const comFoto=avatares.filter(av=>av.url);
-  if(comFoto.length)abrirAvatar(comFoto[0]);
+  if(avatares.length===1&&comFoto.length===1)abrirAvatar(comFoto[0]);
   if(lista.length)toast(tr('Consulta falhou: ')+lista[0].erro,'erro');
   else if(avisos.length)toast(avisos.join(' · '),'ok');
 }
@@ -938,7 +1057,10 @@ function resumoTarefa(a){
   if(a.tipo==='LINK')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='ENQUETE')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='LOCALIZACAO')return tr(a.localizacao&&a.localizacao.atual?'Localização atual':'Localização fixa');
-  if(a.tipo==='OBTER_AVATAR')return (a.conteudo||'').slice(0,40);
+  if(a.tipo==='OBTER_AVATAR'){
+    const quantos=(a.avatarSelecionados||a.alvos||[]).length;
+    if(a.conteudo)return (a.conteudo||'').slice(0,40)+(quantos?' + '+quantos:'');
+    return quantos?quantos+' '+tr(quantos===1?'contato ou grupo':'contatos ou grupos'):tr('Escolha o número ou os contatos');}
   if(a.tipo==='ADICIONAR_AVATAR_AGENDA')return tr(a.conteudo==='SO_SEM_FOTO'?'Só os contatos sem foto':'Todos os contatos');
   if(a.tipo==='REMOVER_AVATAR_AGENDA')return tr('Apaga as fotos da agenda');
   return (t.mensagem||'').slice(0,60);
