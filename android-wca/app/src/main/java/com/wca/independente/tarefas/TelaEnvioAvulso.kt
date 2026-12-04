@@ -185,10 +185,17 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     check(acoes.size <= 30) { "Tarefas demais." }
                     // Tarefas que nao vao para uma conversa (publicar status, apagar status)
                     // nao precisam de destinatario: se so houver elas, a lista pode vir vazia
-                    // e a volta unica usa status@broadcast.
+                    // e a volta unica usa o proprio numero da conta.
                     val publica=acoes.all { it.publicaStatus() ||
                         it.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS || it.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS_ID }
                     val destinos=pedido.optJSONArray("destinos") ?: JSONArray()
+                    // Sem destinatario (so status) a volta e uma e o alvo e o proprio numero da
+                    // conta escolhida. Antes vinha "status@broadcast", que nao e numero nem
+                    // grupo: o Destinatario recusava com "Destinatário inválido" e NENHUM
+                    // status saia. O ExecutorAvulso troca o chat por status@broadcast sozinho.
+                    val numero = conta.substringBefore('@').substringBefore(':')
+                    check(numero.matches(Regex("[0-9]{5,20}"))) { "Conta sem número para publicar o status." }
+                    val vazio = ExecucaoTarefas.Destinatario(numero,"Status")
                     val porDestino=if (publica) maxOf(destinos.length(),1) else destinos.length()
                     total=porDestino * acoes.size
                     check(destinos.length() in 0..ExecucaoTarefas.MAX_DESTINATARIOS) { "Informe no máximo ${ExecucaoTarefas.MAX_DESTINATARIOS} destinatários." }
@@ -198,7 +205,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     for (i in 0 until quantasVoltas) {
                         if (encerrada) break
                         val d=if (destinos.length()==0) null else destinos.getJSONObject(i)
-                        val destino=if (d==null) ExecucaoTarefas.Destinatario("status@broadcast","Status")
+                        val destino=if (d==null) vazio
                                      else ExecucaoTarefas.Destinatario(d.getString("jid"), d.optString("rotulo",""))
                         val nome=(if(destino.rotulo.isBlank()) destino.jid else destino.rotulo) as String
                         for ((indice, acao) in acoes.withIndex()) {

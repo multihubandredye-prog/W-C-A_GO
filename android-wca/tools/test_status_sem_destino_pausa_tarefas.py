@@ -41,6 +41,41 @@ class StatusSemDestinatario(unittest.TestCase):
         self.assertNotIn("Apagar não combina", TELA)
 
 
+class DestinoDoStatus(unittest.TestCase):
+    """Regressão do "Destinatário inválido: status@broadcast" (print de 03/12 23:46).
+
+    Sem destinatários a tela montava Destinatario("status@broadcast"), que não é
+    número nem grupo, e requireJid recusava ANTES de qualquer envio.
+    """
+
+    def test_status_sem_destinatario_usa_o_numero_da_conta(self):
+        trecho = TELA[TELA.index("val vazio ="):]
+        trecho = trecho[:200]
+        self.assertIn("ExecucaoTarefas.Destinatario(numero", trecho)
+        self.assertNotIn("status@broadcast", trecho)
+
+    def test_numero_da_conta_e_limpo_e_conferido(self):
+        trecho = TELA[TELA.index("val numero = conta"):]
+        trecho = trecho[:260]
+        self.assertIn("substringBefore('@')", trecho)
+        self.assertIn("[0-9]{5,20}", trecho)
+
+    def test_alvo_vazio_e_reaproveitado_na_volta(self):
+        trecho = TELA[TELA.index("val destino=if (d==null) vazio"):]
+        self.assertIn("if (d==null) vazio", trecho[:200])
+
+    def test_executor_ainda_troca_o_chat_para_status(self):
+        executor = (TAREFAS / "ExecutorAvulso.kt").read_text(encoding="utf-8")
+        self.assertIn('if (acao.publicaStatus()) "status@broadcast" else', executor)
+
+    def test_requirejid_continua_recusando_status_broadcast(self):
+        execucao = (TAREFAS / "ExecucaoTarefas.java").read_text(encoding="utf-8")
+        trecho = execucao[execucao.index("public static void requireJid"):]
+        trecho = trecho[:400]
+        self.assertIn('"Destinatário inválido: " + jid', trecho)
+        self.assertNotIn("status@broadcast", trecho)
+
+
 class PausaEntreTarefas(unittest.TestCase):
     def test_campo_na_secao_de_envio(self):
         self.assertIn("Intervalo entre tarefas (segundos)", EXTRA)

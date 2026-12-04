@@ -113,7 +113,15 @@ function desenharDestinos(box){
   const escolher=button(finais.length?tr('ALTERAR SELEÇÃO'):tr('ESCOLHER CONTATOS E GRUPOS'),()=>abrirSeletorDestinos(),'primary');
   if(!pronta)escolher.disabled=true;
   card.append(escolher);
-  card.append(el('p',tr('De 1 a 100 destinatários por envio.'),'muted'));
+  // Com tarefa so de status a lista nao e usada: avisar antes da lista de destinatarios
+  // evita o "De 1 a 100" brigando com "Serão 0 destinatários" logo abaixo.
+  const acoesAgora=(atual.etapas[0].acoes||[]);
+  const soNoStatusAgora=acoesAgora.length>0&&acoesAgora.every(function(a){
+    return ['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID'].indexOf(a.tipo)>=0;
+  });
+  card.append(el('p',soNoStatusAgora
+    ? tr('Suas tarefas são de status: ele vai para os contatos do próprio número, sem usar esta lista.')
+    : tr('Até 100 destinatários por envio.'),'muted'));
   // Avulsos: um número ou JID que não está na agenda. Fica discreto para não virar mural.
   const detalhe=el('details');
   detalhe.append(el('summary',tr('Número ou grupo avulso')));
