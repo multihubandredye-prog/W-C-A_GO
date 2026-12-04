@@ -226,11 +226,6 @@ class MainActivity : Activity() {
         conteudo.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (90 * resources.displayMetrics.density).toInt()).apply {
             topMargin = (20 * resources.displayMetrics.density).toInt(); bottomMargin = (12 * resources.displayMetrics.density).toInt()
         })
-        /** Toque numa aba: a fileira cai em dominó e a tela abre/marca a escolhida. */
-        fun toqueDaAba(index: Int) {
-            if (index in 0..4) abas.toque(index)
-            showTab(index)
-        }
         fun showTab(index: Int) {
             require(index in 0..4)
             if (index == 4) { abrirRecebimentos(); return }
@@ -255,6 +250,11 @@ class MainActivity : Activity() {
             if (index in 0..2) abaPrincipal = index
             abas.definirAtiva(abaPrincipal, repetir = false)
             if (index == 1 && ::conexoes.isInitialized) conexoes.atualizar(false)
+        }
+        /** Toque numa aba: a fileira cai em dominó e a tela abre/marca a escolhida. */
+        fun toqueDaAba(index: Int) {
+            if (index in 0..4) abas.toque(index)
+            showTab(index)
         }
         selecionarAba = { showTab(it) }; trocarAba = { showTab(if(it) 1 else 0) }
         abas.definirAtiva(0)
@@ -809,6 +809,9 @@ class MainActivity : Activity() {
         if (::infoAparelho.isInitialized) infoAparelho.atualizar()
         if (tabConexoes && apiOnlineReported && ::conexoes.isInitialized) conexoes.atualizar(true)
         if (::premium.isInitialized) premium.atualizarAutomatico()
+        // Voltou para a tela: as abas passam o dominó de novo, da direita para a esquerda.
+        animacaoAbas?.repousar()
+        animacaoAbas?.onda(daDireita = true)
         if (::pedidoPremiumHome.isInitialized) pedidoPremiumHome.atualizar()
     }
     private fun abrirRecebimentos() {
@@ -1034,11 +1037,6 @@ class MainActivity : Activity() {
 
     override fun onPause() { telaVisivel = false; telaEnvios?.pausar(); telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); if (::overlay.isInitialized) pararAviso(); super.onPause() }
     /** Volta do segundo plano: as abas passam o dominó de novo, da direita para a esquerda. */
-    override fun onResume() {
-        super.onResume()
-        animacaoAbas?.repousar()
-        animacaoAbas?.onda(daDireita = true)
-    }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("recebimentos_abertos", dialogoReceiver?.isShowing == true || restaurarRecebimentos)
         super.onSaveInstanceState(outState)
