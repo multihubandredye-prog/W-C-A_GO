@@ -20,6 +20,9 @@ public final class ExecucaoTarefas {
         /** Tarefas da referencia que nao enviam mensagem: foto do numero e fotos da agenda. */
         OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA }
 
+    /** Limite de contatos/grupos numa consulta de avatar (a lista da aba aceita 100). */
+    public static final int MAX_ALVOS_AVATAR = 100;
+
     /** Um destinatário: número, LID ou grupo, já normalizado pelo catálogo. */
     public static final class Destinatario {
         public final String jid, rotulo;
@@ -43,6 +46,11 @@ public final class ExecucaoTarefas {
         /** Várias mídias na MESMA tarefa (a galeria da aba avulsa); vazio usa só o conteudo. */
         public final List<String> midias;
         public final List<String> legendas;
+        /**
+         * 031 com contatos/grupos escolhidos: cada alvo e um JID (numero, @lid ou
+         * grupo). Vazio consulta so o numero digitado em conteudo.
+         */
+        public final List<String> alvos;
 
         public Acao(Tipo tipo, String conteudo, List<String> opcoes, String legenda, boolean visualizacaoUnica,
                     boolean comprimir, boolean encaminhada, int duracaoSegundos, int digitandoSegundos,
@@ -56,6 +64,15 @@ public final class ExecucaoTarefas {
                     boolean comprimir, boolean encaminhada, int duracaoSegundos, int digitandoSegundos,
                     int encerramentoMinutos, boolean localizacaoAtual, String latitude, String longitude, String statusId,
                     List<String> midias, List<String> legendas) {
+            this(tipo, conteudo, opcoes, legenda, visualizacaoUnica, comprimir, encaminhada, duracaoSegundos,
+                 digitandoSegundos, encerramentoMinutos, localizacaoAtual, latitude, longitude, statusId,
+                 midias, legendas, List.of());
+        }
+
+        public Acao(Tipo tipo, String conteudo, List<String> opcoes, String legenda, boolean visualizacaoUnica,
+                    boolean comprimir, boolean encaminhada, int duracaoSegundos, int digitandoSegundos,
+                    int encerramentoMinutos, boolean localizacaoAtual, String latitude, String longitude, String statusId,
+                    List<String> midias, List<String> legendas, List<String> alvos) {
             this.tipo = Objects.requireNonNull(tipo);
             this.conteudo = conteudo == null ? "" : conteudo;
             this.opcoes = Collections.unmodifiableList(new ArrayList<>(opcoes == null ? List.of() : opcoes));
@@ -71,6 +88,7 @@ public final class ExecucaoTarefas {
             this.statusId = statusId == null ? "" : statusId;
             this.midias = Collections.unmodifiableList(new ArrayList<>(midias == null ? List.of() : midias));
             this.legendas = Collections.unmodifiableList(new ArrayList<>(legendas == null ? List.of() : legendas));
+            this.alvos = Collections.unmodifiableList(new ArrayList<>(alvos == null ? List.of() : alvos));
             if (this.midias.size() > 30) throw new IllegalArgumentException("Mídias demais");
             if (this.legendas.size() > this.midias.size()) throw new IllegalArgumentException("Legendas demais");
             for (String m : this.midias) if (m == null || !m.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Mídia inválida");
@@ -143,7 +161,11 @@ public final class ExecucaoTarefas {
                 // o construtor caia no default e recusava tudo com "Tipo não suportado" —
                 // o mesmo erro que aparecia ao salvar e ao disparar a consulta.
                 case OBTER_AVATAR:
-                    if (!this.conteudo.matches("[0-9]{5,20}")) throw new IllegalArgumentException("Número do avatar inválido");
+                    // 031: o numero e opcional quando a tarefa traz contatos/grupos escolhidos.
+                    if (!this.conteudo.isEmpty() && !this.conteudo.matches("[0-9]{5,20}")) throw new IllegalArgumentException("Número do avatar inválido");
+                    for (String alvo : this.alvos) requireJid(alvo);
+                    if (this.conteudo.isEmpty() && this.alvos.isEmpty()) throw new IllegalArgumentException("Informe o número ou escolha contatos e grupos do avatar");
+                    if (this.alvos.size() > MAX_ALVOS_AVATAR) throw new IllegalArgumentException("Contatos demais para o avatar");
                     break;
                 case ADICIONAR_AVATAR_AGENDA:
                     if (!this.conteudo.isEmpty() && !this.conteudo.equals("SO_SEM_FOTO")) throw new IllegalArgumentException("Modo da agenda inválido");

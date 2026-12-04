@@ -57,7 +57,9 @@ object ExecutorAvulso {
              else MotorFluxo.TarefaLocalizacao.fixa(acao.latitude, acao.longitude)) else null
         // Avatar e agenda nao enviam nada: vao direto para DespachanteFluxos.consultar.
         if (acao.consulta()) {
-            return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, null, "", null, 0, null, null)
+            // 031 pode trazer contatos/grupos escolhidos: a lista vai junto para o
+            // Despachante consultar cada um (numero, LID ou grupo).
+            return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, null, "", null, 0, null, null, acao.alvos)
         }
         // O MotorFluxo so aceita tarefaTexto em TEXTO e em midia. LINK e LOCALIZACAO
         // vao sem ela: localizacao nem tem mensagem (e o texto sairia como "tarefa de
@@ -116,11 +118,15 @@ object ExecutorAvulso {
         val legendasJson = json.optJSONArray("legendas") ?: JSONArray()
         require(legendasJson.length()<=30) { "Muitas legendas." }
         val legendas = (0 until legendasJson.length()).map { require(legendasJson.opt(it) is String); legendasJson.getString(it) }
+        // 031: contatos/grupos escolhidos na tela. Cada JID e validado no ExecucaoTarefas.
+        val alvosJson = json.optJSONArray("alvos") ?: JSONArray()
+        require(alvosJson.length()<=ExecucaoTarefas.MAX_ALVOS_AVATAR) { "Contatos demais para o avatar." }
+        val alvos = (0 until alvosJson.length()).map { require(alvosJson.opt(it) is String); alvosJson.getString(it) }
         return ExecucaoTarefas.Acao(tipo, texto("conteudo",5000), lista, texto("legenda",5000),
             json.optBoolean("visualizacaoUnica",false), json.optBoolean("comprimir",false), json.optBoolean("encaminhada",false),
             inteiro("duracao"), inteiro("digitando"), inteiro("encerramentoMinutos"),
             localizacao.optBoolean("atual",false), localizacao.optString("latitude",""), localizacao.optString("longitude",""),
-            texto("statusId",200), midias, legendas)
+            texto("statusId",200), midias, legendas, alvos)
     }
 
     /**
@@ -140,10 +146,42 @@ object ExecutorAvulso {
         for ((indice, acao) in acoes.withIndex()) {
             if (indice>0 && intervaloSegundos>0) Thread.sleep(intervaloSegundos*1000L)
             aoMudar("enviando")
-            runCatching { DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""), aoMudar) }
-            // "contato|pos/total|nome|estado" chega do AgendaContatos; o resto e fase.
-                .onSuccess { partes.put(JSONObject().put(acao.tipo.name, it)) }
-                .onFailure { falhas.add("Tarefa ${indice + 1} · ${acao.tipo.name}: ${it.message ?: "falhou"}") }
+            // 031 com contatos/grupos: um avatar por alvo, cada um numa entrada propria da
+            // mesma tarefa. Antes so o numero digitado era consultado.
+            val alvos = if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR) acao.alvos else emptyList()
+            if (alvos.isEmpty()) {
+                // O numero digitado e o proprio rotulo do progresso.
+                val rotulo = acao.conteudo.ifBlank { "Tarefa ${indice + 1}" }
+                runCatching { DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""), aoMudar) }
+                // "contato|pos/total|nome|estado" chega do AgendaContatos; o resto e fase.
+                    .onSuccess {
+                        partes.put(JSONObject().put(acao.tipo.name, it))
+                        if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR) aoMudar("contato|1/1|$rotulo|ok")
+                    }
+                    .onFailure {
+                        falhas.add("Tarefa ${indice + 1} · ${acao.tipo.name}: ${it.message ?: "falhou"}")
+                        if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR) aoMudar("contato|1/1|$rotulo|falhou")
+                    }
+                continue
+            }
+            val motor = paraMotor(acao, "")
+            for ((posicao, jid) in alvos.withIndex()) {
+                // A janela mostra QUEM esta sendo consultado: numero ou grupo, com posicao.
+                aoMudar("contato|${posicao + 1}/${alvos.size}|${jid}|processando")
+                runCatching {
+                    DespachanteFluxos.consultar(c, dispositivo,
+                        MotorFluxo.Acao(motor.tipo, motor.conteudo, motor.opcoes, null, "", null, 0, null, null, listOf(jid)),
+                        aoMudar)
+                }.onSuccess {
+                    partes.put(JSONObject().put(acao.tipo.name, it))
+                    // Fecha a linha deste alvo na janela: sem isso ela ficava em
+                    // "Consultando..." ate o fim e o progresso nunca andava.
+                    aoMudar("contato|${posicao + 1}/${alvos.size}|$jid|ok")
+                }.onFailure {
+                    falhas.add("Avatar $jid: ${it.message ?: "falhou"}")
+                    aoMudar("contato|${posicao + 1}/${alvos.size}|$jid|falhou")
+                }
+            }
         }
         return Consulta(JSONObject().put("consultas", partes).toString(), falhas)
     }

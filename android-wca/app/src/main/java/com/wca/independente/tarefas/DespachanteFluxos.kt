@@ -107,27 +107,57 @@ object DespachanteFluxos {
     internal fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao,
                            aoMudar: (String) -> Unit = {}): String = when(acao.tipo) {
         MotorFluxo.TipoAcao.OBTER_AVATAR -> {
-            // GET /user/avatar?phone=...  ->  { url, id, type }
+            // 031 tem duas formas:
+            //  - numero digitado (conteudo): GET /user/avatar?phone=<numero>;
+            //  - contatos/grupos escolhidos (alvos): cada JID vai como veio, porque o
+            //    MESMO endpoint aceita usuario (@s.whatsapp.net), LID (@lid) e grupo
+            //    (<id>@g.us) -- e assim que a Central busca a foto de grupo.
+            // Com lista e numero juntos, a lista vem primeiro e o numero entra no fim;
+            // a tela do editor so mostra um dos dois campos, entao na pratica vem um so.
             val numero=acao.conteudo.trim()
-            require(numero.matches(Regex("[0-9]{5,20}"))) { "Informe o número para buscar o avatar." }
+            require(numero.isEmpty() || numero.matches(Regex("[0-9]{5,20}"))) { "Informe o número para buscar o avatar." }
             // %lid da 031: true consulta o numero no formato @lid; false usa o numero comum.
-            val alvo=if(acao.opcoes.contains("LID")) "$numero@lid" else numero
-            val r=ApiLocal.requisicao(c,"GET","/user/avatar?phone=$alvo&is_preview=false&is_community=false",dispositivo,null)
-            check(r.optString("code")=="SUCCESS") { "A API não devolveu o avatar." }
-            val url = r.optJSONObject("results")?.optString("url").orEmpty()
-            // A foto e baixada AQUI: o WebView nao alcanca 127.0.0.1 e nao baixa arquivos.
-            // local_url e o que a tela mostra; local_id permite o Download sem nova conexao.
-            val id = ArquivosConsulta.novoId()
-            val local = if (url.isBlank()) "" else ArquivosConsulta.guardar(c, id, url)
-            val saida = JSONObject().put("url", url).put("numero", numero)
-            if (local.isNotBlank()) saida.put("local_url", local).put("local_id", id)
-            // save_to_download da 031: guarda a foto em Download/avatar-<numero>.jpg.
-            if (acao.opcoes.contains("SALVAR")) {
-                val nome = if (local.isBlank()) "" else ArquivosConsulta.salvarEmDownload(
-                    c, numero, ArquivosConsulta.bytes(c, id) ?: ByteArray(0))
-                saida.put("arquivo", nome)
+            val consultas = LinkedHashSet<String>()
+            acao.alvos.forEach { jid ->
+                // Grupo e LID vao inteiros; numero vira so digitos (o LID escolhido manda).
+                when {
+                    jid.endsWith("@g.us") -> consultas.add(jid)
+                    jid.endsWith("@lid") -> consultas.add(jid)
+                    else -> consultas.add(if(acao.opcoes.contains("LID")) "${jid.substringBefore('@')}@lid" else jid.substringBefore('@'))
+                }
             }
-            saida.toString()
+            if (numero.isNotEmpty()) consultas.add(if(acao.opcoes.contains("LID")) "$numero@lid" else numero)
+            require(consultas.isNotEmpty()) { "Informe o número ou escolha contatos e grupos do avatar." }
+            val saidas = JSONArray()
+            var ultimoErro: String? = null
+            for (alvo in consultas) {
+                val referente = if (alvo.endsWith("@g.us")) "grupo" else "contato"
+                // Progresso por alvo: a janela mostra o nome/JID que esta sendo consultado.
+                runCatching {
+                val r=ApiLocal.requisicao(c,"GET","/user/avatar?phone=$alvo&is_preview=false&is_community=false",dispositivo,null)
+                check(r.optString("code")=="SUCCESS") { "A API não devolveu o avatar." }
+                val url = r.optJSONObject("results")?.optString("url").orEmpty()
+                // A foto e baixada AQUI: o WebView nao alcanca 127.0.0.1 e nao baixa arquivos.
+                // local_url e o que a tela mostra; local_id permite o Download sem nova conexao.
+                val id = ArquivosConsulta.novoId()
+                val local = if (url.isBlank()) "" else ArquivosConsulta.guardar(c, id, url)
+                // O numero mostrado embaixo da foto: digitos do contato ou o JID do grupo.
+                val rotulo = alvo.substringBefore('@')
+                val saida = JSONObject().put("url", url).put("numero", rotulo).put("alvo", alvo).put("tipo", referente)
+                if (local.isNotBlank()) saida.put("local_url", local).put("local_id", id)
+                // save_to_download da 031: guarda a foto em Download/avatar-<numero>.jpg.
+                if (acao.opcoes.contains("SALVAR")) {
+                    val nome = if (local.isBlank()) "" else ArquivosConsulta.salvarEmDownload(
+                        c, rotulo, ArquivosConsulta.bytes(c, id) ?: ByteArray(0))
+                    saida.put("arquivo", nome)
+                }
+                saidas.put(saida)
+                }.onFailure { ultimoErro = "$alvo: ${it.message ?: "falhou"}" }
+            }
+            // Um alvo so continua devolvendo o objeto simples (formato da 031 original).
+            // Vários devolvem a lista, para o resultado mostrar uma foto por contato/grupo.
+            if (saidas.length() > 1) JSONObject().put("avatares", saidas).toString()
+            else (saidas.optJSONObject(0)?.toString() ?: error(ultimoErro ?: "A API não devolveu o avatar."))
         }
         MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA -> {
             // 029: grava na agenda as fotos do WhatsApp (todas ou so as que faltam).

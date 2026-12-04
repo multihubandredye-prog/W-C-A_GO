@@ -73,6 +73,8 @@ public final class MotorFluxo {
         public String idStatusInformado() { return idStatus==null ? "" : idStatus.mensagem; }
         /** Encerramento automatico da enquete em minutos; 0 dispensa o prazo. */
         public final int encerramentoMinutos;
+        /** 031: contatos/grupos escolhidos na tela; cada um e consultado e devolve uma foto. */
+        public final List<String> alvos;
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes) {
             this(tipo,conteudo,opcoes,null);
         }
@@ -98,6 +100,11 @@ public final class MotorFluxo {
         }
         /** Construtor completo: localizacao e identificador de status sao mutuamente exclusivos. */
         public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos, TarefaLocalizacao tarefaLocalizacao, TarefaTexto idStatus) {
+            this(tipo,conteudo,opcoes,tarefaTexto,respostaId,imagem,encerramentoMinutos,tarefaLocalizacao,idStatus,List.of());
+        }
+        /** Igual ao completo, com os alvos do avatar (031) quando a tarefa traz contatos/grupos. */
+        public Acao(TipoAcao tipo, String conteudo, List<String> opcoes, TarefaTexto tarefaTexto, String respostaId, Imagem imagem, int encerramentoMinutos, TarefaLocalizacao tarefaLocalizacao, TarefaTexto idStatus, List<String> alvos) {
+            this.alvos=alvos==null?List.of():List.copyOf(alvos);
             this.tarefaLocalizacao=tarefaLocalizacao;
             if (tipo==TipoAcao.LOCALIZACAO && tarefaLocalizacao==null) throw new IllegalArgumentException("Localização ausente");
             if (tipo!=TipoAcao.LOCALIZACAO && tarefaLocalizacao!=null) throw new IllegalArgumentException("Localização inesperada");
@@ -138,8 +145,10 @@ public final class MotorFluxo {
                 // Revoga todos os status ativos: o ramo da 003 nao pede identificador.
                 if (!conteudo.isEmpty()) throw new IllegalArgumentException("Status completo sem identificador");
             } else if (tipo == TipoAcao.OBTER_AVATAR) {
-                // 031: o conteudo e o numero consultado. Nada e enviado.
-                if (!conteudo.matches("[0-9]{5,20}")) throw new IllegalArgumentException("Número do avatar inválido");
+                // 031: o conteudo e o numero consultado e os alvos sao contatos/grupos
+                // escolhidos. Um dos dois basta; nada e enviado.
+                if (!conteudo.isEmpty() && !conteudo.matches("[0-9]{5,20}")) throw new IllegalArgumentException("Número do avatar inválido");
+                if (conteudo.isEmpty() && this.alvos.isEmpty()) throw new IllegalArgumentException("Informe o número ou escolha contatos e grupos do avatar");
             } else if (tipo == TipoAcao.ADICIONAR_AVATAR_AGENDA) {
                 // 029: conteudo vazio (todas) ou "SO_SEM_FOTO".
                 if (!conteudo.isEmpty() && !conteudo.equals("SO_SEM_FOTO")) throw new IllegalArgumentException("Modo da agenda inválido");

@@ -247,13 +247,20 @@ object ArmazenamentoFluxos {
                     } else if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR || tipoAcao == MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA || tipoAcao == MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA) {
                         // 029/030/031: sem texto de envio, sem midia, sem destinatario.
                         require(!paraValidar.has("tarefaTexto") && !paraValidar.has("imagem")) { "Consulta não usa tarefa de envio." }
-                        if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR) require(conteudo.matches(Regex("[0-9]{5,20}"))) { "Informe o número do avatar." }
+                        if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR) {
+                            // 031: numero digitado ou contatos/grupos escolhidos na tela.
+                            val alvos = alvosDoAvatar(paraValidar)
+                            require(alvos.size <= ExecucaoTarefas.MAX_ALVOS_AVATAR) { "Contatos demais para o avatar." }
+                            require(alvos.all { it.matches(Regex("[0-9]{5,20}(@s\\.whatsapp\\.net|@lid)?")) || it.matches(Regex("[0-9]{5,20}(-[0-9]{1,20})?@g\\.us")) }) { "Contato do avatar inválido." }
+                            require((conteudo.isEmpty() || conteudo.matches(Regex("[0-9]{5,20}"))) && (conteudo.isNotEmpty() || alvos.isNotEmpty())) { "Informe o número ou escolha contatos e grupos do avatar." }
+                        }
                         else if (tipoAcao == MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA) require(conteudo.isEmpty() || conteudo == "SO_SEM_FOTO") { "Modo da agenda inválido." }
                         else require(conteudo.isEmpty()) { "Remover fotos não usa texto." }
                         require(tipoAcao != MotorFluxo.TipoAcao.OBTER_AVATAR || paraValidar.optJSONArray("opcoes")?.let { o -> (0 until o.length()).all { o.optString(it) in setOf("SALVAR", "LID") } } != false) { "Opção do avatar inválida." }
                         // O ultimo argumento nomeado evita a ambiguidade entre as duas
                         // sobrecargas do construtor (localizacao x idStatus).
-                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, null))
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, null,
+                            if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR) alvosDoAvatar(paraValidar) else emptyList()))
                     } else {
                         acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar), encerramento as Int, localizacao))
                     }
@@ -320,4 +327,8 @@ object ArmazenamentoFluxos {
     fun arquivoMidia(c: Context, id: String): File {
         require(token.matches(id)); val f=File(midias(c),id); require(f.isFile) { "Mídia não encontrada." }; return f
     }
+
+    /** 031: contatos/grupos escolhidos na tela (JIDs), vazio quando so ha numero. */
+    private fun alvosDoAvatar(acao: JSONObject): List<String> =
+        acao.optJSONArray("alvos")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } } ?: emptyList()
 }
