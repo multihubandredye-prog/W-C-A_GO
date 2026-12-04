@@ -674,6 +674,14 @@ function abrirUltimaTarefa(){
  * para fora, como um app normal. Devolve true quando fechou alguma coisa.
  */
 window.avulsoVoltar=function(){
+  // A tela de contatos/grupos NAO e overlay: abrirSeletorDestinos() troca o #app
+  // inteiro (render). Por isso ela nao aparecia no querySelector abaixo e o voltar
+  // pulava direto para fechar a janela. O estado real esta na variavel `seletor`.
+  if(typeof seletor!=='undefined'&&seletor){
+    // Mesmo caminho do CANCELAR: descarta a selecao e volta para a aba ENVIOS.
+    fecharSeletor(false);
+    return true
+  }
   const seletorTarefa=document.querySelector('.task-picker-overlay');
   if(seletorTarefa){
     // Mesmo caminho do CANCELAR: limpa o estado do seletor e redesenha a aba.
@@ -695,6 +703,21 @@ window.avulsoVoltar=function(){
     return true;
   }
   return false;
+};
+/**
+ * Ha alguma tela/aba interna aberta na aba ENVIOS? Uma unica fonte para o Kotlin,
+ * que antes repetia um querySelector e nao enxergava as telas que trocam o #app
+ * (seletor de contatos, por exemplo).
+ */
+window.avulsoTemCamada=function(){
+  try{
+    if(typeof seletorTarefa!=='undefined'&&seletorTarefa)return true;
+    if(typeof seletor!=='undefined'&&seletor)return true;
+    if(typeof galeria!=='undefined'&&galeria)return true;
+  }catch(e){}
+  return !!document.querySelector('.task-picker-overlay,.galeria-overlay,.salvos-overlay,.catalog-overlay,'+
+    '.progresso-overlay,.select-overlay,.exit-overlay,.map-overlay,.image-view-overlay,.remove-overlay,'+
+    '.picker-card,details.task-panel[open]');
 };
 /** O painel antigo marcava um dos cabecalhos como atalho de teclado (bug do editor). */
 function limparAtalhoDoSeletor(){

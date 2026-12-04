@@ -139,10 +139,22 @@ class VoltarEmCamadas(unittest.TestCase):
         trecho = TELA[TELA.index("fun voltar(aoFecharJanela"):]
         trecho = trecho[:900]
         self.assertIn("evaluateJavascript", trecho)
+        # a pagina responde com uma funcao unica; a lista de seletores mora so no JS
+        # (duplicada no Kotlin, ela ja esqueceu a tela de contatos que troca o #app).
+        self.assertIn("window.avulsoTemCamada", trecho)
         self.assertIn("window.avulsoVoltar", trecho)
         self.assertIn("aoFecharJanela()", trecho)
         # sem CountDownLatch: a espera travava a thread principal quando a pagina nao respondia
         self.assertNotIn("CountDownLatch", trecho)
+
+    def test_seletor_de_contatos_conta_como_camada(self):
+        # abrirSeletorDestinos troca o #app inteiro: o estado fica em `seletor`,
+        # nao numa classe de overlay no DOM.
+        self.assertIn("if(typeof seletor!=='undefined'&&seletor)return true", EXTRA)
+        trecho = EXTRA[EXTRA.index("window.avulsoVoltar=function()"):]
+        trecho = trecho[:600]
+        self.assertIn("fecharSeletor(false)", trecho)
+        self.assertLess(trecho.index("fecharSeletor(false)"), trecho.index(".task-picker-overlay"))
 
     def test_js_fecha_de_dentro_para_fora(self):
         trecho = EXTRA[EXTRA.index("window.avulsoVoltar=function()"):]

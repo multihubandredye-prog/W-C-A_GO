@@ -296,11 +296,9 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
         if (encerrada || activity.isDestroyed || activity.isFinishing) return false
         main.post {
             runCatching {
-                web.evaluateJavascript(
-                    "document.querySelector('.task-picker-overlay,.galeria-overlay,.salvos-overlay,.catalog-overlay," +
-                        ".progresso-overlay,.select-overlay,.exit-overlay,.map-overlay,.image-view-overlay," +
-                        ".remove-overlay,details.task-panel[open]')?'x':''"
-                ) { valor ->
+                // A pagina responde o que esta aberto (telas que trocam o #app, como o
+                // seletor de contatos, nao aparecem num querySelector feito daqui).
+                web.evaluateJavascript("(window.avulsoTemCamada&&window.avulsoTemCamada())?'x':''") { valor ->
                     if (valor != null && valor.contains("x")) js("window.avulsoVoltar&&window.avulsoVoltar()")
                     else if (!encerrada && !activity.isDestroyed) aoFecharJanela()
                 }
