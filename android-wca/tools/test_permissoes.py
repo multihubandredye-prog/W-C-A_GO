@@ -10,7 +10,7 @@ class PermissoesTest(unittest.TestCase):
     def test_only_current_required_permissions_declared(self):
         root = ET.parse(BASE / 'AndroidManifest.xml').getroot()
         names = {x.get(A+'name') for x in root.findall('uses-permission')}
-        self.assertEqual(names, {'android.permission.SCHEDULE_EXACT_ALARM', 'android.permission.RECEIVE_BOOT_COMPLETED', 'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE', 'android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'})
+        self.assertEqual(names, {'android.permission.SCHEDULE_EXACT_ALARM', 'android.permission.RECEIVE_BOOT_COMPLETED', 'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE', 'android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.READ_CONTACTS', 'android.permission.WRITE_CONTACTS'})
         read = next(x for x in root.findall('uses-permission') if x.get(A+'name') == 'android.permission.READ_EXTERNAL_STORAGE')
         self.assertEqual(read.get(A+'maxSdkVersion'), '29')
         ui = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
@@ -20,6 +20,9 @@ class PermissoesTest(unittest.TestCase):
         self.assertIn('Manifest.permission.ACCESS_FINE_LOCATION', ui)
         self.assertIn('ACTION_LOCATION_SOURCE_SETTINGS', ui)
         self.assertIn('LocalizacaoDispositivo', ui)
+        # Contatos (029/030): pedido em runtime e aviso só quando alguma tarefa usa a agenda.
+        self.assertIn('AgendaContatos.usadaEmAlgumPerfil(this)', ui)
+        self.assertIn('AgendaContatos.PERMISSAO_LER', ui)
     def test_buttons_are_conditioned_and_resume_rechecks(self):
         src = (BASE / 'java/com/wca/independente/MainActivity.kt').read_text()
         for value in ['if (missingInternet) shortcut', 'if (notificationsMissing) shortcut', 'if (batteryRestricted) shortcut', 'isIgnoringBatteryOptimizations(packageName)', 'Notificacoes.ativadas(this)', 'onResume()', 'requestPermissions(', 'ACTION_APP_NOTIFICATION_SETTINGS', 'ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS']:

@@ -37,13 +37,13 @@ object GerenciadorFluxos {
         fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao): String
         /** Consulta (031/032): le a API e devolve JSON, sem chat. Os transportes de teste
          *  que nunca consultam herdam esta versao. */
-        fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao): String =
+        fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao, aoMudar: (String) -> Unit = {}): String =
             error("Consulta não suportada por este transporte.")
     }
     private val real = object : Transporte {
         override fun verificar(c: Context, config: LeitorFluxos.Config) = DespachanteFluxos.verificarConta(c,config)
         override fun enviar(c: Context, config: LeitorFluxos.Config, chat: String, acao: MotorFluxo.Acao) = DespachanteFluxos.enviar(c,config,chat,acao)
-        override fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao) = DespachanteFluxos.consultar(c,dispositivo,acao)
+        override fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao, aoMudar: (String) -> Unit) = DespachanteFluxos.consultar(c,dispositivo,acao,aoMudar)
     }
     @Synchronized internal fun processar(c: Context,e: MotorFluxo.Evento,transporte: Transporte = real,intervaloMs: Long = 2000L,diagnostico: (String)->Unit = {}) {
         fun informar(codigo:String) { runCatching { diagnostico(codigo) } }
@@ -115,7 +115,7 @@ object GerenciadorFluxos {
                 val ehStatus=acao.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS || acao.tipo==MotorFluxo.TipoAcao.APAGAR_STATUS_ID || acao.publicaStatus()
                 // Consultas (031/032) nao tem destinatario nem reserva de envio: leem a API
                 // uma vez e guardam o JSON no resultado da tarefa.
-                val consulta=acao.tipo==MotorFluxo.TipoAcao.OBTER_AVATAR || acao.tipo==MotorFluxo.TipoAcao.LISTAR_GRUPOS
+                val consulta=acao.consulta()
                 val destinos=if(ehStatus) listOf("status@broadcast") else if(consulta) listOf("") else (acao.tarefaTexto?.resolver(e.conversa) ?: listOf(e.conversa))
                 val enviada=when {
                     acao.tipo==MotorFluxo.TipoAcao.APAGAR -> {

@@ -77,7 +77,8 @@ function abrir() {
   doc.querySelector('.task-picker-tile') || [...doc.querySelectorAll('button')].find(b => /ADICIONAR TAREFA/.test(b.textContent)).click();
   const titulos = [...doc.querySelectorAll('.task-picker-tile strong')].map(x => x.textContent);
   assert(titulos.includes('Obter avatar'), 'falta o tile Obter avatar: ' + JSON.stringify(titulos));
-  assert(titulos.includes('Listar grupos'), 'falta o tile Listar grupos: ' + JSON.stringify(titulos));
+  assert(titulos.includes('Atualizar fotos da agenda'), 'falta o tile da agenda: ' + JSON.stringify(titulos));
+  assert(titulos.includes('Remover fotos da agenda'), 'falta o tile de remover: ' + JSON.stringify(titulos));
   [...doc.querySelectorAll('.task-picker-tile')].find(x => x.querySelector('strong').textContent === 'Obter avatar').click();
   const painel = doc.querySelectorAll('.task-panel');
   assert.equal(painel.length, 1, 'a tarefa precisa entrar na lista');

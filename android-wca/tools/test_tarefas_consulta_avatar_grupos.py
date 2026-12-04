@@ -1,11 +1,12 @@
-"""Pedido dev151: inserir as tarefas 031-obterAvatar e 032-listarGrupos da referencia.
+"""Tarefas da referencia id:3129 (`id_3129.prj-7.xml`), e nada alem delas.
 
-No projeto Tasker (`id_3129.prj-6.xml`) as duas chamam o dispatcher
-003-PROCESSAR_REQUEST_MIDIA_WHATSAPP com type=get_avatar_message /
-list_group_message. Aqui elas viram consultas da API local: nao tem gatilho,
-nao tem destinatario e nao enviam nada — leem a API e devolvem o JSON.
+031-obterAvatar devolve a foto de um numero (type=get_avatar_message);
+029-adicionarAvatarAgenda copia as fotos do WhatsApp para a agenda;
+030-removerAvatarAgenda apaga as fotos da agenda. A tarefa "Listar grupos"
+(032) foi descartada pelo usuario: nao e necessaria.
 
-O projeto nao compila neste ambiente (sem SDK), entao os testes leem o fonte.
+Nenhuma das tres tem gatilho, destinatario ou envio: rodam uma vez e devolvem
+JSON. O projeto nao compila neste ambiente (sem SDK), entao os testes leem o fonte.
 """
 import pathlib
 import unittest
@@ -15,11 +16,14 @@ TAREFAS = RAIZ / "app/src/main/java/com/wca/independente/tarefas"
 EXECUCAO = (TAREFAS / "ExecucaoTarefas.java").read_text(encoding="utf-8")
 MOTOR = (TAREFAS / "MotorFluxo.java").read_text(encoding="utf-8")
 DESPACHANTE = (TAREFAS / "DespachanteFluxos.kt").read_text(encoding="utf-8")
+AGENDA = (TAREFAS / "AgendaContatos.kt").read_text(encoding="utf-8")
 AVULSO = (TAREFAS / "ExecutorAvulso.kt").read_text(encoding="utf-8")
 TELA = (TAREFAS / "TelaEnvioAvulso.kt").read_text(encoding="utf-8")
 ARMAZEM = (TAREFAS / "ArmazenamentoFluxos.kt").read_text(encoding="utf-8")
 LEITOR = (TAREFAS / "LeitorFluxos.kt").read_text(encoding="utf-8")
 GERENCIADOR = (TAREFAS / "GerenciadorFluxos.kt").read_text(encoding="utf-8")
+PRINCIPAL = (RAIZ / "app/src/main/java/com/wca/independente/MainActivity.kt").read_text(encoding="utf-8")
+MANIFEST = (RAIZ / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 EDITOR = (RAIZ / "app/src/main/assets/tarefas-editor.html").read_text(encoding="utf-8")
 EXTRA = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
 AVULSAS = (RAIZ / "app/src/main/assets/tarefas-avulsas.html").read_text(encoding="utf-8")
@@ -27,82 +31,109 @@ AVULSAS = (RAIZ / "app/src/main/assets/tarefas-avulsas.html").read_text(encoding
 
 class TiposNovos(unittest.TestCase):
     def test_tipos_existem_nos_dois_enums(self):
-        self.assertIn("OBTER_AVATAR, LISTAR_GRUPOS }", EXECUCAO)
-        self.assertIn("OBTER_AVATAR, LISTAR_GRUPOS }", MOTOR)
+        for fonte in (EXECUCAO, MOTOR):
+            self.assertIn("OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA }", fonte)
 
-    def test_consulta_nao_usa_destinatario(self):
-        regra = EXECUCAO[EXECUCAO.index("public boolean usaDestinatarios()"):]
-        regra = regra[:400]
-        self.assertIn("Tipo.OBTER_AVATAR", regra)
-        self.assertIn("Tipo.LISTAR_GRUPOS", regra)
+    def test_listar_grupos_nao_existe_mais(self):
+        for fonte in (EXECUCAO, MOTOR, DESPACHANTE, AGENDA, AVULSO, TELA, ARMAZEM,
+                      LEITOR, GERENCIADOR, PRINCIPAL, MANIFEST, EDITOR, EXTRA):
+            self.assertNotIn("LISTAR_GRUPOS", fonte)
 
-    def test_consulta_nao_vai_para_o_status(self):
-        regra = EXECUCAO[EXECUCAO.index("public boolean noStatus()"):]
-        regra = regra[:300]
-        self.assertIn("Tipo.OBTER_AVATAR", regra)
-        self.assertIn("Tipo.LISTAR_GRUPOS", regra)
+    def test_consulta_nao_usa_destinatario_nem_status(self):
+        trecho = EXECUCAO[EXECUCAO.index("public boolean consulta()"):]
+        trecho = trecho[:600]
+        self.assertIn("Tipo.OBTER_AVATAR", trecho)
+        self.assertIn("Tipo.ADICIONAR_AVATAR_AGENDA", trecho)
+        self.assertIn("Tipo.REMOVER_AVATAR_AGENDA", trecho)
+        destinatarios = EXECUCAO[EXECUCAO.index("public boolean usaDestinatarios()"):]
+        self.assertIn("!consulta()", destinatarios[:300])
+        status = EXECUCAO[EXECUCAO.index("public boolean noStatus()"):]
+        self.assertIn("consulta()", status[:300])
 
 
 class ChamadasDaApi(unittest.TestCase):
-    """031 e 032 na referencia: type=get_avatar_message e type=list_group_message."""
+    """031 na referencia: type=get_avatar_message; a agenda e local (ContactsContract)."""
 
     def test_avatar_usa_o_endpoint_da_referencia(self):
         trecho = DESPACHANTE[DESPACHANTE.index("internal fun consultar"):]
         trecho = trecho[:900]
-        self.assertIn('"/user/avatar?phone=$numero"', trecho)
-        self.assertIn('dispositivo', trecho)
+        self.assertIn('"/user/avatar?phone=$numero&is_preview=false&is_community=false"', trecho)
+        self.assertIn("dispositivo", trecho)
 
-    def test_grupos_usa_a_lista_de_grupos_da_conta(self):
+    def test_avatar_salva_em_download_quando_pedido(self):
+        # 031: save_to_download=true -> Download/avatar-<numero>.jpg
+        self.assertIn("SALVAR", DESPACHANTE)
+        self.assertIn('"avatar-"', AGENDA)
+        self.assertIn("DIRECTORY_DOWNLOADS", AGENDA)
+
+    def test_agenda_le_e_grava_a_foto_do_contato(self):
+        self.assertIn("ContactsContract", AGENDA)
+        self.assertIn("CommonDataKinds.Photo.PHOTO", AGENDA)
+        self.assertIn("Manifest.permission.WRITE_CONTACTS", AGENDA)
+        self.assertIn("Manifest.permission.READ_CONTACTS", AGENDA)
+
+    def test_adicionar_respeita_o_update_mode(self):
+        # 029: update_mode=true -> so os contatos sem foto; false -> todos.
+        self.assertIn("somenteSemFoto", AGENDA)
+        self.assertIn("jaTemFoto(resolver, contato.id)", AGENDA)
         trecho = DESPACHANTE[DESPACHANTE.index("internal fun consultar"):]
-        self.assertIn('"/user/my/groups"', trecho[:1600])
-        # a referencia grava nome e jid (list-group.json), nao o objeto inteiro
-        self.assertIn('put("jid"', trecho[:2000])
-        self.assertIn('put("nome"', trecho[:2000])
+        self.assertIn('AgendaContatos.atualizar(c, dispositivo, acao.conteudo == "SO_SEM_FOTO"', trecho)
+
+    def test_remover_apaga_as_fotos_da_agenda(self):
+        trecho = DESPACHANTE[DESPACHANTE.index("internal fun consultar"):]
+        self.assertIn("AgendaContatos.remover(c", trecho)
+        self.assertIn("resolver.delete(", AGENDA)
+
+    def test_numero_gera_as_variacoes_com_e_sem_o_nono_digito(self):
+        # o script de referencia tenta as duas formas antes de desistir
+        self.assertIn("variacoesNumero", AGENDA)
+        self.assertIn('saida.add("55" + ddd + numero)', AGENDA)
+        self.assertIn('saida.add("55" + ddd + "9" + numero)', AGENDA)
 
     def test_consulta_nao_passa_pelo_envio(self):
         trecho = DESPACHANTE[DESPACHANTE.index("internal fun consultar"):]
         antes = DESPACHANTE[:DESPACHANTE.index("internal fun consultar")]
-        self.assertNotIn("OBTER_AVATAR", antes.split("fun montar")[0])
-        self.assertIn("else -> error(\"Esta tarefa não é uma consulta.\")", trecho)
+        self.assertNotIn("ADICIONAR_AVATAR_AGENDA", antes.split("fun montar")[0])
+        self.assertIn('else -> error("Esta tarefa não é uma consulta.")', trecho)
 
 
 class MotorEArmazenamento(unittest.TestCase):
-    def test_acao_valida_numero_do_avatar(self):
+    def test_acao_valida_numero_e_modo_da_agenda(self):
         self.assertIn('conteudo.matches("[0-9]{5,20}")', MOTOR)
+        trecho = MOTOR[MOTOR.index("// 029: conteudo vazio"):]
+        self.assertIn('conteudo.equals("SO_SEM_FOTO")', trecho[:400])
 
-    def test_armazenamento_aceita_as_consultas_sem_texto_de_envio(self):
+    def test_armazenamento_aceita_as_acoes_sem_texto_de_envio(self):
         trecho = ARMAZEM[ARMAZEM.index("tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR"):]
-        trecho = trecho[:600]
+        trecho = trecho[:900]
         self.assertIn("Consulta não usa tarefa de envio", trecho)
         self.assertIn("Informe o número do avatar", trecho)
+        self.assertIn("Modo da agenda inválido", trecho)
 
-    def test_leitor_nao_exige_tarefa_texto_em_consulta(self):
+    def test_leitor_nao_exige_tarefa_texto(self):
         trecho = LEITOR[LEITOR.index("fun lerTarefaTexto"):]
-        trecho = trecho[:500]
-        self.assertIn('a.optString("tipo")=="OBTER_AVATAR"', trecho)
-        self.assertIn('a.optString("tipo")=="LISTAR_GRUPOS"', trecho)
+        self.assertIn('"OBTER_AVATAR","ADICIONAR_AVATAR_AGENDA","REMOVER_AVATAR_AGENDA"', trecho[:500])
 
     def test_perfil_aceita_perfil_so_de_consulta(self):
         self.assertIn("it.tipo==MotorFluxo.TipoAcao.OBTER_AVATAR", LEITOR)
-        self.assertIn("it.tipo==MotorFluxo.TipoAcao.LISTAR_GRUPOS", LEITOR)
+        self.assertIn("it.tipo==MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA", LEITOR)
+        self.assertIn("it.tipo==MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA", LEITOR)
 
 
 class Execucao(unittest.TestCase):
     def test_gerenciador_chama_a_consulta_uma_vez_sem_destino(self):
         self.assertIn('if(consulta) listOf("")', GERENCIADOR)
         self.assertIn("transporte.consultar(c,config.dispositivo,enviada)", GERENCIADOR)
-        self.assertIn("fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao): String", GERENCIADOR)
+        trecho = GERENCIADOR[GERENCIADOR.index("internal interface Transporte"):]
+        self.assertIn("fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao, aoMudar: (String) -> Unit = {}): String", trecho)
 
     def test_transporte_de_teste_nao_quebra(self):
-        # Os transportes dos testes nao implementam consultar; a interface tem padrao.
         trecho = GERENCIADOR[GERENCIADOR.index("internal interface Transporte"):]
-        trecho = trecho[:700]
-        self.assertIn('error("Consulta não suportada por este transporte.")', trecho)
+        self.assertIn('error("Consulta não suportada por este transporte.")', trecho[:700])
 
     def test_aba_avulsa_consulta_sem_chat(self):
         trecho = AVULSO[AVULSO.index("fun consultar"):]
-        trecho = trecho[:800]
-        self.assertIn("DespachanteFluxos.consultar", trecho)
+        self.assertIn("DespachanteFluxos.consultar", trecho[:900])
 
     def test_painel_desvia_antes_de_pedir_destinatario(self):
         trecho = TELA[TELA.index("val soConsulta"):]
@@ -114,21 +145,26 @@ class Execucao(unittest.TestCase):
 class Interface(unittest.TestCase):
     def test_opcoes_entram_no_seletor(self):
         self.assertIn("opcao('Obter avatar','avatar','OBTER_AVATAR'", EDITOR)
-        self.assertIn("opcao('Listar grupos','grupos','LISTAR_GRUPOS'", EDITOR)
+        self.assertIn("opcao('Atualizar fotos da agenda','avatar','ADICIONAR_AVATAR_AGENDA'", EDITOR)
+        self.assertIn("opcao('Remover fotos da agenda','lixeira','REMOVER_AVATAR_AGENDA'", EDITOR)
 
     def test_rotulo_da_tarefa(self):
         self.assertIn("a.tipo==='OBTER_AVATAR'?tr('Obter avatar')", EDITOR)
-        self.assertIn("a.tipo==='LISTAR_GRUPOS'?tr('Listar grupos')", EDITOR)
+        self.assertIn("a.tipo==='ADICIONAR_AVATAR_AGENDA'?tr('Atualizar fotos da agenda')", EDITOR)
+        self.assertIn("a.tipo==='REMOVER_AVATAR_AGENDA'?tr('Remover fotos da agenda')", EDITOR)
 
     def test_campo_do_numero_e_validacao(self):
         self.assertIn("vincular(a,'conteudo',input(box,tr('Número (só dígitos, com DDI)'", EDITOR)
         self.assertIn("a.tipo==='OBTER_AVATAR'&&!/^[0-9]{5,20}$/", EDITOR)
 
-    def test_gerador_nao_quebra_e_aba_tem_as_duas(self):
-        # a aba e gerada a partir do editor: as duas opcoes precisam sobreviver ao gerador
-        self.assertIn("'OBTER_AVATAR','LISTAR_GRUPOS'", AVULSAS)
+    def test_escolha_do_modo_da_agenda(self):
+        self.assertIn("['SO_SEM_FOTO',tr('Só os que estão sem foto')]", EDITOR)
+
+    def test_gerador_nao_quebra_e_aba_tem_as_tres(self):
+        # a aba e gerada a partir do editor: as tres opcoes precisam sobreviver ao gerador
         self.assertIn("'OBTER_AVATAR'", AVULSAS)
-        self.assertIn("'LISTAR_GRUPOS'", AVULSAS)
+        self.assertIn("'ADICIONAR_AVATAR_AGENDA'", AVULSAS)
+        self.assertIn("'REMOVER_AVATAR_AGENDA'", AVULSAS)
 
     def test_js_mostra_o_resultado_da_consulta(self):
         self.assertIn("function envioConsultas(json,falhas)", EXTRA)
@@ -136,7 +172,19 @@ class Interface(unittest.TestCase):
         self.assertIn("Consulta não se mistura com tarefas de envio", EXTRA)
 
     def test_aba_avulsa_sem_destinatario_para_consulta(self):
-        self.assertIn("const consulta=['OBTER_AVATAR','LISTAR_GRUPOS']", EXTRA)
+        self.assertIn("const consulta=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA']", EXTRA)
+
+
+class Permissoes(unittest.TestCase):
+    def test_manifesto_declara_contatos(self):
+        self.assertIn('android.permission.READ_CONTACTS', MANIFEST)
+        self.assertIn('android.permission.WRITE_CONTACTS', MANIFEST)
+
+    def test_pedido_so_aparece_quando_alguma_tarefa_mexe_na_agenda(self):
+        self.assertIn("AgendaContatos.usadaEmAlgumPerfil(this)", PRINCIPAL)
+        self.assertIn("permitida", PRINCIPAL)
+        self.assertIn('"ADICIONAR_AVATAR_AGENDA"', AGENDA)
+        self.assertIn('"REMOVER_AVATAR_AGENDA"', AGENDA)
 
 
 if __name__ == "__main__":

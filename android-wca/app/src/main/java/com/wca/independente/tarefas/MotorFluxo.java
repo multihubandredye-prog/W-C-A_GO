@@ -10,8 +10,8 @@ public final class MotorFluxo {
     public enum TipoEvento { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, FIGURINHA, ENQUETE, RESPONDIDA_ENQUETE, RESPONDIDA_STATUS, LINK, LOCALIZACAO, APAGADA, HORARIO, QUALQUER, BOAS_VINDAS, MIDIA }
     public enum TipoAcao { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, ENQUETE, LINK, LOCALIZACAO, APAGAR,
                            APAGAR_STATUS, APAGAR_STATUS_ID, STATUS_TEXTO, STATUS_IMAGEM, STATUS_VIDEO, RESPONDER_STATUS,
-                           /** Consultas da 031/032: leem a API e devolvem JSON, sem enviar nada. */
-                           OBTER_AVATAR, LISTAR_GRUPOS }
+                           /** Tarefas que nao enviam mensagem: foto do numero e fotos da agenda. */
+                           OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA }
     public enum Operador { E, OU }
 
     /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
@@ -63,8 +63,10 @@ public final class MotorFluxo {
         public String idExclusao() { return tarefaTexto==null ? "" : tarefaTexto.mensagem; }
         /** Publicar status: sobe para o status do proprio numero, sem destinatarios. */
         public boolean publicaStatus() { return tipo==TipoAcao.STATUS_TEXTO || tipo==TipoAcao.STATUS_IMAGEM || tipo==TipoAcao.STATUS_VIDEO; }
+        /** Consulta ou acao na agenda: sem destinatario, sem chat e sem mensagem. */
+        public boolean consulta() { return tipo==TipoAcao.OBTER_AVATAR || tipo==TipoAcao.ADICIONAR_AVATAR_AGENDA || tipo==TipoAcao.REMOVER_AVATAR_AGENDA; }
         /** Tambem mexe no status (publica ou apaga): o chat tem que ser status@broadcast. */
-        public boolean noStatus() { return publicaStatus() || tipo==TipoAcao.APAGAR_STATUS || tipo==TipoAcao.APAGAR_STATUS_ID; }
+        public boolean noStatus() { return publicaStatus() || tipo==TipoAcao.APAGAR_STATUS || tipo==TipoAcao.APAGAR_STATUS_ID || consulta(); }
         /** Identificador do status; existe apenas nos dois tipos de apagar status. */
         public final TarefaTexto idStatus;
         /** Identificador informado em "apagar status por ID" (vazio no modo completo). */
@@ -138,9 +140,12 @@ public final class MotorFluxo {
             } else if (tipo == TipoAcao.OBTER_AVATAR) {
                 // 031: o conteudo e o numero consultado. Nada e enviado.
                 if (!conteudo.matches("[0-9]{5,20}")) throw new IllegalArgumentException("Número do avatar inválido");
-            } else if (tipo == TipoAcao.LISTAR_GRUPOS) {
-                // 032: nao tem campo nenhum, so a conta escolhida.
-                if (!conteudo.isEmpty()) throw new IllegalArgumentException("Listar grupos sem texto");
+            } else if (tipo == TipoAcao.ADICIONAR_AVATAR_AGENDA) {
+                // 029: conteudo vazio (todas) ou "SO_SEM_FOTO".
+                if (!conteudo.isEmpty() && !conteudo.equals("SO_SEM_FOTO")) throw new IllegalArgumentException("Modo da agenda inválido");
+            } else if (tipo == TipoAcao.REMOVER_AVATAR_AGENDA) {
+                // 030: nao tem campo nenhum.
+                if (!conteudo.isEmpty()) throw new IllegalArgumentException("Remover fotos sem texto");
             } else if (tipo == TipoAcao.APAGAR_STATUS_ID) {
                 // Revogar status usa /message/{id}/revoke, que exige um id valido.
                 if (!conteudo.isEmpty()) throw new IllegalArgumentException("Status por ID sem campos extras");
@@ -153,6 +158,11 @@ public final class MotorFluxo {
                 throw new IllegalArgumentException("Enquete precisa de pelo menos duas opções");
             if (tipo == TipoAcao.LINK && !this.conteudo.matches("(?i)^(https?://|www\\.)\\S{3,}$"))
                 throw new IllegalArgumentException("Link inválido");
+            // 031: save_to_download e a unica opcao; as demais consultas nao tem opcao nenhuma.
+            if (tipo == TipoAcao.OBTER_AVATAR && !this.opcoes.stream().allMatch("SALVAR"::equals))
+                throw new IllegalArgumentException("Opção do avatar inválida");
+            if ((tipo == TipoAcao.ADICIONAR_AVATAR_AGENDA || tipo == TipoAcao.REMOVER_AVATAR_AGENDA) && !this.opcoes.isEmpty())
+                throw new IllegalArgumentException("Opções inesperadas");
             this.encerramentoMinutos = encerramentoMinutos;
             // O prazo de votacao existe somente na enquete: no minimo 1 minuto e no maximo 1 ano.
             if (encerramentoMinutos < 0 || encerramentoMinutos > MAX_ENCERRAMENTO_MINUTOS) throw new IllegalArgumentException("Prazo da enquete inválido");

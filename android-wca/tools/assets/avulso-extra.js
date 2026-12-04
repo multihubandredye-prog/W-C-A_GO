@@ -396,7 +396,7 @@ function enviarTudo(){
   // nao precisam de destinatario. Os demais tipos precisam de pelo menos um.
   const semDestino=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID'];
   // Consulta (031/032) tambem nao usa destinatario: roda uma vez e mostra o JSON.
-  const consulta=['OBTER_AVATAR','LISTAR_GRUPOS'];
+  const consulta=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA'];
   const soConsulta=acoes.every(function(a){return consulta.indexOf(a.tipo)>=0});
   if(acoes.some(function(a){return consulta.indexOf(a.tipo)>=0})&&!soConsulta){
     aviso(tr('Consulta não se mistura com tarefas de envio.'),'erro');return}
@@ -566,7 +566,7 @@ function envioConsultas(json,falhas){
   card.append(el('h2',tr('Resultado da consulta')));
   consultas.forEach(c=>{
     Object.keys(c).forEach(tipo=>{
-      const rotulo=tipo==='OBTER_AVATAR'?tr('Avatar'):tipo==='LISTAR_GRUPOS'?tr('Grupos'):tipo;
+      const rotulo=tipo==='OBTER_AVATAR'?tr('Avatar'):tipo==='ADICIONAR_AVATAR_AGENDA'?tr('Fotos da agenda'):tipo==='REMOVER_AVATAR_AGENDA'?tr('Fotos removidas'):tipo;
       const caixa=el('div',undefined,'consulta-saida');
       caixa.append(el('strong',rotulo));
       caixa.append(el('pre',String(c[tipo]||'').slice(0,20000)));
@@ -666,7 +666,8 @@ const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',D
   ENQUETE:'Enquete',LINK:'Link',LOCALIZACAO:'Localização',APAGAR:'Apagar mensagem',
   APAGAR_STATUS:'Apagar status',APAGAR_STATUS_ID:'Apagar status por ID',
   STATUS_TEXTO:'Status de texto',STATUS_IMAGEM:'Status com imagem',STATUS_VIDEO:'Status com vídeo',
-  RESPONDER_STATUS:'Responder ao status',OBTER_AVATAR:'Obter avatar',LISTAR_GRUPOS:'Listar grupos'};
+  RESPONDER_STATUS:'Responder ao status',OBTER_AVATAR:'Obter avatar',
+  ADICIONAR_AVATAR_AGENDA:'Atualizar fotos da agenda',REMOVER_AVATAR_AGENDA:'Remover fotos da agenda'};
 function resumoTarefa(a){
   const t=a.tarefaTexto||{};
   if(a.tipo==='TEXTO')return (a.conteudo||'').slice(0,60);
@@ -687,7 +688,8 @@ function resumoTarefa(a){
   if(a.tipo==='ENQUETE')return (a.conteudo||'').slice(0,60);
   if(a.tipo==='LOCALIZACAO')return tr(a.localizacao&&a.localizacao.atual?'Localização atual':'Localização fixa');
   if(a.tipo==='OBTER_AVATAR')return (a.conteudo||'').slice(0,40);
-  if(a.tipo==='LISTAR_GRUPOS')return tr('Grupos da conta');
+  if(a.tipo==='ADICIONAR_AVATAR_AGENDA')return tr(a.conteudo==='SO_SEM_FOTO'?'Só os contatos sem foto':'Todos os contatos');
+  if(a.tipo==='REMOVER_AVATAR_AGENDA')return tr('Apaga as fotos da agenda');
   return (t.mensagem||'').slice(0,60);
 }
 /**

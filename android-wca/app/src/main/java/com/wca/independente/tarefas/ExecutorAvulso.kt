@@ -46,7 +46,8 @@ object ExecutorAvulso {
             ExecucaoTarefas.Tipo.STATUS_VIDEO -> MotorFluxo.TipoAcao.STATUS_VIDEO
             ExecucaoTarefas.Tipo.RESPONDER_STATUS -> MotorFluxo.TipoAcao.RESPONDER_STATUS
             ExecucaoTarefas.Tipo.OBTER_AVATAR -> MotorFluxo.TipoAcao.OBTER_AVATAR
-            ExecucaoTarefas.Tipo.LISTAR_GRUPOS -> MotorFluxo.TipoAcao.LISTAR_GRUPOS
+            ExecucaoTarefas.Tipo.ADICIONAR_AVATAR_AGENDA -> MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA
+            ExecucaoTarefas.Tipo.REMOVER_AVATAR_AGENDA -> MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA
         }
         val imagem = if (acao.tipo in setOf(ExecucaoTarefas.Tipo.IMAGEM, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.VIDEO,
                 ExecucaoTarefas.Tipo.DOCUMENTO, ExecucaoTarefas.Tipo.STATUS_IMAGEM, ExecucaoTarefas.Tipo.STATUS_VIDEO))
@@ -54,8 +55,8 @@ object ExecutorAvulso {
         val loc = if (acao.tipo==ExecucaoTarefas.Tipo.LOCALIZACAO)
             (if (acao.localizacaoAtual) MotorFluxo.TarefaLocalizacao.atual()
              else MotorFluxo.TarefaLocalizacao.fixa(acao.latitude, acao.longitude)) else null
-        // Consultas (avatar, grupos) nao enviam nada: vao direto para DespachanteFluxos.consultar.
-        if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || acao.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS) {
+        // Avatar e agenda nao enviam nada: vao direto para DespachanteFluxos.consultar.
+        if (acao.consulta()) {
             return MotorFluxo.Acao(tipo, acao.conteudo, acao.opcoes, null, "", null, 0, null, null)
         }
         // O MotorFluxo so aceita tarefaTexto em TEXTO e em midia. LINK e LOCALIZACAO
@@ -139,7 +140,7 @@ object ExecutorAvulso {
         for ((indice, acao) in acoes.withIndex()) {
             if (indice>0 && intervaloSegundos>0) Thread.sleep(intervaloSegundos*1000L)
             aoMudar("enviando")
-            runCatching { DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, "")) }
+            runCatching { DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""), aoMudar) }
                 .onSuccess { partes.put(JSONObject().put(acao.tipo.name, it)) }
                 .onFailure { falhas.add("Tarefa ${indice + 1} · ${acao.tipo.name}: ${it.message ?: "falhou"}") }
         }
@@ -182,10 +183,10 @@ object ExecutorAvulso {
         val efetiva = if (acao.tipo==ExecucaoTarefas.Tipo.APAGAR && acao.conteudo!="ID")
             throw IllegalArgumentException("Este alvo precisa de um perfil: a mensagem do evento ou a última enviada não existem em tarefa avulsa.")
         else acao
-        // Consulta (031/032): le a API e devolve o JSON na hora, sem chat e sem envio.
-        if (acao.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || acao.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS) {
+        // Avatar/agenda: le a API e devolve o JSON na hora, sem chat e sem envio.
+        if (acao.consulta()) {
             aoMudar("enviando")
-            val json=DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""))
+            val json=DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""), aoMudar)
             if (intervaloSegundos>0) Thread.sleep(intervaloSegundos*1000L)
             return json
         }

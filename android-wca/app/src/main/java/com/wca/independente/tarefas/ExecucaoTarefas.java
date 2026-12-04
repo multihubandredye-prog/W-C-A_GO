@@ -17,8 +17,8 @@ public final class ExecucaoTarefas {
         STATUS_TEXTO, STATUS_IMAGEM, STATUS_VIDEO,
         /** Responde a um status de outra pessoa citando o identificador dele. */
         RESPONDER_STATUS,
-        /** 031/032 da referencia: consultam a API e guardam o JSON na variavel da tarefa. */
-        OBTER_AVATAR, LISTAR_GRUPOS }
+        /** Tarefas da referencia que nao enviam mensagem: foto do numero e fotos da agenda. */
+        OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA }
 
     /** Um destinatário: número, LID ou grupo, já normalizado pelo catálogo. */
     public static final class Destinatario {
@@ -142,13 +142,14 @@ public final class ExecucaoTarefas {
                 default: throw new IllegalArgumentException("Tipo não suportado");
             }
             // Só estes tipos usam destinatários; os demais agem sobre algo já existente.
-            if (!usaDestinatarios() && (!opcoes.isEmpty() && tipo != Tipo.ENQUETE)) throw new IllegalArgumentException("Opções inesperadas");
+            if (!usaDestinatarios() && !opcoes.isEmpty() && tipo != Tipo.ENQUETE && tipo != Tipo.OBTER_AVATAR) throw new IllegalArgumentException("Opções inesperadas");
+            if (tipo == Tipo.OBTER_AVATAR && !opcoes.stream().allMatch("SALVAR"::equals)) throw new IllegalArgumentException("Opção do avatar inválida");
         }
 
-        /** Apagar mensagem/status e as consultas (avatar, grupos) não escolhem destinatário. */
+        /** Consultas e acoes na agenda nao tem destinatario. */
         public boolean usaDestinatarios() {
             return tipo != Tipo.APAGAR && tipo != Tipo.APAGAR_STATUS && tipo != Tipo.APAGAR_STATUS_ID
-                && tipo != Tipo.OBTER_AVATAR && tipo != Tipo.LISTAR_GRUPOS && !publicaStatus();
+                && !consulta() && !publicaStatus();
         }
 
         /** Os tres tipos que sobem para o status do proprio numero. */
@@ -157,9 +158,13 @@ public final class ExecucaoTarefas {
         }
 
         /** Publica ou apaga status: mexe no status do proprio numero, nao numa conversa. */
+        /** Consulta ou acao na agenda: roda uma vez, sem destinatario e sem envio. */
+        public boolean consulta() {
+            return tipo == Tipo.OBTER_AVATAR || tipo == Tipo.ADICIONAR_AVATAR_AGENDA
+                || tipo == Tipo.REMOVER_AVATAR_AGENDA;
+        }
         public boolean noStatus() {
-            return publicaStatus() || tipo == Tipo.APAGAR_STATUS || tipo == Tipo.APAGAR_STATUS_ID
-                || tipo == Tipo.OBTER_AVATAR || tipo == Tipo.LISTAR_GRUPOS;
+            return publicaStatus() || tipo == Tipo.APAGAR_STATUS || tipo == Tipo.APAGAR_STATUS_ID || consulta();
         }
     }
 

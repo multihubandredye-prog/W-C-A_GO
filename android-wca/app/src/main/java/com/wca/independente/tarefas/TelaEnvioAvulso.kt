@@ -186,7 +186,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     // Consultas (avatar, grupos) nao tem destinatario: rodam uma vez e o painel
                     // mostra o JSON. Misturar com envio deixaria a lista de destinatarios sem
                     // sentido para elas, entao a lista inteira precisa ser de consulta.
-                    val soConsulta = acoes.all { it.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || it.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS }
+                    val soConsulta = acoes.all { it.consulta() }
                     if (soConsulta) {
                         ExecutorAvulso.verificarConta(activity.applicationContext, conta, dispositivo)
                         val c=ExecutorAvulso.consultar(activity.applicationContext, dispositivo, acoes, intervalo,
@@ -195,7 +195,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                         for (f in c.falhas) falhas.put(JSONObject().put("rotulo", "Consulta").put("erro", f))
                         return@runCatching c.json
                     }
-                    check(!acoes.any { it.tipo==ExecucaoTarefas.Tipo.OBTER_AVATAR || it.tipo==ExecucaoTarefas.Tipo.LISTAR_GRUPOS }) { "Consulta não se mistura com tarefas de envio." }
+                    check(!acoes.any { it.consulta() }) { "Consulta não se mistura com tarefas de envio." }
                     // Tarefas que nao vao para uma conversa (publicar status, apagar status)
                     // nao precisam de destinatario: se so houver elas, a lista pode vir vazia
                     // e a volta unica usa o proprio numero da conta.

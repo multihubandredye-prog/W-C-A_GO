@@ -20,6 +20,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.wca.independente.tarefas.AgendaContatos
 import com.wca.independente.tarefas.LocalizacaoDispositivo
 import java.util.concurrent.Executors
 
@@ -724,8 +725,10 @@ class MainActivity : Activity() {
         val storageMissing = if (Build.VERSION.SDK_INT >= 30) !android.os.Environment.isExternalStorageManager() else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
         // Só aparece quando algum perfil usa "obter a localização atual"; sem isso o aviso seria ruído.
         val localizacaoMissing = LocalizacaoDispositivo.usadaEmAlgumPerfil(this) && (!LocalizacaoDispositivo.permitida(this) || !LocalizacaoDispositivo.ligada(this))
+        // Só aparece quando alguma tarefa mexe nas fotos da agenda (029/030).
+        val agendaMissing = AgendaContatos.usadaEmAlgumPerfil(this) && !AgendaContatos.permitida(this)
         atualizarPrimeiraTela()
-        if (!missingInternet && !notificationsMissing && !batteryRestricted && !storageMissing && !localizacaoMissing) return
+        if (!missingInternet && !notificationsMissing && !batteryRestricted && !storageMissing && !localizacaoMissing && !agendaMissing) return
         permissionSection.addView(TextView(this).apply {
             text = IdiomaWca.t(this@MainActivity, "PERMISSÕES NECESSÁRIAS"); textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xffb5fb2a.toInt()); setPadding(0, (18*resources.displayMetrics.density).toInt(), 0, (8*resources.displayMetrics.density).toInt())
         })
@@ -748,6 +751,9 @@ class MainActivity : Activity() {
             if (!LocalizacaoDispositivo.permitida(this)) {
                 pedirLocalizacao { if (!LocalizacaoDispositivo.ligada(this)) openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
             } else openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        }
+        if (agendaMissing) shortcut("PERMITIR ACESSO AOS CONTATOS", "Uma tarefa atualiza as fotos de perfil do WhatsApp na agenda do aparelho. O Android precisa de permissão para ler e alterar os contatos.") {
+            pedirAgenda()
         }
         if (storageMissing) shortcut("PERMITIR LEITURA DA LICENÇA", "Necessário para acompanhar automaticamente o arquivo de licença compartilhado da Central.") {
             DialogoWca.Builder(this).setTitle("Acesso a arquivos")
@@ -951,6 +957,15 @@ class MainActivity : Activity() {
             callback(runCatching { openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); false }.getOrDefault(false))
         }
     }
+    /** Permissao de contatos (029/030): pedida no aviso da tela ou pelo botao do editor. */
+    private var agendaCallback: ((Boolean) -> Unit)? = null
+    fun pedirAgenda(callback: ((Boolean) -> Unit)? = null) {
+        if (AgendaContatos.permitida(this)) { callback?.invoke(true); return }
+        if (agendaCallback != null) { callback?.invoke(false); return }
+        agendaCallback = callback
+        try { requestPermissions(arrayOf(AgendaContatos.PERMISSAO_LER, AgendaContatos.PERMISSAO_ESCREVER), AgendaContatos.PEDIDO_AGENDA) }
+        catch (_: Exception) { agendaCallback = null; callback?.invoke(false) }
+    }
     /** UM pedido por vez: o Android descarta o segundo enquanto o primeiro está aberto. */
     private fun pedirLocalizacao(callback: (Boolean) -> Unit) {
         if (LocalizacaoDispositivo.permitida(this)) { callback(true); return }
@@ -983,6 +998,7 @@ class MainActivity : Activity() {
         if (requestCode == notificationPermissionRequest) {
             atualizarPermissoes()
         }
+        if (requestCode == AgendaContatos.PEDIDO_AGENDA) { agendaCallback?.invoke(AgendaContatos.permitida(this)); agendaCallback = null; atualizarPermissoes() }
         if (requestCode == LOCALIZACAO_REQUEST) {
             val cb = localizacaoCallback; localizacaoCallback = null
             cb?.invoke(LocalizacaoDispositivo.permitida(this))

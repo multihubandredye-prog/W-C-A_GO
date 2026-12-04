@@ -103,33 +103,32 @@ object DespachanteFluxos {
         }
         return route to body
     }
-    /** Consultas (031/032): leem a API e devolvem o JSON; não enviam nada a ninguém. */
-    internal fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao): String = when(acao.tipo) {
+    /** Avatar e agenda (029/030/031): rodam uma vez e devolvem JSON; não enviam nada. */
+    internal fun consultar(c: Context, dispositivo: String, acao: MotorFluxo.Acao,
+                           aoMudar: (String) -> Unit = {}): String = when(acao.tipo) {
         MotorFluxo.TipoAcao.OBTER_AVATAR -> {
             // GET /user/avatar?phone=...  ->  { url, id, type }
             val numero=acao.conteudo.trim()
             require(numero.matches(Regex("[0-9]{5,20}"))) { "Informe o número para buscar o avatar." }
-            val r=ApiLocal.requisicao(c,"GET","/user/avatar?phone=$numero",dispositivo,null)
+            val r=ApiLocal.requisicao(c,"GET","/user/avatar?phone=$numero&is_preview=false&is_community=false",dispositivo,null)
             check(r.optString("code")=="SUCCESS") { "A API não devolveu o avatar." }
-            r.optJSONObject("results")?.toString() ?: "{}"
+            val url = r.optJSONObject("results")?.optString("url").orEmpty()
+            // save_to_download da 031: guarda a foto em Download/avatar-<numero>.jpg.
+            if (acao.opcoes.contains("SALVAR")) JSONObject()
+                .put("url", url).put("numero", numero)
+                .put("arquivo", if (url.isBlank()) "" else AgendaContatos.salvarUrlEmDownload(c, numero, url))
+                .toString()
+            else r.optJSONObject("results")?.toString() ?: "{}"
         }
-        MotorFluxo.TipoAcao.LISTAR_GRUPOS -> {
-            // GET /user/my/groups -> { data:[{JID:{User,Server}, GroupName:{Name}, ...}] }
-            // Devolve só o que a tarefa entrega na referencia: nome e JID de cada grupo.
-            val r=ApiLocal.requisicao(c,"GET","/user/my/groups",dispositivo,null)
-            check(r.optString("code")=="SUCCESS") { "A API não devolveu os grupos." }
-            val dados=r.optJSONObject("results")?.optJSONArray("data") ?: JSONArray()
-            val saida=JSONArray()
-            for(i in 0 until dados.length()) {
-                val g=dados.optJSONObject(i) ?: continue
-                val jidObj=g.optJSONObject("JID") ?: JSONObject()
-                val usuario=jidObj.optString("User")
-                val servidor=jidObj.optString("Server","g.us")
-                val nome=g.optJSONObject("GroupName")?.optString("Name").orEmpty()
-                if (usuario.isBlank()) continue
-                saida.put(JSONObject().put("jid", if(servidor.isBlank()) usuario else "$usuario@$servidor").put("nome",nome))
-            }
-            saida.toString()
+        MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA -> {
+            // 029: grava na agenda as fotos do WhatsApp (todas ou so as que faltam).
+            require(AgendaContatos.permitida(c)) { "Permita o acesso aos contatos para atualizar as fotos da agenda." }
+            AgendaContatos.atualizar(c, dispositivo, acao.conteudo == "SO_SEM_FOTO", aoMudar)
+        }
+        MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA -> {
+            // 030: apaga as fotos que estao na agenda (nao mexe no WhatsApp).
+            require(AgendaContatos.permitida(c)) { "Permita o acesso aos contatos para remover as fotos da agenda." }
+            AgendaContatos.remover(c, aoMudar)
         }
         else -> error("Esta tarefa não é uma consulta.")
     }
