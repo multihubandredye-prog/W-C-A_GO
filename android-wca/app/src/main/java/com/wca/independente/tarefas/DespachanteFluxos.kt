@@ -115,12 +115,19 @@ object DespachanteFluxos {
             val r=ApiLocal.requisicao(c,"GET","/user/avatar?phone=$alvo&is_preview=false&is_community=false",dispositivo,null)
             check(r.optString("code")=="SUCCESS") { "A API não devolveu o avatar." }
             val url = r.optJSONObject("results")?.optString("url").orEmpty()
+            // A foto e baixada AQUI: o WebView nao alcanca 127.0.0.1 e nao baixa arquivos.
+            // local_url e o que a tela mostra; local_id permite o Download sem nova conexao.
+            val id = ArquivosConsulta.novoId()
+            val local = if (url.isBlank()) "" else ArquivosConsulta.guardar(c, id, url)
+            val saida = JSONObject().put("url", url).put("numero", numero)
+            if (local.isNotBlank()) saida.put("local_url", local).put("local_id", id)
             // save_to_download da 031: guarda a foto em Download/avatar-<numero>.jpg.
-            if (acao.opcoes.contains("SALVAR")) JSONObject()
-                .put("url", url).put("numero", numero)
-                .put("arquivo", if (url.isBlank()) "" else AgendaContatos.salvarUrlEmDownload(c, numero, url))
-                .toString()
-            else r.optJSONObject("results")?.toString() ?: "{}"
+            if (acao.opcoes.contains("SALVAR")) {
+                val nome = if (local.isBlank()) "" else ArquivosConsulta.salvarEmDownload(
+                    c, numero, ArquivosConsulta.bytes(c, id) ?: ByteArray(0))
+                saida.put("arquivo", nome)
+            }
+            saida.toString()
         }
         MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA -> {
             // 029: grava na agenda as fotos do WhatsApp (todas ou so as que faltam).

@@ -182,9 +182,9 @@ function abrirImagemDaConsulta(av){
   const fechar=button(tr('FECHAR'),()=>fecharJanela(fundo));
   fundo.append(imagem,legenda,fechar);
   // Download e link ficam DENTRO do visualizador: ele e a unica janela de foto do app.
+  // Sem link para navegador: a foto e salva pelo proprio app (botao abaixo).
   if(av.arquivo)fundo.append(el('p',tr('Salva em Download como ')+av.arquivo,'muted'));
   if(typeof av.baixar==='function')fundo.append(button(av.arquivo?tr('BAIXAR DE NOVO'):tr('SALVAR EM DOWNLOAD'),av.baixar));
-  if(av.url){const link=el('a',tr('ABRIR NO NAVEGADOR'),'consulta-link');link.href=av.url;link.target='_blank';link.rel='noopener';fundo.append(link)}
   fundo.onclick=ev=>{if(ev.target===fundo)fecharJanela(fundo)};
   document.body.append(fundo);animarEntrada(fundo,'janela');
   return true

@@ -156,4 +156,45 @@ function adicionarAvatar(w) {
   w.close();
 }
 
+// 11) a foto vem do arquivo local do app (o WebView não alcança a API em 127.0.0.1)
+{
+  const w = abrir(); adicionarAvatar(w);
+  w.eval(`envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({url:'http://127.0.0.1:3000/f.jpg',local_url:'https://consulta.wca.invalid/abc123/f.jpg',local_id:'abc123',numero:'558197573129'})}]}),'[]','OBTER_AVATAR')`);
+  const mini = w.document.querySelector('.avatar-linha .consulta-avatar');
+  assert.equal(mini.getAttribute('src'), 'https://consulta.wca.invalid/abc123/f.jpg',
+    'a miniatura precisa usar a foto já baixada pelo app');
+  const grande = w.document.querySelector('.image-view-overlay img');
+  assert.equal(grande.getAttribute('src'), 'https://consulta.wca.invalid/abc123/f.jpg',
+    'a tela cheia também usa o arquivo local');
+  assert.equal(w.document.querySelector('.image-view-overlay a'), null,
+    'nada de abrir navegador: a foto aparece dentro do app');
+  w.close();
+}
+
+// 12) SALVAR EM DOWNLOAD grava pelo app e confirma onde ficou
+{
+  const w = abrir(); adicionarAvatar(w);
+  let pedido = null;
+  w.AvulsoBridge.salvarAvatar = (numero, id, remota) => {pedido = {numero, id, remota}; return 'avatar-558197573129.jpg'};
+  w.eval(`envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({url:'http://127.0.0.1:3000/f.jpg',local_url:'https://consulta.wca.invalid/abc123/f.jpg',local_id:'abc123',numero:'558197573129'})}]}),'[]','OBTER_AVATAR')`);
+  [...w.document.querySelectorAll('.image-view-overlay button')].find(b => /SALVAR EM DOWNLOAD/.test(b.textContent)).click();
+  assert.equal(pedido.id, 'abc123', 'o app recebe o id do arquivo já baixado');
+  const toast = w.document.querySelector('.toast');
+  assert(toast && /avatar-558197573129\.jpg/.test(toast.textContent), 'o toast precisa dizer onde a foto ficou');
+  assert([...w.document.querySelectorAll('.image-view-overlay button')].some(b => /BAIXAR DE NOVO/.test(b.textContent)),
+    'depois de salvar o botão passa a oferecer baixar de novo');
+  w.close();
+}
+
+// 13) falha ao salvar avisa no toast em vez de fingir que salvou
+{
+  const w = abrir(); adicionarAvatar(w);
+  w.AvulsoBridge.salvarAvatar = () => '';
+  w.eval(`envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({url:'http://127.0.0.1:3000/f.jpg',local_url:'https://consulta.wca.invalid/abc123/f.jpg',local_id:'abc123',numero:'558197573129'})}]}),'[]','OBTER_AVATAR')`);
+  [...w.document.querySelectorAll('.image-view-overlay button')].find(b => /SALVAR EM DOWNLOAD/.test(b.textContent)).click();
+  const toast = w.document.querySelector('.toast');
+  assert(toast && /Não foi possível salvar/.test(toast.textContent), 'a falha precisa ser avisada');
+  w.close();
+}
+
 console.log('Aba avulsa: consulta sem destinatário, painel aberto, sem aviso antigo, resultado em toast OK');

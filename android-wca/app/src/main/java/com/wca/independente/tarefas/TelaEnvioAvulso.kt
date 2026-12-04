@@ -123,6 +123,20 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                 }
             }
         }
+        /**
+         * Grava a foto da consulta em Download. Usa os bytes que o app ja baixou
+         * (local_id); sem eles, baixa de novo pela URL da API. Devolve o nome do
+         * arquivo para a tela confirmar, ou vazio quando falhou.
+         */
+        @JavascriptInterface fun salvarAvatar(numero: String, localId: String, url: String): String {
+            val ctx = activity.applicationContext
+            val arquivo = localId.takeIf { it.matches(Regex("[a-f0-9]{8,64}")) } ?: ""
+            val bytes = ArquivosConsulta.bytes(ctx, arquivo)
+                // Sem o arquivo guardado (consulta anterior ao cache), tenta a URL da foto.
+                ?: if (url.startsWith("http")) ArquivosConsulta.guardarNovamente(ctx, url) else null
+            if (bytes == null || bytes.isEmpty()) return ""
+            return ArquivosConsulta.salvarEmDownload(ctx, numero, bytes)
+        }
         /** Agenda (029/030): a tela mostra o botao e o pedido acontece na MainActivity. */
         @JavascriptInterface fun permissaoAgenda(): Boolean = AgendaContatos.permitida(activity.applicationContext)
         @JavascriptInterface fun pedirPermissaoAgenda() {
@@ -317,6 +331,10 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
         }
         web.webViewClient=object: WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?)=true
+            // A foto da consulta vem de consulta.wca.invalid/<id>/<arquivo>: o Android
+            // baixou da API (loopback) e entrega aqui; a WebView nao tem rede propria.
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? =
+                ArquivosConsulta.responder(activity.applicationContext, request)
         }
         web.addJavascriptInterface(bridge,"AvulsoBridge")
         parent.addView(web,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
@@ -361,5 +379,5 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
     }
     /** Chamado quando a tela sai de primeiro plano: para o ciclo. */
     fun pausar() { vivo=false; main.removeCallbacks(atualizacao) }
-    fun encerrar() { encerrada=true; vivo=false; main.removeCallbacks(atualizacao); consultas.shutdownNow(); resultadoConfirmacao?.cancel();resultadoConfirmacao=null;confirmacao?.dismiss();confirmacao=null; web.removeJavascriptInterface("AvulsoBridge"); (web.parent as? ViewGroup)?.removeView(web); web.destroy() }
+    fun encerrar() { encerrada=true; vivo=false; ArquivosConsulta.limpar(activity.applicationContext); main.removeCallbacks(atualizacao); consultas.shutdownNow(); resultadoConfirmacao?.cancel();resultadoConfirmacao=null;confirmacao?.dismiss();confirmacao=null; web.removeJavascriptInterface("AvulsoBridge"); (web.parent as? ViewGroup)?.removeView(web); web.destroy() }
 }

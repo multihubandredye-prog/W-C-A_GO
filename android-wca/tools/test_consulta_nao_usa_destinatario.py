@@ -142,6 +142,29 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
         self.assertIn("val semDestino", arm)
         self.assertNotIn("val publica", arm)
 
+    def test_foto_e_baixada_pelo_app_e_servida_ao_webview(self):
+        arquivo = (RAIZ / "app/src/main/java/com/wca/independente/tarefas/ArquivosConsulta.kt").read_text(encoding="utf-8")
+        self.assertIn('consulta.wca.invalid', arquivo)
+        self.assertIn("fun guardar(", arquivo)
+        self.assertIn("fun responder(", arquivo)
+        self.assertIn("MediaStore.Downloads.EXTERNAL_CONTENT_URI", arquivo)
+        tela = (RAIZ / "app/src/main/java/com/wca/independente/tarefas/TelaEnvioAvulso.kt").read_text(encoding="utf-8")
+        # o WebView entrega o arquivo local no lugar de tentar buscar da API (127.0.0.1)
+        self.assertIn("shouldInterceptRequest", tela)
+        self.assertIn("ArquivosConsulta.responder", tela)
+        self.assertIn("salvarAvatar(numero: String, localId: String, url: String)", tela)
+        desp = (RAIZ / "app/src/main/java/com/wca/independente/tarefas/DespachanteFluxos.kt").read_text(encoding="utf-8")
+        self.assertIn("ArquivosConsulta.guardar(c, id, url)", desp)
+        self.assertIn('"local_url"', desp)
+
+    def test_tela_nao_abre_navegador_para_mostrar_a_foto(self):
+        extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+        self.assertNotIn("ABRIR NO NAVEGADOR", extra)
+        editor = (RAIZ / "app/src/main/assets/tarefas-editor.html").read_text(encoding="utf-8")
+        self.assertNotIn("ABRIR NO NAVEGADOR", editor)
+        self.assertIn("function salvarFotoDaConsulta(av)", extra)
+        self.assertIn("ponte.salvarAvatar", extra)
+
     def test_resultado_antigo_sai_quando_a_lista_fica_vazia(self):
         extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
         self.assertIn("function limparResultadoSeVazio()", extra)

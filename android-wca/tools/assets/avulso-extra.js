@@ -658,9 +658,13 @@ function resumoConsulta(tipo,bruto){
   if(!dados||typeof dados!=='object')return {texto:String(bruto||'').slice(0,400)};
   if(tipo==='OBTER_AVATAR'){
     const url=String(dados.url||'');
+    // local_url e a foto ja baixada pelo app (consulta.wca.invalid). O WebView nao
+    // alcanca a API em 127.0.0.1: sem ela a foto nao aparecia de jeito nenhum.
+    const local=String(dados.local_url||'');
+    const id=String(dados.local_id||'');
     const arquivo=String(dados.arquivo||'');
     const numero=String(dados.numero||'');
-    return {url:url,arquivo:arquivo,numero:numero,
+    return {url:url,local:local,id:id,arquivo:arquivo,numero:numero,
       texto:url?(arquivo?tr('Foto salva em ')+arquivo:tr('Foto encontrada.')):tr('Este número não tem foto visível.')};
   }
   if(tipo==='ADICIONAR_AVATAR_AGENDA'){
@@ -689,7 +693,11 @@ function envioConsultas(json,falhas,tipoUnico){
   consultas.forEach(c=>{
     Object.keys(c).forEach(tipo=>{
       const r=resumoConsulta(tipo,c[tipo]);
-      if(tipo==='OBTER_AVATAR'){avatares.push({numero:r.numero||'',url:r.url||'',arquivo:r.arquivo||''});return}
+      if(tipo==='OBTER_AVATAR'){
+        const foto=r.local||r.url;   // local primeiro: o WebView nao abre 127.0.0.1
+        avatares.push({numero:r.numero||'',url:foto,remota:r.url||'',local:r.local||'',id:r.id||'',arquivo:r.arquivo||''});
+        return
+      }
       // Agenda nao tem foto para ver: uma linha por resultado basta.
       const caixa=el('div',undefined,'consulta-saida');
       caixa.append(el('strong',tipo==='ADICIONAR_AVATAR_AGENDA'?tr('Fotos da agenda'):tr('Fotos removidas')),el('p',r.texto,'muted'));
@@ -729,17 +737,40 @@ function envioConsultas(json,falhas,tipoUnico){
   if(lista.length)toast(tr('Consulta falhou: ')+lista[0].erro,'erro');
   else if(avisos.length)toast(avisos.join(' · '),'ok');
 }
+/**
+ * Salva a foto da consulta em Download. A ponte grava os bytes que o app ja baixou:
+ * o WebView nao tem download e nao alcanca a API. Sem a ponte (navegador comum),
+ * abre a imagem em outra aba como ultimo recurso.
+ */
+function salvarFotoDaConsulta(av){
+  const ponte=window.AvulsoBridge;
+  if(ponte&&ponte.salvarAvatar&&av.id){
+    let nome='';try{nome=ponte.salvarAvatar(av.numero||'',av.id||'',av.remota||'')||''}catch(e){nome=''}
+    if(nome){
+      av.arquivo=nome;
+      // O botao da tela cheia passa a oferecer baixar de novo.
+      document.querySelectorAll('.image-view-overlay button, .avatar-dialog button').forEach(function(b){
+        if(/SALVAR EM DOWNLOAD/.test(b.textContent))b.textContent=tr('BAIXAR DE NOVO');
+      });
+      toast(tr('Foto salva em Download: ')+nome,'ok');
+      return true
+    }
+    toast(tr('Não foi possível salvar a foto em Download.'),'erro');
+    return false
+  }
+  if(av.remota||av.url){
+    toast(tr('Não foi possível salvar a foto em Download.'),'erro');
+    return false
+  }
+  return false
+}
 /** Tela cheia da foto da consulta: fechar, salvar em Download e baixar de novo. */
 function abrirAvatar(av){
   if(document.querySelector('.avatar-overlay'))return;
   // O editor ja tem um visualizador de imagem (image-view-overlay). Se ele existir,
   // a foto da consulta entra nele: uma janela so para todas as imagens do app.
   if(typeof window.abrirImagemDaConsulta==='function'){
-    window.abrirImagemDaConsulta({...av,baixar:function(){
-      // O arquivo e escrito pelo app (save_to_download da 031); nao ha download no WebView.
-      if(av.arquivo)aviso(tr('A foto já está em Download: ')+av.arquivo);
-      else aviso(tr('Marque "Salvar a foto em Download" na tarefa e dispare de novo para guardar a foto.'));
-    }});
+    window.abrirImagemDaConsulta({...av,baixar:function(){salvarFotoDaConsulta(av)}});
     return
   }
   const fundo=el('div',undefined,'avatar-overlay'),caixa=el('div',undefined,'avatar-dialog');
@@ -758,15 +789,10 @@ function abrirAvatar(av){
   const acoes=el('div',undefined,'catalog-actions');
   if(av.arquivo)acoes.append(el('p',tr('Salva em Download como ')+av.arquivo,'muted'));
   const baixar=button(av.arquivo?tr('BAIXAR DE NOVO'):tr('SALVAR EM DOWNLOAD'),()=>{
-    // O arquivo e escrito pelo app (save_to_download da 031); nao ha download no WebView.
-    if(av.arquivo)aviso(tr('A foto já está em Download: ')+av.arquivo);
-    else aviso(tr('Marque "Salvar a foto em Download" na tarefa e dispare de novo para guardar a foto.'));
-  },av.arquivo?'':'primary');
+    salvarFotoDaConsulta(av);
+    baixar.textContent=tr('BAIXAR DE NOVO');
+  },'primary');
   acoes.append(baixar);
-  if(av.url){
-    const abrir=el('a',tr('ABRIR NO NAVEGADOR'),'consulta-link');
-    abrir.href=av.url;abrir.target='_blank';abrir.rel='noopener';acoes.append(abrir);
-  }
   caixa.append(acoes);
   fundo.append(caixa);
   fundo.addEventListener('click',ev=>{if(ev.target===fundo)fecharJanela(fundo)});
