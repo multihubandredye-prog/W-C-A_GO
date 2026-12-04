@@ -1297,5 +1297,11 @@
  "Áudio selecionado. Toque em OUVIR ÁUDIO ou salve as configurações.": "Audio selezionato. Tocca ASCOLTA AUDIO o salva le impostazioni.",
  "Áudios e mensagens de voz, com filtro de formato": "Audio e messaggi vocali ricevuti, con filtro di formato",
  "×  CANCELAR PEDIDO": "× ANNULLA ORDINE",
- "áudio": "audio"
+ "áudio": "audio",
+ "Foto do grupo alterada": "Foto del gruppo modificata",
+ "Foto do grupo removida": "Foto del gruppo rimossa",
+ "Nome do grupo alterado": "Nome del gruppo modificato",
+ "Modo anúncio ativado": "Modalità annuncio attivata",
+ "Modo anúncio desativado": "Modalità annuncio disattivata",
+ "Saída dos grupos": "Uscita dai gruppi"
 }

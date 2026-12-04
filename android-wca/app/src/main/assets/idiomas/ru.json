@@ -1297,5 +1297,11 @@
  "Áudio selecionado. Toque em OUVIR ÁUDIO ou salve as configurações.": "Выбранный звук. Нажмите «СЛУШАТЬ АУДИО» или сохраните настройки.",
  "Áudios e mensagens de voz, com filtro de formato": "Полученные аудио и голосовые сообщения, с фильтром формата",
  "×  CANCELAR PEDIDO": "× ОТМЕНИТЬ ЗАКАЗ",
- "áudio": "аудио"
+ "áudio": "аудио",
+ "Foto do grupo alterada": "Фото группы изменено",
+ "Foto do grupo removida": "Фото группы удалено",
+ "Nome do grupo alterado": "Название группы изменено",
+ "Modo anúncio ativado": "Режим объявлений включён",
+ "Modo anúncio desativado": "Режим объявлений выключен",
+ "Saída dos grupos": "Выход из групп"
 }

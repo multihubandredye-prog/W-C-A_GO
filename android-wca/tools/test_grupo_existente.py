@@ -188,7 +188,9 @@ class Tela(unittest.TestCase):
         trecho = EXTRA[EXTRA.index("function grupoExistenteDaTarefa(box,a){"):]
         trecho = trecho[:5000]
         self.assertIn("escolherMidia('IMAGEM')", trecho)
-        self.assertIn("pendente=a", trecho)
+        # A foto do grupo tem pendencia propria (fotoPendente): `pendente` gravaria
+        # o token em tarefaImagem e a troca ficaria presa na primeira imagem.
+        self.assertIn("fotoPendente=a", trecho)
         self.assertIn("fotoRemovida", trecho)
 
     def test_foto_atual_do_grupo_na_tela(self):
@@ -198,6 +200,47 @@ class Tela(unittest.TestCase):
         self.assertIn("Foto atual do grupo", EXTRA)
         painel = EXTRA[EXTRA.index("function grupoExistenteDaTarefa(box,a){"):]
         self.assertIn("quadroFotoDoGrupo(a.alvos[0])", painel[:4000])
+
+    def test_trocar_a_foto_usa_um_pendente_proprio(self):
+        """Trocar a foto duas vezes na mesma tela precisa substituir a imagem.
+
+        O retorno da galeria (midiasRecebidas) grava em tarefaImagem quando `pendente`
+        esta marcado: a foto do grupo le `conteudo`, entao a segunda escolha se perdia
+        e a tela seguia enviando a primeira imagem ate reabrir o app.
+        """
+        self.assertIn("let fotoPendente=null", EXTRA)
+        # O botao da galeria marca a pendencia da foto do grupo, nao a generica.
+        inicio = EXTRA.index("const escolher=button(tr(a.conteudo?'TROCAR IMAGEM':'ESCOLHER IMAGEM')")
+        trecho = EXTRA[inicio:inicio + 1200]
+        self.assertIn("fotoPendente=a", trecho)
+        self.assertNotIn("pendente=a", trecho)
+        # midiasRecebidas trata a foto do grupo antes do ramo generico.
+        midias = EXTRA[EXTRA.index("function midiasRecebidas("):EXTRA.index("function voltarEditor(")]
+        self.assertIn("if(fotoPendente){", midias)
+        self.assertLess(midias.index("if(fotoPendente){"), midias.index("if(pendente){"))
+        self.assertIn("a.conteudo=token", midias)
+        self.assertIn("delete a.tarefaImagem", midias)
+        # GRUPO_IMAGEM nunca entra no ramo que grava tarefaImagem, nem no envio.
+        self.assertIn("if(a&&a.tipo==='GRUPO_IMAGEM')", midias)
+        self.assertIn("a.tipo==='GRUPO_IMAGEM'?null:(a.tarefaImagem", EXTRA)
+
+    def test_imagem_escolhida_aparece_na_tarefa(self):
+        """A tela precisa mostrar a imagem que vai ser enviada, nao so "1 / 1"."""
+        self.assertIn("data-foto-escolhida", EXTRA)
+        self.assertIn("miniaturasDeGrupo", EXTRA)
+        self.assertIn("function pedirMiniaturaDoGrupo(", EXTRA)
+        self.assertIn("fun miniaturaDoGrupo(grupo: String, token: String)", TELA)
+        self.assertIn("avatarDoGrupoRecebido(${JSONObject.quote(grupo)},'',${JSONObject.quote(base64)})", TELA)
+        self.assertIn("grupo-foto-escolha", (RAIZ / "tools/assets/avulso.css").read_text(encoding="utf-8"))
+
+    def test_resultado_do_grupo_sem_json_cru(self):
+        """Depois de enviar, o cartao diz o que mudou em vez de "Fotos removidas"."""
+        self.assertIn("const resumoGrupo=", EXTRA)
+        for rotulo in ("Foto do grupo alterada", "Foto do grupo removida", "Nome do grupo alterado",
+                       "Modo anúncio ativado", "Modo anúncio desativado", "Saída dos grupos"):
+            self.assertIn(rotulo, EXTRA)
+            for lang in ("pt", "en", "fr", "it", "ru"):
+                self.assertIn(rotulo, json.loads((IDIOMAS / f"{lang}.json").read_text(encoding="utf-8")), rotulo)
 
     def test_ponte_busca_o_avatar_do_grupo(self):
         trecho = TELA[TELA.index("avatarDoGrupo("):]

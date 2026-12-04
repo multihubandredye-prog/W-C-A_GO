@@ -3,10 +3,11 @@
 const assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('jsdom');
 const html=fs.readFileSync('android-wca/app/src/main/assets/tarefas-avulsas.html','utf8');
 const GRUPO='120363000000000001@g.us', OUTRO='120363000000000002@g.us';
-let enviado=null, galeria=0, pedidos=[];
+let enviado=null, galeria=0, pedidos=[], miniaturas=[];
 const d=new JSDOM(html,{runScripts:'dangerously',beforeParse(w){w.scrollTo=()=>{};
   w.AvulsoBridge={carregarContas(){},buscarCatalogo(){},enviar(j){enviado=JSON.parse(j)},
-    retomarProgresso(){},escolherMidia(){galeria++},avatarDoGrupo(dev,jid){pedidos.push(jid)}}}}),w=d.window,doc=w.document;
+    retomarProgresso(){},escolherMidia(){galeria++},avatarDoGrupo(dev,jid){pedidos.push(jid)},
+    miniaturaDoGrupo(jid,token){miniaturas.push(jid+'|'+token)}}}}),w=d.window,doc=w.document;
 const b=s=>[...doc.querySelectorAll('button')].find(x=>x.textContent.trim()===s);
 const tile=s=>[...doc.querySelectorAll('.task-picker-tile')].find(x=>x.textContent.includes(s));
 const acao=()=>JSON.parse(w.eval('JSON.stringify(atual.etapas[0].acoes[0])'));
@@ -48,6 +49,21 @@ w.eval(`avatarDoGrupoRecebido('${OUTRO}','AAAA')`);
 const img=doc.querySelector('img[data-foto-grupo]');
 assert(img && img.src.startsWith('data:image/jpeg;base64,'),'a foto atual nao pintou');
 console.log('OK foto atual do grupo: pedida e exibida');
+
+// 2b) TROCAR a foto de novo na MESMA tela (o bug: ficava preso na primeira)
+const SEGUNDA='fedcba9876543210fedcba9876543210';
+b('TROCAR IMAGEM').click();
+assert.equal(galeria,2,'a galeria precisou abrir de novo');
+w.eval(`midiasRecebidas(JSON.stringify(['${SEGUNDA}']))`);
+a=acao();
+assert.equal(a.conteudo,SEGUNDA,'a segunda imagem precisa substituir a primeira: '+a.conteudo);
+assert(!a.tarefaImagem,'foto do grupo nao pode virar tarefaImagem');
+// A miniatura da imagem escolhida aparece na propria tarefa.
+assert(miniaturas.some(x=>x.endsWith('|'+SEGUNDA)),'o app nao pediu a miniatura da imagem escolhida: '+JSON.stringify(miniaturas));
+w.eval(`avatarDoGrupoRecebido('${OUTRO}','','QUJD')`);
+const escolhida=doc.querySelector('img[data-foto-escolhida]');
+assert(escolhida && escolhida.src.startsWith('data:image/jpeg;base64,'),'a imagem escolhida nao apareceu no painel');
+console.log('OK trocar a foto de novo substitui a anterior na mesma tela');
 
 // 3) remover a foto: botao zera o token
 const remover=b('REMOVER FOTO');assert(remover,'botao de remover foto ausente');

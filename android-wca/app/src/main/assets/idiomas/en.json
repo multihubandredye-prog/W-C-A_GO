@@ -1297,5 +1297,11 @@
  "Áudio selecionado. Toque em OUVIR ÁUDIO ou salve as configurações.": "Selected audio. Tap LISTEN TO AUDIO or save the settings.",
  "Áudios e mensagens de voz, com filtro de formato": "Received audios and voice messages, with format filter",
  "×  CANCELAR PEDIDO": "× CANCEL ORDER",
- "áudio": "audio"
+ "áudio": "audio",
+ "Foto do grupo alterada": "Group photo changed",
+ "Foto do grupo removida": "Group photo removed",
+ "Nome do grupo alterado": "Group name changed",
+ "Modo anúncio ativado": "Announcement mode on",
+ "Modo anúncio desativado": "Announcement mode off",
+ "Saída dos grupos": "Left groups"
 }

@@ -1297,5 +1297,11 @@
  "Áudio selecionado. Toque em OUVIR ÁUDIO ou salve as configurações.": "Áudio selecionado. Toque em OUVIR ÁUDIO ou salve as configurações.",
  "Áudios e mensagens de voz, com filtro de formato": "Áudios e mensagens de voz, com filtro de formato",
  "×  CANCELAR PEDIDO": "×  CANCELAR PEDIDO",
- "áudio": "áudio"
+ "áudio": "áudio",
+ "Foto do grupo alterada": "Foto do grupo alterada",
+ "Foto do grupo removida": "Foto do grupo removida",
+ "Nome do grupo alterado": "Nome do grupo alterado",
+ "Modo anúncio ativado": "Modo anúncio ativado",
+ "Modo anúncio desativado": "Modo anúncio desativado",
+ "Saída dos grupos": "Saída dos grupos"
 }

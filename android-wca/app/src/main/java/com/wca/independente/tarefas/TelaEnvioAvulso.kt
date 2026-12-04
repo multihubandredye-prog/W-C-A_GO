@@ -153,6 +153,32 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                 js("avatarDoGrupoRecebido(${JSONObject.quote(grupo)},${JSONObject.quote(base64)})")
             }
         }
+        /**
+         * Miniatura de uma imagem JA escolhida na tarefa de foto do grupo.
+         *
+         * A galeria devolve so o token; a tela ficava com "1 / 1" sem mostrar a
+         * imagem (e, ao trocar de novo, parecia que a foto nao mudava). Aqui a
+         * imagem e reduzida e volta no MESMO retorno da foto do grupo, com um
+         * terceiro argumento, para cair no quadro certo.
+         */
+        @JavascriptInterface fun miniaturaDoGrupo(grupo: String, token: String) {
+            if (encerrada || !token.matches(Regex("[a-f0-9]{32}"))) return
+            consultas.execute {
+                val base64=runCatching {
+                    val file=ArmazenamentoFluxos.arquivoMidia(activity.applicationContext,token)
+                    val quadro=android.graphics.BitmapFactory.decodeFile(file.absolutePath) ?: error("Imagem inválida")
+                    val escala=if(quadro.width>320 || quadro.height>320) {
+                        val f=320f/Math.max(quadro.width,quadro.height)
+                        android.graphics.Bitmap.createScaledBitmap(quadro,(quadro.width*f).toInt().coerceAtLeast(1),(quadro.height*f).toInt().coerceAtLeast(1),true).also { if(it!==quadro) quadro.recycle() }
+                    } else quadro
+                    val out=java.io.ByteArrayOutputStream()
+                    escala.compress(android.graphics.Bitmap.CompressFormat.JPEG,72,out)
+                    escala.recycle()
+                    if(out.size()>300_000) "" else android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP)
+                }.getOrDefault("")
+                js("avatarDoGrupoRecebido(${JSONObject.quote(grupo)},'',${JSONObject.quote(base64)})")
+            }
+        }
         @JavascriptInterface fun escolherMidia(tipo: String) {
             val mime=when(tipo){"IMAGEM"->"image";"AUDIO"->"audio";"VIDEO"->"video";"DOCUMENTO"->"document";else->return}
             main.post {

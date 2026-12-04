@@ -552,7 +552,10 @@ function enviarTudo(){
 function paraAcaoAvulsa(a){
   const t=a.tarefaTexto||{};
   // A galeria guarda varias midias; sem isso so a primeira imagem saia no envio.
-  const md=a.tarefaImagem||a.tarefaVideo||a.tarefaAudio||a.tarefaDocumento;
+  // Foto do grupo usa UM token em `conteudo` e nao carrega midia de envio: era o
+  // tarefaImagem que sobrava de outra tarefa que deixava o envio preso na primeira
+  // imagem mesmo depois de escolher outra na galeria.
+  const md=a.tipo==='GRUPO_IMAGEM'?null:(a.tarefaImagem||a.tarefaVideo||a.tarefaAudio||a.tarefaDocumento);
   let midias=[],legendas=[];
   if(md){const chave=a.tipo==='IMAGEM'?'imagens':a.tipo==='VIDEO'?'videos':a.tipo==='AUDIO'?'audios':'documentos';
     const lista=Array.isArray(md[chave])?md[chave]:(a.conteudo?[{token:a.conteudo,legenda:md.legenda||''}]:[]);
@@ -901,6 +904,18 @@ function envioConsultas(json,falhas,tipoUnico){
   if(AV.painelResumo)AV.painelResumo.textContent=tr(lista.length?'Consulta com falhas':'Consulta concluída');
   AV.emConsulta=false;
   AV.rotuloAtual='';
+  // Foto/nome/anuncio/sair de grupo: o cartao precisa dizer o que mudou em cada
+  // grupo, nao o JSON cru da API (que parecia "Fotos removidas").
+  const resumoGrupo=(tipo,bruto)=>{
+    let d=null;try{d=JSON.parse(bruto)}catch(e){}
+    if(!d||typeof d!=='object')return null;
+    if(tipo==='GRUPO_IMAGEM')return {rotulo:d.foto?tr('Foto do grupo alterada'):tr('Foto do grupo removida'),detalhe:String(d.grupo||'')};
+    if(tipo==='GRUPO_NOME')return {rotulo:tr('Nome do grupo alterado'),detalhe:(d.nome?d.nome+' · ':'')+String(d.grupo||'')};
+    if(tipo==='GRUPO_ANUNCIO')return {rotulo:d.announce?tr('Modo anúncio ativado'):tr('Modo anúncio desativado'),detalhe:String(d.grupo||'')};
+    if(tipo==='GRUPO_SAIR')return {rotulo:tr('Saída dos grupos'),detalhe:(d.saiu??0)+'/'+(d.grupos??0)};
+    return null
+  };
+  const avisos=[];
   const card=el('div',undefined,'card');
   card.append(el('h2',tr('Resultado da consulta')));
   const titulo=tipoUnico?String(tipoUnico).split(',')[0]:'';
@@ -928,13 +943,28 @@ function envioConsultas(json,falhas,tipoUnico){
         if(r.grupo)avisos.push(tr(tipo==='CRIAR_GRUPO'?'Grupo criado: ':'Administradores promovidos: ')+r.grupo);
         return
       }
+      const grupo=resumoGrupo(tipo,c[tipo]);
+      if(grupo){
+        // Depois de enviar, o quadro "Foto atual do grupo" precisa buscar de novo:
+        // sem isto a tela seguia mostrando a foto velha e parecia que nada mudou.
+        if(tipo==='GRUPO_IMAGEM'){
+          let d=null;try{d=JSON.parse(c[tipo])}catch(e){}
+          const jid=d&&d.grupo?String(d.grupo):'';
+          if(jid){delete fotosDeGrupo[jid];delete pedidosDeGrupo[jid];
+            if(typeof pedirFotoDoGrupo==='function')setTimeout(()=>pedirFotoDoGrupo(jid),600);}
+        }
+        const caixa=el('div',undefined,'consulta-saida');
+        caixa.append(el('strong',grupo.rotulo),el('p',grupo.detalhe,'muted'));
+        card.append(caixa);
+        avisos.push(grupo.rotulo+(grupo.detalhe?' · '+grupo.detalhe:''));
+        return
+      }
       // Agenda nao tem foto para ver: uma linha por resultado basta.
       const caixa=el('div',undefined,'consulta-saida');
       caixa.append(el('strong',tipo==='ADICIONAR_AVATAR_AGENDA'?tr('Fotos da agenda'):tr('Fotos removidas')),el('p',r.texto,'muted'));
       card.append(caixa);
     });
   });
-  const avisos=[];
   if(avatares.length){
     // A foto ABRE na tela, como uma imagem escolhida no WhatsApp. Baixar virou opcao
     // do visualizador, nao a unica saida da consulta.
@@ -1082,7 +1112,32 @@ function repetirContasAvulso(){
 }
 function midiasRecebidas(lista,msg){
   let itens=[];try{itens=JSON.parse(lista||'[]')}catch(e){}
-  if(pendente){const a=pendente;
+  // Foto do GRUPO: uma imagem, guardada em conteudo. A miniatura volta pela ponte
+  // (avatarDoGrupoRecebido com o terceiro argumento) e aparece no proprio painel.
+  if(fotoPendente){
+    const a=fotoPendente;fotoPendente=null;
+    const token=itens.length?String(itens[0]):'';
+    if(token){
+      a.conteudo=token;a.fotoRemovida=false;
+      // Tarefa de foto do grupo nao usa midia de envio: o que sobrar de outra
+      // tarefa (tarefaImagem) fazia o envio repetir a mesma imagem antiga.
+      delete a.tarefaImagem;delete a.midia;
+      const jid=(a.alvos&&a.alvos[0])||'';
+      miniaturasDeGrupo[jid]=miniaturasDeGrupo[jid]||{};
+      const ponte=(typeof ponteAvulsa==='function'&&ponteAvulsa())||window.AvulsoBridge||window.FluxosBridge;
+      if(ponte&&ponte.miniaturaDoGrupo&&jid)try{ponte.miniaturaDoGrupo(jid,token)}catch(e){}
+      else if(ponte&&ponte.miniatura)try{ponte.miniatura(token)}catch(e){}
+      revalidarGrupo(a);
+    }
+    if(msg)aviso(msg);
+    desenharAvulso();
+    return
+  }
+  if(pendente){
+    const a=pendente;
+    // GRUPO_IMAGEM le `conteudo`; cair aqui gravaria em tarefaImagem e a foto
+    // escolhida se perderia (a tela nunca mudava da primeira imagem).
+    if(a&&a.tipo==='GRUPO_IMAGEM'){if(itens.length){a.conteudo=String(itens[0])}pendente=null;if(msg)aviso(msg);desenharAvulso();return}
     const chave=a.tipo==='IMAGEM'?'tarefaImagem':a.tipo==='VIDEO'?'tarefaVideo':a.tipo==='AUDIO'?'tarefaAudio':'tarefaDocumento';
     const nome=a.tipo==='IMAGEM'?'imagens':a.tipo==='VIDEO'?'videos':a.tipo==='AUDIO'?'audios':'documentos';
     a[chave]=a[chave]||{legenda:'',visualizacaoUnica:false,comprimir:false};
@@ -1120,6 +1175,40 @@ function prepararNovo(){$('app').replaceChildren();desenharAvulso();return false
  */
 const fotosDeGrupo={};
 const pedidosDeGrupo={};
+/** Miniaturas das imagens escolhidas para um grupo: `{jid: {token: 'data:...'}}`.
+ *  A galeria devolve so o token; sem a miniatura o painel dizia "1 / 1" sem
+ *  mostrar qual foto ia ser enviada. */
+const miniaturasDeGrupo={};
+/** Tarefa de foto do grupo que esta esperando a galeria. Separada de `pendente`:
+ *  o retorno de midiasRecebidas gravaria o token em tarefaImagem, e a foto do
+ *  grupo le `conteudo` (por isso a troca ficava presa na primeira imagem). */
+let fotoPendente=null;
+/** Pede ao Android a miniatura de um token ja escolhido (reenvio salvo). */
+function pedirMiniaturaDoGrupo(jid,token){
+  if(!/^[a-f0-9]{32}$/.test(String(token||'')))return;
+  const p=(typeof ponteAvulsa==='function'&&ponteAvulsa())||window.AvulsoBridge||window.FluxosBridge;
+  // A ponte especifica ja devolve a imagem no quadro certo (avatarDoGrupoRecebido);
+  // a generica miniatura() so serve de reserva.
+  if(p&&p.miniaturaDoGrupo&&jid){try{p.miniaturaDoGrupo(jid,token)}catch(e){return}}
+  else if(p&&p.miniatura)try{p.miniatura(token)}catch(e){}
+  // O Android devolve em miniaturaRecebida(token,base64): guarda para este grupo.
+  if(!window.__fotoGrupoMiniatura){
+    window.__fotoGrupoMiniatura=true;
+    const anterior=window.miniaturaRecebida;
+    window.miniaturaRecebida=function(tok,b64){
+      if(typeof anterior==='function')anterior(tok,b64);
+      const t=(atual&&atual.etapas&&atual.etapas[0]&&atual.etapas[0].acoes||[])
+        .find(a=>a&&a.tipo==='GRUPO_IMAGEM'&&String(a.conteudo||'')===String(tok||''));
+      if(t&&t.alvos&&t.alvos[0]){
+        miniaturasDeGrupo[t.alvos[0]]=miniaturasDeGrupo[t.alvos[0]]||{};
+        miniaturasDeGrupo[t.alvos[0]][tok]='data:image/jpeg;base64,'+b64;
+        document.querySelectorAll('img[data-foto-escolhida]').forEach(img=>{
+          if(img.dataset.fotoEscolhida===t.alvos[0])img.src=miniaturasDeGrupo[t.alvos[0]][tok];
+        });
+      }
+    };
+  }
+}
 /** Pede ao Android a foto atual do grupo (a WebView nao alcanca a API local). */
 function pedirFotoDoGrupo(jid){
   if(!jid||!/@g\.us$/.test(jid))return;
@@ -1131,8 +1220,20 @@ function pedirFotoDoGrupo(jid){
   try{p.avatarDoGrupo(AV.dispositivo,jid)}catch(e){}
 }
 /** Resposta da ponte: guarda e redesenha so o quadro da foto. */
-function avatarDoGrupoRecebido(jid,base64){
+function avatarDoGrupoRecebido(jid,base64,escolhida){
   if(!jid)return;
+  // `escolhida` (opcional) e a miniatura da imagem que o usuario acabou de
+  // escolher para este grupo: sem ela o painel so dizia "1 / 1".
+  if(escolhida&&/^[A-Za-z0-9+/=]+$/.test(String(escolhida))){
+    miniaturasDeGrupo[jid]=miniaturasDeGrupo[jid]||{};
+    const tarefa=tarefaDaFoto(jid);
+    if(tarefa&&tarefa.conteudo)miniaturasDeGrupo[jid][tarefa.conteudo]='data:image/jpeg;base64,'+escolhida;
+    else miniaturasDeGrupo[jid].__ultima='data:image/jpeg;base64,'+escolhida;
+    document.querySelectorAll('img[data-foto-escolhida]').forEach(img=>{
+      if(img.dataset.fotoEscolhida===jid)img.src=miniaturaDoGrupo(jid,tarefa?tarefa.conteudo:'');
+    });
+    return
+  }
   const valido=/^[A-Za-z0-9+/=]+$/.test(String(base64||''));
   fotosDeGrupo[jid]=valido&&base64?'data:image/jpeg;base64,'+base64:'';
   // Redesenha sem perder a rolagem: troca so os quadros que ja estao na tela.
@@ -1145,6 +1246,25 @@ function avatarDoGrupoRecebido(jid,base64){
   document.querySelectorAll('img[data-foto-grupo]').forEach(img=>{
     if(img.dataset.fotoGrupo===jid)img.hidden=!fotosDeGrupo[jid];
   });
+}
+/** Existe foto atual guardada para o grupo (o quadro nao esta em "?"). */
+function temFotoDoGrupo(jid){return !!fotosDeGrupo[jid]}
+/** Mantem alvos e a lista de grupos em sincronia sem recarregar a tela inteira. */
+function revalidarGrupo(a){
+  if(!a||!Array.isArray(a.alvos))a&&(a.alvos=[]);
+  if(a&&a.tipo==='GRUPO_IMAGEM'){a.grupo=a.alvos[0]||'';a.grupos=a.alvos.slice();}
+  else if(a&&a.tipo!=='GRUPO_SAIR'){a.grupo=a.alvos[0]||'';}
+  return a
+}
+/** Tarefa de foto do grupo que tem este jid escolhido (para achar o token certo). */
+function tarefaDaFoto(jid){
+  const acoes=(atual&&atual.etapas&&atual.etapas[0]&&atual.etapas[0].acoes)||[];
+  return acoes.find(a=>a&&a.tipo==='GRUPO_IMAGEM'&&Array.isArray(a.alvos)&&a.alvos.indexOf(jid)>=0)||null
+}
+/** Miniatura da imagem escolhida para o grupo: a do token que esta na tarefa. */
+function miniaturaDoGrupo(jid,token){
+  const m=miniaturasDeGrupo[jid]||{};
+  return m[String(token||'')]||m.__ultima||''
 }
 /** Quadro redondo com a foto atual do grupo (ou "?" quando ainda nao chegou/nao tem). */
 function quadroFotoDoGrupo(jid){
@@ -1227,18 +1347,37 @@ if(a.tipo==='GRUPO_IMAGEM'||a.tipo==='GRUPO_NOME'||a.tipo==='GRUPO_ANUNCIO'||a.t
     }
     // A foto do grupo e UMA imagem: nada de galeria nem de token na tela.
     const escolhida=String(a.conteudo||'');
+    // A imagem escolhida aparece AQUI, na propria tarefa: antes a tela dizia so
+    // "1 / 1" e o usuario nao via qual foto ia ser enviada.
+    if(escolhida){
+      const alvo=a.alvos[0]||'';
+      const miniatura=el('div',undefined,'grupo-foto-linha grupo-foto-escolha');
+      const imagem=el('img',undefined,'grupo-foto-img');
+      imagem.alt=tr('Imagem escolhida');
+      imagem.dataset.fotoEscolhida=alvo;
+      const src=miniaturaDoGrupo(alvo,escolhida);
+      if(src)imagem.src=src;
+      miniatura.append(imagem,el('strong',tr('Imagem escolhida')));
+      box.append(miniatura);
+      // A ponte da aba manda a miniatura logo depois da escolha; aqui so falta
+      // quando a tarefa veio de um envio salvo (a miniatura nao acompanha o rascunho).
+      if(!src)pedirMiniaturaDoGrupo(alvo,escolhida);
+    }
     box.append(el('p',escolhida?tr('Imagem escolhida')+' · 1 / 1':tr('Nenhuma imagem escolhida'),'muted'));
     const linha=el('div',undefined,'envio-acoes');
     const escolher=button(tr(a.conteudo?'TROCAR IMAGEM':'ESCOLHER IMAGEM'),()=>{
       if(!a.alvos.length){aviso(tr('Escolha o grupo antes da imagem.'));return}
-      // `pendente` e o que o retorno da ponte (midiasRecebidas) usa para saber em
-      // qual tarefa gravar o token; sem ele a imagem escolhida se perdia.
-      pendente=a;
+      // A foto do grupo NAO pode usar a pendencia generica: aquele retorno grava
+      // em tarefaImagem e o token nunca chegava em `conteudo`, entao trocar a foto
+      // de novo ficava preso na primeira imagem ate reabrir o app.
+      fotoPendente=a;
       const ponte=(typeof ponteAvulsa==='function'&&ponteAvulsa())||window.AvulsoBridge||window.FluxosBridge;
       if(ponte&&ponte.escolherMidia)ponte.escolherMidia('IMAGEM');
       else aviso(tr('Não foi possível abrir a galeria.'));
     });
-    const remover=button(tr('REMOVER FOTO'),()=>{a.conteudo='';a.fotoRemovida=true;render()},'danger');
+    // Remover a foto e uma TAREFA: troca a imagem ou deixa o grupo sem foto.
+    // Recarregar a tela aqui apagava o resto do que estava montado.
+    const remover=button(tr('REMOVER FOTO'),()=>{a.conteudo='';a.fotoRemovida=true;revalidarGrupo(a);desenharAvulso()},'danger');
     linha.append(escolher,remover);
     box.append(linha);
     const explicacao=a.conteudo?tr('A foto será trocada pela imagem escolhida.')
