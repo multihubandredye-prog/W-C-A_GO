@@ -78,10 +78,38 @@ function adicionarAvatar(w) {
   const w = abrir(); adicionarAvatar(w);
   w.eval(`envioResultado(false,'Tipo não suportado',0,0,'[]')`);
   const envio = () => w.document.querySelector('[data-avulso=envio]').textContent;
-  assert(envio().includes('Tipo não suportado'), 'o resultado aparece antes de remover');
+  // o erro agora mora no toast; o card guarda o resumo do envio
+  assert(envio().includes('Envio interrompido'), 'o resultado aparece antes de remover');
+  assert(w.document.querySelector('.toast').textContent.includes('Tipo não suportado'),
+    'o erro aparece no toast antes de remover');
   w.eval('atual.etapas[0].acoes.splice(0,1);desenharAvulso()');
   assert(!envio().includes('Tipo não suportado'),
     'sem tarefas, o resultado/erro antigo tem que sair da tela');
+  w.close();
+}
+
+// 6) falha de envio comum também sai em toast, nunca no card "Envio interrompido"
+{
+  const w = abrir();
+  w.eval("atual.etapas[0].acoes=[{tipo:'TEXTO',conteudo:'oi',opcoes:[]}]");
+  w.eval("envioResultado(false,'Sem conexão com a API',0,1,'[]')");
+  const card = [...w.document.querySelectorAll('[data-avulso=envio] h2')].map(h => h.textContent);
+  assert(card.includes('Envio interrompido'), 'o resumo continua no card');
+  assert.equal(w.document.querySelectorAll('[data-avulso=envio] .notice').length, 0,
+    'erro de envio não pode ficar inline no card');
+  const toast = w.document.querySelector('.toast');
+  assert(toast && toast.textContent.includes('Sem conexão com a API'), 'o erro precisa subir em toast');
+  w.close();
+}
+
+// 7) erro de consulta também não fica no card
+{
+  const w = abrir(); adicionarAvatar(w);
+  w.eval("envioConsultas('{}',JSON.stringify([{rotulo:'Consulta',erro:'Tipo não suportado'}]),'OBTER_AVATAR')");
+  assert.equal(w.document.querySelectorAll('[data-avulso=envio] .notice').length, 0,
+    'falha da consulta vai para o toast, não para o card');
+  const toast = w.document.querySelector('.toast');
+  assert(toast && toast.textContent.includes('Tipo não suportado'), 'a falha precisa aparecer no toast');
   w.close();
 }
 

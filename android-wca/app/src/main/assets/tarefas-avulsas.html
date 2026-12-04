@@ -1090,9 +1090,14 @@ function envioResultado(ok,erro,enviados,total,falhas){
   const card=el('div',undefined,'card');
   card.append(el('h2',ok?tr('Envio concluído'):tr('Envio interrompido')));
   card.append(el('p',tr('Enviados: ')+enviados+'/'+total));
-  if(erro)card.append(el('p',erro,'notice'));
-  lista.slice(0,20).forEach(f=>card.append(el('p',(f.rotulo||'')+': '+(f.erro||''),'notice')));
+  // O card guarda so o resumo. Erro mora no toast do topo (mesmo padrao do aviso
+  // de API conectada): inline ele ficava preso na tela depois de remover a tarefa.
+  const falhou=[];
+  if(erro)falhou.push(erro);
+  lista.slice(0,20).forEach(f=>falhou.push((f.rotulo?f.rotulo+': ':'')+(f.erro||'')));
   AV.progresso=null;AV.resultado=card;desenharAvulso();
+  if(falhou.length)toast(falhou.slice(0,3).join(' · '),'erro');
+  else if(!ok)toast(tr('Envio interrompido'),'erro');
 }
 /**
  * Resultado das consultas (Obter avatar / Listar grupos). Nao ha "enviados": o
@@ -1159,7 +1164,6 @@ function envioConsultas(json,falhas,tipoUnico){
     });
   });
   if(!consultas.length&&!lista.length)card.append(el('p',tr('A consulta não devolveu dados.'),'muted'));
-  lista.slice(0,20).forEach(f=>card.append(el('p',(f.rotulo||'')+': '+(f.erro||''),'notice')));
   AV.progresso=null;AV.resultado=card;desenharAvulso();
   // Toast: o resultado curto sobe para o topo, como o aviso de API conectada.
   if(lista.length)toast(tr('Consulta falhou: ')+lista[0].erro,'erro');

@@ -79,6 +79,14 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
         self.assertIn("function resumoConsulta(tipo,bruto)", extra)
         self.assertIn("consulta-avatar", extra)
 
+    def test_erros_vao_para_o_toast_e_nao_para_o_card(self):
+        extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+        envio = extra[extra.index("function envioResultado"):extra.index("function resumoConsulta")]
+        self.assertNotIn("'notice'", envio)
+        self.assertIn("toast(", envio)
+        consulta = extra[extra.index("function envioConsultas"):]
+        self.assertNotIn("'notice'", consulta[:consulta.index("function ", 10)])
+
     def test_resultado_antigo_sai_quando_a_lista_fica_vazia(self):
         extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
         self.assertIn("function limparResultadoSeVazio()", extra)
