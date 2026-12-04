@@ -57,8 +57,13 @@ class ChamadasDaApi(unittest.TestCase):
     def test_avatar_usa_o_endpoint_da_referencia(self):
         trecho = DESPACHANTE[DESPACHANTE.index("internal fun consultar"):]
         trecho = trecho[:900]
-        self.assertIn('"/user/avatar?phone=$numero&is_preview=false&is_community=false"', trecho)
+        self.assertIn('"/user/avatar?phone=$alvo&is_preview=false&is_community=false"', trecho)
         self.assertIn("dispositivo", trecho)
+
+    def test_lid_escolhe_o_formato_do_numero(self):
+        # 031: %lid true -> @lid; false -> @s.whatsapp.net (aqui o numero sem sufixo)
+        trecho = DESPACHANTE[DESPACHANTE.index("internal fun consultar"):]
+        self.assertIn('if(acao.opcoes.contains("LID")) "$numero@lid" else numero', trecho[:900])
 
     def test_avatar_salva_em_download_quando_pedido(self):
         # 031: save_to_download=true -> Download/avatar-<numero>.jpg

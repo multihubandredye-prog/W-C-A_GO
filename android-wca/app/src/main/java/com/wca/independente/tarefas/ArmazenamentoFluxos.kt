@@ -250,7 +250,7 @@ object ArmazenamentoFluxos {
                         if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR) require(conteudo.matches(Regex("[0-9]{5,20}"))) { "Informe o número do avatar." }
                         else if (tipoAcao == MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA) require(conteudo.isEmpty() || conteudo == "SO_SEM_FOTO") { "Modo da agenda inválido." }
                         else require(conteudo.isEmpty()) { "Remover fotos não usa texto." }
-                        require(tipoAcao != MotorFluxo.TipoAcao.OBTER_AVATAR || paraValidar.optJSONArray("opcoes")?.let { o -> (0 until o.length()).all { o.optString(it) == "SALVAR" } } != false) { "Opção do avatar inválida." }
+                        require(tipoAcao != MotorFluxo.TipoAcao.OBTER_AVATAR || paraValidar.optJSONArray("opcoes")?.let { o -> (0 until o.length()).all { o.optString(it) in setOf("SALVAR", "LID") } } != false) { "Opção do avatar inválida." }
                         // O ultimo argumento nomeado evita a ambiguidade entre as duas
                         // sobrecargas do construtor (localizacao x idStatus).
                         acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, null))

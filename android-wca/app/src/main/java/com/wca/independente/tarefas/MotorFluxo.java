@@ -159,7 +159,7 @@ public final class MotorFluxo {
             if (tipo == TipoAcao.LINK && !this.conteudo.matches("(?i)^(https?://|www\\.)\\S{3,}$"))
                 throw new IllegalArgumentException("Link inválido");
             // 031: save_to_download e a unica opcao; as demais consultas nao tem opcao nenhuma.
-            if (tipo == TipoAcao.OBTER_AVATAR && !this.opcoes.stream().allMatch("SALVAR"::equals))
+            if (tipo == TipoAcao.OBTER_AVATAR && !this.opcoes.stream().allMatch(o -> o.equals("SALVAR") || o.equals("LID")))
                 throw new IllegalArgumentException("Opção do avatar inválida");
             if ((tipo == TipoAcao.ADICIONAR_AVATAR_AGENDA || tipo == TipoAcao.REMOVER_AVATAR_AGENDA) && !this.opcoes.isEmpty())
                 throw new IllegalArgumentException("Opções inesperadas");

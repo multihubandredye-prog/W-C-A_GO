@@ -143,7 +143,7 @@ public final class ExecucaoTarefas {
             }
             // Só estes tipos usam destinatários; os demais agem sobre algo já existente.
             if (!usaDestinatarios() && !opcoes.isEmpty() && tipo != Tipo.ENQUETE && tipo != Tipo.OBTER_AVATAR) throw new IllegalArgumentException("Opções inesperadas");
-            if (tipo == Tipo.OBTER_AVATAR && !opcoes.stream().allMatch("SALVAR"::equals)) throw new IllegalArgumentException("Opção do avatar inválida");
+            if (tipo == Tipo.OBTER_AVATAR && !opcoes.stream().allMatch(o -> o.equals("SALVAR") || o.equals("LID"))) throw new IllegalArgumentException("Opção do avatar inválida");
         }
 
         /** Consultas e acoes na agenda nao tem destinatario. */

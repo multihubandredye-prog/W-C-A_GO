@@ -110,7 +110,9 @@ object DespachanteFluxos {
             // GET /user/avatar?phone=...  ->  { url, id, type }
             val numero=acao.conteudo.trim()
             require(numero.matches(Regex("[0-9]{5,20}"))) { "Informe o número para buscar o avatar." }
-            val r=ApiLocal.requisicao(c,"GET","/user/avatar?phone=$numero&is_preview=false&is_community=false",dispositivo,null)
+            // %lid da 031: true consulta o numero no formato @lid; false usa o numero comum.
+            val alvo=if(acao.opcoes.contains("LID")) "$numero@lid" else numero
+            val r=ApiLocal.requisicao(c,"GET","/user/avatar?phone=$alvo&is_preview=false&is_community=false",dispositivo,null)
             check(r.optString("code")=="SUCCESS") { "A API não devolveu o avatar." }
             val url = r.optJSONObject("results")?.optString("url").orEmpty()
             // save_to_download da 031: guarda a foto em Download/avatar-<numero>.jpg.
