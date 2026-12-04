@@ -140,6 +140,15 @@ object ArquivosConsulta {
         }.getOrNull()
     }
 
+    /** Apaga um arquivo ja usado (a foto atual do grupo e so para exibir). */
+    fun limparUm(c: Context, id: String) {
+        if (!id.matches(Regex("[a-f0-9]{8,64}"))) return
+        synchronized(lock) {
+            cache.remove(id)
+            runCatching { pasta(c).listFiles()?.forEach { if (it.name.startsWith("$id.")) it.delete() } }
+        }
+    }
+
     /** Limpa arquivos de consultas antigas (chamado ao fechar a aba). */
     fun limpar(c: Context) {
         synchronized(lock) {

@@ -24,6 +24,7 @@ AVULSO = (T / "ExecutorAvulso.kt").read_text(encoding="utf-8")
 EDITOR = (RAIZ / "app/src/main/assets/tarefas-editor.html").read_text(encoding="utf-8")
 EXTRA = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
 SELETOR = (RAIZ / "tools/assets/avulso-seletor.js").read_text(encoding="utf-8")
+TELA = (T / "TelaEnvioAvulso.kt").read_text(encoding="utf-8")
 API_LOCAL = (RAIZ / "app/src/main/java/com/wca/independente/ApiLocal.kt").read_text(encoding="utf-8")
 IDIOMAS = RAIZ / "app/src/main/assets/idiomas"
 TIPOS = ("GRUPO_IMAGEM", "GRUPO_NOME", "GRUPO_ANUNCIO", "GRUPO_SAIR")
@@ -189,6 +190,22 @@ class Tela(unittest.TestCase):
         self.assertIn("escolherMidia('IMAGEM')", trecho)
         self.assertIn("pendente=a", trecho)
         self.assertIn("fotoRemovida", trecho)
+
+    def test_foto_atual_do_grupo_na_tela(self):
+        # O usuario pediu: ao alterar a foto, ver a foto que esta no grupo hoje.
+        self.assertIn("function pedirFotoDoGrupo(", EXTRA)
+        self.assertIn("avatarDoGrupoRecebido", EXTRA)
+        self.assertIn("Foto atual do grupo", EXTRA)
+        painel = EXTRA[EXTRA.index("function grupoExistenteDaTarefa(box,a){"):]
+        self.assertIn("quadroFotoDoGrupo(a.alvos[0])", painel[:4000])
+
+    def test_ponte_busca_o_avatar_do_grupo(self):
+        trecho = TELA[TELA.index("avatarDoGrupo("):]
+        trecho = trecho[:3200]
+        self.assertIn('"/user/avatar?phone=$grupo', trecho)
+        self.assertIn("avatarDoGrupoRecebido", trecho)
+        # devolve base64 (data URL montada no JS)
+        self.assertIn("Base64.encodeToString", trecho)
 
     def test_eliminar_nao_usa_destinatarios(self):
         # Os quatro entram na lista por TIPOS_GRUPO, que tambem alimenta TIPOS_CONSULTA.

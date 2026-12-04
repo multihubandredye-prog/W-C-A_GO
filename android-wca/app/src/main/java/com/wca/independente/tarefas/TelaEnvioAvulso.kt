@@ -113,6 +113,46 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                 }.onSuccess { js("miniaturaRecebida(${JSONObject.quote(token)},${JSONObject.quote(it)})") }
             }
         }
+        /**
+         * Foto ATUAL de um grupo (GET /user/avatar?phone=<jid>).
+         *
+         * A tela pede ao escolher o grupo na tarefa "Alterar avatar": sem isso o
+         * usuario trocava a foto sem ver a que estava la. A imagem e baixada aqui
+         * (o WebView nao alcanca 127.0.0.1) e volta como data: URL pequena, igual a
+         * miniatura da galeria. Sem foto, devolve vazio -- a tela mostra o circulo
+         * com "?".
+         */
+        @JavascriptInterface fun avatarDoGrupo(dispositivo: String, grupo: String) {
+            if (encerrada || dispositivo.isBlank()) return
+            if (!grupo.endsWith("@g.us") || !grupo.substringBefore('@').matches(Regex("[0-9]{5,20}(-[0-9]{1,20})?"))) return
+            consultas.execute {
+                val foto=runCatching {
+                    val r=ApiLocal.requisicao(activity.applicationContext,"GET",
+                        "/user/avatar?phone=$grupo&is_preview=false&is_community=false",dispositivo,null)
+                    if (r.optString("code")!="SUCCESS") ""
+                    else r.optJSONObject("results")?.optString("url").orEmpty()
+                }.getOrDefault("")
+                var base64=""
+                if (foto.startsWith("http")) {
+                    val id=ArquivosConsulta.novoId()
+                    val local=runCatching { ArquivosConsulta.guardar(activity.applicationContext,id,foto) }.getOrDefault("")
+                    val bytes=if (local.isBlank()) null else ArquivosConsulta.bytes(activity.applicationContext,id)
+                    if (bytes!=null && bytes.isNotEmpty()) base64=runCatching {
+                        val quadro=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size) ?: error("Imagem inválida")
+                        val escala=if(quadro.width>320 || quadro.height>320) {
+                            val f=320f/Math.max(quadro.width,quadro.height)
+                            android.graphics.Bitmap.createScaledBitmap(quadro,(quadro.width*f).toInt().coerceAtLeast(1),(quadro.height*f).toInt().coerceAtLeast(1),true).also { if(it!==quadro) quadro.recycle() }
+                        } else quadro
+                        val out=java.io.ByteArrayOutputStream()
+                        escala.compress(android.graphics.Bitmap.CompressFormat.JPEG,72,out)
+                        escala.recycle()
+                        if(out.size()>300_000) "" else android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP)
+                    }.getOrDefault("")
+                    if (local.isNotBlank()) runCatching { ArquivosConsulta.limparUm(activity.applicationContext,id) }
+                }
+                js("avatarDoGrupoRecebido(${JSONObject.quote(grupo)},${JSONObject.quote(base64)})")
+            }
+        }
         @JavascriptInterface fun escolherMidia(tipo: String) {
             val mime=when(tipo){"IMAGEM"->"image";"AUDIO"->"audio";"VIDEO"->"video";"DOCUMENTO"->"document";else->return}
             main.post {

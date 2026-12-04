@@ -3,10 +3,10 @@
 const assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('jsdom');
 const html=fs.readFileSync('android-wca/app/src/main/assets/tarefas-avulsas.html','utf8');
 const GRUPO='120363000000000001@g.us', OUTRO='120363000000000002@g.us';
-let enviado=null, galeria=0;
+let enviado=null, galeria=0, pedidos=[];
 const d=new JSDOM(html,{runScripts:'dangerously',beforeParse(w){w.scrollTo=()=>{};
   w.AvulsoBridge={carregarContas(){},buscarCatalogo(){},enviar(j){enviado=JSON.parse(j)},
-    retomarProgresso(){},escolherMidia(){galeria++}}}}),w=d.window,doc=w.document;
+    retomarProgresso(){},escolherMidia(){galeria++},avatarDoGrupo(dev,jid){pedidos.push(jid)}}}}),w=d.window,doc=w.document;
 const b=s=>[...doc.querySelectorAll('button')].find(x=>x.textContent.trim()===s);
 const tile=s=>[...doc.querySelectorAll('.task-picker-tile')].find(x=>x.textContent.includes(s));
 const acao=()=>JSON.parse(w.eval('JSON.stringify(atual.etapas[0].acoes[0])'));
@@ -41,7 +41,13 @@ const escolher=b('ESCOLHER IMAGEM');assert(escolher,'botao de galeria ausente');
 escolher.click();assert.equal(galeria,1,'escolherMidia nao foi chamado');
 w.eval("midiasRecebidas(JSON.stringify(['0123456789abcdef0123456789abcdef']))");
 a=acao();assert.equal(a.conteudo,'0123456789abcdef0123456789abcdef','token da imagem');
-console.log('OK foto: grupo unico, galeria (token) e limite 1 no seletor');
+// A foto ATUAL do grupo aparece no painel assim que ele e escolhido.
+assert(pedidos.includes(OUTRO),'o app nao pediu a foto atual do grupo: '+JSON.stringify(pedidos));
+assert(doc.querySelector('.grupo-foto-atual'),'quadro da foto atual ausente');
+w.eval(`avatarDoGrupoRecebido('${OUTRO}','AAAA')`);
+const img=doc.querySelector('img[data-foto-grupo]');
+assert(img && img.src.startsWith('data:image/jpeg;base64,'),'a foto atual nao pintou');
+console.log('OK foto atual do grupo: pedida e exibida');
 
 // 3) remover a foto: botao zera o token
 const remover=b('REMOVER FOTO');assert(remover,'botao de remover foto ausente');

@@ -142,3 +142,10 @@ button.adm{flex:0 0 auto;font-size:1.3rem;letter-spacing:.04em;padding:.7rem .9r
   border-radius:2rem;border:.14rem solid #36545d;background:#0b202a;color:#9fb3bf}
 button.adm.ativo{background:#b5fb2a;border-color:#b5fb2a;color:#102516;font-weight:800}
 .participante-remover{flex:0 0 auto;min-width:3.2rem;padding:.6rem .7rem;margin:0;font-size:1.6rem;line-height:1}
+/* Foto ATUAL do grupo na tarefa "Alterar avatar": o usuario ve o que esta la
+   antes de trocar (ou confirma que o grupo esta sem foto). */
+.grupo-foto-linha{display:flex;gap:1.2rem;align-items:center;margin:.4rem 0 1rem;padding:1rem;border:.14rem solid #25505e;border-radius:1rem;background:#0b2731}
+.grupo-foto-atual{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:6.4rem;height:6.4rem;border-radius:50%;overflow:hidden;background:#12303c}
+.grupo-foto-img{display:block;width:100%;height:100%;object-fit:cover}
+.grupo-foto-texto{display:flex;flex-direction:column;gap:.3rem;min-width:0}
+.grupo-foto-texto small{color:#8fb3c1;font-size:1.4rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
