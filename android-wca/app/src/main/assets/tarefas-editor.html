@@ -170,6 +170,26 @@ window.addEventListener('scroll',()=>document.querySelectorAll('.help[open]').fo
 function ajudaAo(parent,rotulo,texto){const row=el('div',undefined,'option-line');row.append(parent.lastChild);ajuda(row,texto);parent.append(row)}
 function descartarEditor(){const fechar=()=>{atual=null;$('status').textContent='';if(typeof window.editorInicial==='string'&&window.FluxosBridge&&window.FluxosBridge.fecharEditor)window.FluxosBridge.fecharEditor(false);else render()};trocarTela('editor',fechar)}
 function escolhaSaida(){if(document.querySelector('.exit-overlay'))return;const overlay=el('div',undefined,'exit-overlay'),box=el('div',undefined,'exit-dialog');box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',tr('Alterações no perfil'));box.append(el('h2',tr('Alterações no perfil')),el('p',tr('Deseja salvar antes de sair?')));const actions=el('div',undefined,'exit-actions');actions.append(button(tr('DESCARTAR'),()=>{fecharJanela(overlay);descartarEditor()},'danger'),button(tr('CANCELAR'),()=>fecharJanela(overlay)),button(tr('SALVAR E SAIR'),()=>{fecharJanela(overlay);salvar()},'primary'));box.append(actions);overlay.append(box);document.body.append(overlay);animarEntrada(overlay,'janela');actions.querySelector('button').focus()}
+/**
+ * Abre uma imagem vinda de URL (consulta de avatar) no MESMO visualizador da midia.
+ * Existe para a aba ENVIOS nao criar uma segunda janela de foto.
+ */
+function abrirImagemDaConsulta(av){
+  if(!av||!av.url)return false;
+  const fundo=el('div',undefined,'image-view-overlay');
+  const imagem=el('img');imagem.src=av.url;imagem.alt=tr('Foto do perfil')+(av.numero?' '+av.numero:'');
+  const legenda=el('p',(av.numero?av.numero+' · ':'')+tr('Foto do perfil'),'muted');
+  const fechar=button(tr('FECHAR'),()=>fecharJanela(fundo));
+  fundo.append(imagem,legenda,fechar);
+  // Download e link ficam DENTRO do visualizador: ele e a unica janela de foto do app.
+  if(av.arquivo)fundo.append(el('p',tr('Salva em Download como ')+av.arquivo,'muted'));
+  if(typeof av.baixar==='function')fundo.append(button(av.arquivo?tr('BAIXAR DE NOVO'):tr('SALVAR EM DOWNLOAD'),av.baixar));
+  if(av.url){const link=el('a',tr('ABRIR NO NAVEGADOR'),'consulta-link');link.href=av.url;link.target='_blank';link.rel='noopener';fundo.append(link)}
+  fundo.onclick=ev=>{if(ev.target===fundo)fecharJanela(fundo)};
+  document.body.append(fundo);animarEntrada(fundo,'janela');
+  return true
+}
+window.abrirImagemDaConsulta=abrirImagemDaConsulta;
 function voltarEditor(){const gal=document.querySelector('.galeria-overlay');if(gal){fecharGaleria();return true}const cat=document.querySelector('.catalog-overlay');if(cat){fecharCatalogo();return true}const remocao=document.querySelector('.remove-overlay');if(remocao){fecharJanela(remocao);return true}const previa=document.querySelector('.image-view-overlay');if(previa){fecharJanela(previa);return true}const mapa=document.querySelector('.map-overlay');if(mapa){fecharJanela(mapa);return true}const seletorAberto=document.querySelector('.select-overlay');if(seletorAberto){seletorAberto.click();return true}const modal=document.querySelector('.exit-overlay');if(modal){fecharJanela(modal);return true}const picker=document.querySelector('.task-picker-overlay');if(picker){fecharSeletorTarefa();return true}if(seletorConta){seletorConta=false;render();return true}if(seletor){fecharSeletor(false);return true}if(!atual)return false;if(gravando)return true;if(originalEditor!==null&&JSON.stringify(atual)===originalEditor){descartarEditor();return true}escolhaSaida();return true}
 const cacheMiniaturas={};
 function miniaturaRecebida(token,base64){if(!/^[a-f0-9]{32}$/.test(token)||!/^[A-Za-z0-9+/=]+$/.test(base64))return;cacheMiniaturas[token]='data:image/jpeg;base64,'+base64;document.querySelectorAll('img[data-token]').forEach(img=>{if(img.dataset.token===token)img.src=cacheMiniaturas[token]})}

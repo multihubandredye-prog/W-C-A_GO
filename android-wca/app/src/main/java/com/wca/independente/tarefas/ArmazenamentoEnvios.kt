@@ -51,8 +51,10 @@ object ArmazenamentoEnvios {
         // Pausa entre tarefas: 0 a 600 segundos, como a tela oferece.
         require(!novo.has("intervaloTarefasSegundos") || novo.optInt("intervaloTarefasSegundos",0) in 0..600) { "Intervalo entre tarefas inválido." }
         require(novo.optJSONArray("acoes")?.length() ?: 0 in 1..30) { "Envio sem tarefas." }
-        // Publicar/apagar status nao tem destinatario; os demais tipos precisam de 1 a 100.
-        val publica = (0 until (novo.optJSONArray("acoes")?.length() ?: 0)).all { i ->
+        // Status e consultas (029/030/031) nao tem destinatario; os demais tipos
+        // precisam de 1 a 100. Antes so status eram aceitos e "Atualizar fotos da
+        // agenda" nunca entrava na lista de TAREFAS SALVAS.
+        val semDestino = (0 until (novo.optJSONArray("acoes")?.length() ?: 0)).all { i ->
             runCatching {
                 // so o tipo importa aqui; a conta e o dispositivo nao entram na regra
                 ExecucaoTarefas.Acao(ExecucaoTarefas.Tipo.valueOf(novo.getJSONArray("acoes").getJSONObject(i).getString("tipo")),
@@ -61,7 +63,7 @@ object ArmazenamentoEnvios {
             }.getOrDefault(false)
         }
         val quantosDestinos = novo.optJSONArray("destinos")?.length() ?: 0
-        require(if (publica) quantosDestinos in 0..ExecucaoTarefas.MAX_DESTINATARIOS else quantosDestinos in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Envio sem destinatários." }
+        require(if (semDestino) quantosDestinos in 0..ExecucaoTarefas.MAX_DESTINATARIOS else quantosDestinos in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Envio sem destinatários." }
         val atual = ler(c)
         val saida = JSONArray()
         saida.put(novo)

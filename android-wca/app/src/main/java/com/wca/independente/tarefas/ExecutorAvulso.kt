@@ -141,6 +141,7 @@ object ExecutorAvulso {
             if (indice>0 && intervaloSegundos>0) Thread.sleep(intervaloSegundos*1000L)
             aoMudar("enviando")
             runCatching { DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""), aoMudar) }
+            // "contato|pos/total|nome|estado" chega do AgendaContatos; o resto e fase.
                 .onSuccess { partes.put(JSONObject().put(acao.tipo.name, it)) }
                 .onFailure { falhas.add("Tarefa ${indice + 1} · ${acao.tipo.name}: ${it.message ?: "falhou"}") }
         }

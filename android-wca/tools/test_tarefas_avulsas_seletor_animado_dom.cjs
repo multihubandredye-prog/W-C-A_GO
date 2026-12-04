@@ -109,8 +109,10 @@ function abrir() {
   const texto = doc.querySelector('#app').textContent;
   assert(texto.includes('Resultado da consulta'), 'o painel precisa mostrar o resultado');
   // a foto subiu para a tela cheia; o numero fica no cabecalho dela
-  assert(doc.querySelector('.avatar-grande'), 'a foto precisa abrir em tela cheia');
-  assert(doc.querySelector('.avatar-dialog h2').textContent.includes('558197573129'),
+  // uma janela so para fotos: o visualizador do proprio editor
+  assert(doc.querySelector('.image-view-overlay'), 'a foto precisa abrir em tela cheia');
+  const legenda = doc.querySelector('.image-view-overlay p');
+  assert(legenda && legenda.textContent.includes('558197573129'),
     'a tela cheia precisa dizer de quem e a foto');
   console.log('OK resultado da consulta no painel');
 }

@@ -45,7 +45,9 @@ PATCHES = [
         # O editor ja desenha os tres tipos (029/030/031) no ramo de baixo. Aqui o patch
         # so cria o ramo que faltava na cadeia: repetir a interface criava DOIS blocos
         # de "Numero" e duas caixas "Salvar em Download" na mesma tarefa.
-        "}else if(a.tipo==='OBTER_AVATAR'||a.tipo==='ADICIONAR_AVATAR_AGENDA'||a.tipo==='REMOVER_AVATAR_AGENDA'){}"
+        "}else if(a.tipo==='OBTER_AVATAR'||a.tipo==='ADICIONAR_AVATAR_AGENDA'||a.tipo==='REMOVER_AVATAR_AGENDA'){"
+        # A tarefa de agenda precisa dizer na tela que falta permissao, com botao para pedir.
+        "if(a.tipo!=='OBTER_AVATAR')avisoAgenda(box)}"
         "else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
     ),
     (

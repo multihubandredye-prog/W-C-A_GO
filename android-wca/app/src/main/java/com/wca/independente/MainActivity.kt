@@ -113,6 +113,8 @@ class MainActivity : Activity() {
     private var primeiraListaFalhou = false
     private val notificationPermissionRequest = 100
     private val LOCALIZACAO_REQUEST = 10138
+    /** A janela de ENVIOS estava aberta quando o Android pediu a permissao de contatos. */
+    private var enviosEstavamAbertos = false
     private var localizacaoCallback: ((Boolean) -> Unit)? = null
     private val timer = Handler(Looper.getMainLooper())
     private var pollEmAndamento = false
@@ -755,6 +757,9 @@ class MainActivity : Activity() {
         if (agendaMissing) shortcut("PERMITIR ACESSO AOS CONTATOS", "Uma tarefa atualiza as fotos de perfil do WhatsApp na agenda do aparelho. O Android precisa de permissão para ler e alterar os contatos.") {
             pedirAgenda()
         }
+        // Primeira abertura: a permissao ja e pedida sozinha, como a de localizacao.
+        // Antes o aviso so aparecia na tela inicial e, dentro de ENVIOS, nada acontecia.
+        pedirAgendaInicial()
         if (storageMissing) shortcut("PERMITIR LEITURA DA LICENÇA", "Necessário para acompanhar automaticamente o arquivo de licença compartilhado da Central.") {
             DialogoWca.Builder(this).setTitle("Acesso a arquivos")
                 .setMessage("Para acompanhar automaticamente o arquivo .mode-system.log criado pela Central, o Android pode solicitar acesso a todos os arquivos. O WCA usará esse acesso para ler o estado da licença; ele não modificará o arquivo da Central. Você pode não conceder, mas nesse caso o estado compartilhado pode não ser detectado.")
@@ -890,7 +895,8 @@ class MainActivity : Activity() {
         val body = FrameLayout(this)
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val tela = com.wca.independente.tarefas.TelaEnvioAvulso(this, body, worker,
-            escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, localizacao={ acao,cb -> tratarLocalizacao(acao,cb) })
+            escolher={ tipo,callback -> escolherMidiaTarefa(tipo,callback) }, localizacao={ acao,cb -> tratarLocalizacao(acao,cb) },
+            agenda={ cb -> enviosEstavamAbertos=true; pedirAgenda(cb) })
         val moldura = BordaDialogo(this)
         moldura.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         dialog.setContentView(moldura)
@@ -966,6 +972,19 @@ class MainActivity : Activity() {
         try { requestPermissions(arrayOf(AgendaContatos.PERMISSAO_LER, AgendaContatos.PERMISSAO_ESCREVER), AgendaContatos.PEDIDO_AGENDA) }
         catch (_: Exception) { agendaCallback = null; callback?.invoke(false) }
     }
+    /**
+     * Pede a permissao de contatos na abertura do app, uma vez por instalacao.
+     * Sem isso o usuario so descobria a permissao no meio de uma tarefa de agenda.
+     */
+    private fun pedirAgendaInicial() {
+        // O pedido e do usuario: a permissao de contatos aparece na abertura do app,
+        // junto com as outras, sem esperar uma tarefa de agenda ser criada.
+        if (AgendaContatos.permitida(this)) return
+        if (getPreferences(MODE_PRIVATE).getBoolean("agenda_pedida", false) &&
+            !shouldShowRequestPermissionRationale(AgendaContatos.PERMISSAO_LER)) return
+        getPreferences(MODE_PRIVATE).edit().putBoolean("agenda_pedida", true).apply()
+        pedirAgenda()
+    }
     /** UM pedido por vez: o Android descarta o segundo enquanto o primeiro está aberto. */
     private fun pedirLocalizacao(callback: (Boolean) -> Unit) {
         if (LocalizacaoDispositivo.permitida(this)) { callback(true); return }
@@ -998,7 +1017,15 @@ class MainActivity : Activity() {
         if (requestCode == notificationPermissionRequest) {
             atualizarPermissoes()
         }
-        if (requestCode == AgendaContatos.PEDIDO_AGENDA) { agendaCallback?.invoke(AgendaContatos.permitida(this)); agendaCallback = null; atualizarPermissoes() }
+        if (requestCode == AgendaContatos.PEDIDO_AGENDA) {
+            val ok = AgendaContatos.permitida(this)
+            agendaCallback?.invoke(ok); agendaCallback = null; atualizarPermissoes()
+            // A aba ENVIOS fica sabendo na hora: sem isso o botao ficava "morto" ate reabrir.
+            telaEnvios?.respostaPermissaoAgenda(ok)
+            // O sistema pode ter tirado a janela da frente para pedir a permissao.
+            if (ok && dialogoEnvios?.isShowing != true && enviosEstavamAbertos) abrirEnvios()
+            enviosEstavamAbertos = false
+        }
         if (requestCode == LOCALIZACAO_REQUEST) {
             val cb = localizacaoCallback; localizacaoCallback = null
             cb?.invoke(LocalizacaoDispositivo.permitida(this))

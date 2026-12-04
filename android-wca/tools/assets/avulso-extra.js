@@ -149,6 +149,34 @@ function naoUsaDestinos(){
   return acoes.length>0&&acoes.every(function(a){return TIPOS_SEM_DESTINO.indexOf(a.tipo)>=0});
 }
 /** Cartao novo da aba: nasce com a animacao de entrada para a tela abrir animando. */
+/**
+ * Sem permissao de contatos, 029/030 nao rodam. O aviso mora DENTRO da tarefa, com o
+ * botao que pede a permissao na hora (antes nada acontecia ao disparar).
+ */
+function avisoAgenda(box){
+  if(typeof window.AvulsoBridge==='undefined'||!window.AvulsoBridge.permissaoAgenda)return null;
+  let ok=false;try{ok=!!window.AvulsoBridge.permissaoAgenda()}catch(e){}
+  if(ok)return null;
+  const caixa=el('div',undefined,'notice agenda-permissao');
+  caixa.append(el('p',tr('O Android ainda não liberou o acesso aos contatos. Sem isso a tarefa não roda.')));
+  caixa.append(button(tr('PERMITIR ACESSO AOS CONTATOS'),()=>{
+    try{window.AvulsoBridge.pedirPermissaoAgenda&&window.AvulsoBridge.pedirPermissaoAgenda()}
+    catch(e){aviso(tr('Peça a permissão nas configurações do Android.'),'erro')}
+  }));
+  caixa.dataset.pendente='1';
+  box.append(caixa);
+  return caixa;
+}
+/** Resposta do Android ao pedido de contatos: some o aviso e a aba volta a enviar. */
+function permissaoAgendaResposta(ok){
+  document.querySelectorAll('.agenda-permissao').forEach(function(no){
+    if(ok){no.remove();return}
+    no.dataset.negada='1';
+    const p=no.querySelector('p');
+    if(p)p.textContent=tr('A permissão foi negada. Abra as configurações do Android e libere Contatos para o WCA.');
+  });
+  if(ok)toast(tr('Acesso aos contatos liberado.'),'ok');
+}
 function cartaoAvulso(){return el('div',undefined,'card avulso-entra')}
 function desenharContaAvulsa(box){
   const card=cartaoAvulso();
@@ -419,7 +447,15 @@ function enviarTudo(){
   if(acoes.some(a=>a.tipo==='APAGAR')&&destinos.length>1){aviso(tr('Apagar mensagem age numa conversa so: use um destinatário por vez.'));return}
   const a=acoes[0];
   if(a.tipo==='APAGAR'&&(a.conteudo||'EVENTO')!=='ID'){aviso(tr('Em tarefa avulsa, escolha "Uma mensagem pelo identificador".'));return}
-  try{validar({...atual,conta:AV.conta,dispositivo:AV.dispositivo,gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}]})}catch(e){if(!mostrarErroCampo(e))aviso(e.message);return}
+  try{
+    // Agenda (029/030) nao tem campo nenhum: sem isso o editor pedia "Preencha todas
+    // as tarefas" e a remocao de fotos nunca saia.
+    validar({...atual,conta:AV.conta,dispositivo:AV.dispositivo,
+      etapas:atual.etapas.map(function(e){return {...e,acoes:e.acoes.map(function(x){
+        return (x.tipo==='ADICIONAR_AVATAR_AGENDA'||x.tipo==='REMOVER_AVATAR_AGENDA')?{...x,conteudo:'ok'}:x;
+      })}}),
+      gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}]})
+  }catch(e){if(!mostrarErroCampo(e))aviso(e.message);return}
   // Todas as tarefas seguem juntas: antes ia so a primeira ("acao") e as outras eram
   // descartadas no envio, mesmo aparecendo na tela.
   const corpo={conta:AV.conta,dispositivo:AV.dispositivo,intervaloSegundos:Math.max(0,Math.min(10,Number(AV.intervalo)||0)),
@@ -428,6 +464,13 @@ function enviarTudo(){
     acao:paraAcaoAvulsa(a),
     acoes:acoes.map(paraAcaoAvulsa)};
   AV.fase='enviando';AV.progresso=el('p',tr('Preparando…'),'muted');AV.resultado=null;desenharAvulso();
+  // Consulta/agenda nao tem destinatario para listar: a janela ja nasce com o bloco da
+  // tarefa, senao ficava em 0% com "Enviando..." e o usuario nao via nada acontecer.
+  if(soConsulta){
+    AV.painelOps=0;AV.painelFeitas=0;AV.tiposPorTarefa={1:a.tipo};
+    painelEnvio();blocoTarefa(1,1,a.tipo);
+    if(AV.painelResumo)AV.painelResumo.textContent=tr('Consultando…');
+  }
   // Todo envio fica guardado: o botao TAREFAS SALVAS recarrega tudo pronto.
   if(window.AvulsoBridge&&window.AvulsoBridge.salvarEnvio){
     try{window.AvulsoBridge.salvarEnvio(JSON.stringify({...corpo,nome:AV.nomeEnvio||''}))}catch(e){}
@@ -483,7 +526,9 @@ function progressoAtualizar(){
 function blocoTarefa(chave,indice,tipo){
   painelEnvio();
   if(!tipo&&AV.tiposPorTarefa)tipo=AV.tiposPorTarefa[indice];
-  let bloco=[...AV.painelLista.children].find(x=>x.dataset.chave===chave);
+  // dataset guarda TEXTO: comparar com o numero da tarefa criava um bloco novo a cada
+  // atualizacao, e o progresso aparecia repetido (ou parado) em vez de andar.
+  let bloco=[...AV.painelLista.children].find(x=>String(x.dataset.chave)===String(chave));
   if(!bloco){
     bloco=el('div',undefined,'progresso-item');
     bloco.dataset.chave=chave;
@@ -508,6 +553,37 @@ function envioFase(i,fase,tarefa,chave){
   const bloco=blocoTarefa(chave,tarefa||1);
   const estado=bloco.querySelector('.progresso-estado');
   if(estado)estado.textContent=tr(fase==='digitando'?'Digitando…':'Enviando…');
+}
+/**
+ * Progresso das consultas de agenda: uma linha por contato, com a foto e o nome que
+ * o Android mandou. Antes a janela ficava em "Enviando..." e nao andava.
+ * formato: indice|total|nome|estado  (estado: processando|ok|sem_foto|pulou|falhou)
+ */
+function consultaProgresso(tarefa,nome,estado){
+  const bloco=blocoTarefa(1,tarefa||1);
+  bloco.querySelector('.progresso-estado').textContent=
+    estado==='processando'?tr('Consultando…'):estado==='ok'?tr('Foto salva'):estado==='pulou'?tr('Já tinha foto'):estado==='falhou'?tr('Falhou'):tr('Sem foto');
+  const ops=bloco.querySelector('.progresso-ops');
+  // O Android manda "processando" e depois o resultado do MESMO contato: a segunda
+  // mensagem completa a linha aberta em vez de criar outra.
+  const aberta=[...ops.children].find(x=>x.dataset.contato===nome&&!x.classList.contains('done')&&!x.classList.contains('failed'));
+  let linha=aberta;
+  if(!linha){
+    const id='c|'+(AV.consultaSeq=(AV.consultaSeq||0)+1);
+    linha=el('div',undefined,'progresso-op');linha.dataset.id=id;linha.dataset.contato=nome;
+  } else {
+    linha.className='progresso-op';
+    linha.replaceChildren();
+  }
+  const alvo=el('span',(nome||tr('Contato')),'progresso-alvo');
+  const res=el('span',tr(estado==='processando'?'Consultando…':estado==='ok'?'Salvo':estado==='pulou'?'Pulado':estado==='falhou'?'Falhou':'Sem foto'),'progresso-res');
+  linha.append(alvo,res);
+  if(!aberta)ops.append(linha);
+  if(estado==='ok')linha.classList.add('done');
+  else if(estado==='falhou'){linha.classList.add('failed');AV.painelFalhou=true}
+  else if(estado!=='processando')linha.classList.add('done');
+  if(estado!=='processando'){AV.painelFeitas=(AV.painelFeitas||0)+1;if(!aberta)AV.painelOps=(AV.painelOps||0)+1;progressoAtualizar()}
+  if(typeof linha.scrollIntoView==='function')linha.scrollIntoView({block:'nearest'});
 }
 function envioOperacao(chave,tarefa,destino,pos,quantos,tipo){
   const bloco=blocoTarefa(chave,tarefa,tipo);
@@ -656,6 +732,16 @@ function envioConsultas(json,falhas,tipoUnico){
 /** Tela cheia da foto da consulta: fechar, salvar em Download e baixar de novo. */
 function abrirAvatar(av){
   if(document.querySelector('.avatar-overlay'))return;
+  // O editor ja tem um visualizador de imagem (image-view-overlay). Se ele existir,
+  // a foto da consulta entra nele: uma janela so para todas as imagens do app.
+  if(typeof window.abrirImagemDaConsulta==='function'){
+    window.abrirImagemDaConsulta({...av,baixar:function(){
+      // O arquivo e escrito pelo app (save_to_download da 031); nao ha download no WebView.
+      if(av.arquivo)aviso(tr('A foto já está em Download: ')+av.arquivo);
+      else aviso(tr('Marque "Salvar a foto em Download" na tarefa e dispare de novo para guardar a foto.'));
+    }});
+    return
+  }
   const fundo=el('div',undefined,'avatar-overlay'),caixa=el('div',undefined,'avatar-dialog');
   caixa.setAttribute('role','dialog');caixa.setAttribute('aria-modal','true');
   caixa.setAttribute('aria-label',tr('Foto do perfil'));caixa.dataset.numero=av.numero||'';

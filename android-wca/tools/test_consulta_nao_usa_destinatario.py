@@ -85,7 +85,8 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
     def test_interface_da_consulta_nao_duplica(self):
         gerador = (RAIZ / "tools/gerar_avulsas.py").read_text(encoding="utf-8")
         # o editor ja desenha a interface dos tres tipos; o patch so cria o ramo
-        self.assertIn("REMOVER_AVATAR_AGENDA'){}", gerador)
+        self.assertIn("}else if(a.tipo==='OBTER_AVATAR'||a.tipo==='ADICIONAR_AVATAR_AGENDA'||a.tipo==='REMOVER_AVATAR_AGENDA'){\"", gerador)
+        self.assertIn("avisoAgenda(box)}", gerador)
         avulsas = (RAIZ / "app/src/main/assets/tarefas-avulsas.html").read_text(encoding="utf-8")
         self.assertEqual(avulsas.count("document.createTextNode(' '+tr('Salvar a foto em Download'))"), 1)
         self.assertEqual(avulsas.count("Número (só dígitos, com DDI)"), 1)
@@ -104,6 +105,42 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
         self.assertIn("toast(", envio)
         consulta = extra[extra.index("function envioConsultas"):]
         self.assertNotIn("'notice'", consulta[:consulta.index("function ", 10)])
+
+    def test_agenda_no_avulso_tem_permissao_na_tela_e_nao_pede_campo(self):
+        extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+        self.assertIn("function avisoAgenda(box)", extra)
+        self.assertIn("PERMITIR ACESSO AOS CONTATOS", extra)
+        self.assertIn("function permissaoAgendaResposta(ok)", extra)
+        # a validacao preenche so o que a agenda nao tem (conteudo) e nao mexe no resto
+        trecho = extra[extra.index("function enviarTudo"):]
+        self.assertIn("ADICIONAR_AVATAR_AGENDA'||x.tipo==='REMOVER_AVATAR_AGENDA')?{...x,conteudo:'ok'}", trecho[:4000])
+        gerador = (RAIZ / "tools/gerar_avulsas.py").read_text(encoding="utf-8")
+        self.assertIn("avisoAgenda(box)", gerador)
+
+    def test_ponte_de_agenda_existe_na_tela_e_na_main(self):
+        tela = (RAIZ / "app/src/main/java/com/wca/independente/tarefas/TelaEnvioAvulso.kt").read_text(encoding="utf-8")
+        self.assertIn("permissaoAgenda()", tela)
+        self.assertIn("pedirPermissaoAgenda()", tela)
+        self.assertIn("fun respostaPermissaoAgenda", tela)
+        main = (RAIZ / "app/src/main/java/com/wca/independente/MainActivity.kt").read_text(encoding="utf-8")
+        self.assertIn("agenda={ cb -> enviosEstavamAbertos=true; pedirAgenda(cb) }", main)
+        self.assertIn("pedirAgendaInicial()", main)
+        # a permissao e pedida sozinha na abertura (uma vez por instalacao)
+        self.assertIn('putBoolean("agenda_pedida", true)', main)
+
+    def test_progresso_mostra_o_contato_e_reusa_o_mesmo_bloco(self):
+        extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+        self.assertIn("function consultaProgresso(tarefa,nome,estado)", extra)
+        # dataset e texto: comparar numero com texto criava um bloco por atualizacao
+        self.assertIn("String(x.dataset.chave)===String(chave)", extra)
+        agenda = (RAIZ / "app/src/main/java/com/wca/independente/tarefas/AgendaContatos.kt").read_text(encoding="utf-8")
+        self.assertIn('aoMudar("contato|${indice + 1}/${lista.size}|${contato.nome}|processando")', agenda)
+        self.assertIn('"sem_foto"', agenda)
+
+    def test_consulta_pode_ficar_em_tarefas_salvas(self):
+        arm = (RAIZ / "app/src/main/java/com/wca/independente/tarefas/ArmazenamentoEnvios.kt").read_text(encoding="utf-8")
+        self.assertIn("val semDestino", arm)
+        self.assertNotIn("val publica", arm)
 
     def test_resultado_antigo_sai_quando_a_lista_fica_vazia(self):
         extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")

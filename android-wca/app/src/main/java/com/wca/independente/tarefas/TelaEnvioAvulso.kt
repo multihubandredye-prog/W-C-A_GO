@@ -27,7 +27,8 @@ import java.util.concurrent.ExecutorService
  */
 class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private val worker: ExecutorService,
                       private val escolher: (String, (List<Uri>) -> Unit) -> Unit,
-                      private val localizacao: (String, (Boolean) -> Unit) -> Unit) {
+                      private val localizacao: (String, (Boolean) -> Unit) -> Unit,
+                      private val agenda: (((Boolean) -> Unit) -> Unit)? = null) {
     private val main=Handler(Looper.getMainLooper())
     private val web=WebView(activity)
     private val consultas=java.util.concurrent.Executors.newFixedThreadPool(2)
@@ -122,6 +123,16 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                 }
             }
         }
+        /** Agenda (029/030): a tela mostra o botao e o pedido acontece na MainActivity. */
+        @JavascriptInterface fun permissaoAgenda(): Boolean = AgendaContatos.permitida(activity.applicationContext)
+        @JavascriptInterface fun pedirPermissaoAgenda() {
+            main.post {
+                if (encerrada || activity.isDestroyed) return@post
+                val pedir = agenda
+                if (pedir != null) pedir { ok -> js("permissaoAgendaResposta($ok)") }
+                else js("permissaoAgendaResposta(false)")
+            }
+        }
         @JavascriptInterface fun permissaoLocalizacao(): Boolean = LocalizacaoDispositivo.permitida(activity.applicationContext)
         @JavascriptInterface fun localizacaoLigada(): Boolean = LocalizacaoDispositivo.ligada(activity.applicationContext)
         @JavascriptInterface fun pedirPermissaoLocalizacao() {
@@ -193,7 +204,14 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     if (soConsulta) {
                         ExecutorAvulso.verificarConta(activity.applicationContext, conta, dispositivo)
                         val c=ExecutorAvulso.consultar(activity.applicationContext, dispositivo, acoes, intervalo,
-                            { fase -> js("envioFase(0,${JSONObject.quote(fase)},1,${JSONObject.quote("consulta")})") })
+                            { fase ->
+                                // A agenda manda "contato|pos/total|nome|estado": a janela mostra
+                                // uma linha por contato em vez de um "Enviando..." parado.
+                                val p=fase.split("|")
+                                if(p.size>=4 && (p[0]=="contato"||p[0]=="removendo"))
+                                    js("consultaProgresso(1,${JSONObject.quote("$p[1] · $p[2]")},${JSONObject.quote(p[3])})")
+                                else js("envioFase(0,${JSONObject.quote(fase)},1,${JSONObject.quote("consulta")})")
+                            })
                         total=acoes.size; enviados=acoes.size-c.falhas.size
                         tiposConsulta=acoes.joinToString(",") { it.tipo.name }
                         for (f in c.falhas) falhas.put(JSONObject().put("rotulo", "Consulta").put("erro", f))
@@ -264,6 +282,11 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     .onFailure { js("envioResultado(false,${JSONObject.quote(erro(it))},$enviados,$total,${JSONObject.quote(falhas.toString())})") }
             }
         }
+    }
+
+    /** Chamado pela MainActivity quando o Android responde o pedido de contatos. */
+    fun respostaPermissaoAgenda(ok: Boolean) {
+        js("permissaoAgendaResposta($ok)")
     }
 
     init {

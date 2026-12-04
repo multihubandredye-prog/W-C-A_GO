@@ -202,8 +202,14 @@ object AgendaContatos {
         val lista = contatos(c)
         aoMudar("Contatos: ${lista.size}")
         for ((indice, contato) in lista.withIndex()) {
-            if (indice % 25 == 0) aoMudar("Contato ${indice + 1}/${lista.size}")
-            if (somenteSemFoto && jaTemFoto(resolver, contato.id)) { pulados++; continue }
+            // O nome vai junto para a tela mostrar QUEM esta sendo processado, com a
+            // posicao. Antes so saia "Enviando..." e a janela parecia travada.
+            aoMudar("contato|${indice + 1}/${lista.size}|${contato.nome}|processando")
+            if (somenteSemFoto && jaTemFoto(resolver, contato.id)) {
+                pulados++
+                aoMudar("contato|${indice + 1}/${lista.size}|${contato.nome}|pulou")
+                continue
+            }
             var gravou = false
             for (numero in contato.numeros) {
                 val url = urlDoAvatar(c, dispositivo, numero)
@@ -211,7 +217,9 @@ object AgendaContatos {
                 val bytes = baixarImagem(url) ?: continue
                 if (gravarFoto(resolver, contato.id, bytes)) { gravou = true; break }
             }
-            if (gravou) atualizados++ else semFoto++
+            if (gravou) atualizados++
+            else semFoto++
+            aoMudar("contato|${indice + 1}/${lista.size}|${contato.nome}|${if (gravou) "ok" else "sem_foto"}")
         }
         return JSONObject()
             .put("status", "success")
@@ -233,11 +241,12 @@ object AgendaContatos {
         val ids = ArrayList<Long>()
         cursor?.use { cr -> while (cr.moveToNext() && ids.size < LIMITE_CONTATOS) ids.add(cr.getLong(0)) }
         for ((indice, id) in ids.withIndex()) {
-            if (indice % 50 == 0) aoMudar("Removendo ${indice + 1}/${ids.size}")
+            if (indice % 5 == 0) aoMudar("removendo|${indice + 1}/${ids.size}|Foto ${indice + 1}|processando")
             val ok = runCatching {
                 resolver.delete(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, id), null, null) > 0
             }.getOrDefault(false)
             if (ok) removidos++ else falhas++
+            aoMudar("contato|${indice + 1}/${ids.size}|Foto ${indice + 1}|${if (ok) "ok" else "falhou"}")
         }
         return JSONObject().put("status", "success").put("removidos", removidos).put("falhas", falhas).toString()
     }

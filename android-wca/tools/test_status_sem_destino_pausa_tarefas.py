@@ -30,11 +30,12 @@ class StatusSemDestinatario(unittest.TestCase):
         self.assertIn("Tipo.APAGAR_STATUS_ID", regra)
 
     def test_armazenamento_guarda_envio_so_de_apagar_status(self):
-        trecho = ARMAZEM[ARMAZEM.index("val publica ="):]
+        # a variavel mudou de nome ao aceitar consultas (029/030/031) sem destino
+        trecho = ARMAZEM[ARMAZEM.index("val semDestino ="):]
         trecho = trecho[:600]
         # a regra vem do proprio modelo: status e apagar status nao exigem destinatario
         self.assertIn(".noStatus()", trecho)
-        self.assertIn("if (publica) quantosDestinos in 0..", ARMAZEM)
+        self.assertIn("if (semDestino) quantosDestinos in 0..", ARMAZEM)
 
     def test_js_nao_pede_destinatario_para_status_nem_apagar(self):
         self.assertIn("const semDestino=TIPOS_SEM_DESTINO", EXTRA)
