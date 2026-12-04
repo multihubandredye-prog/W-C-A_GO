@@ -140,9 +140,10 @@ function desenharDestinos(box){
   card.append(detalhe);
   box.append(card);
 }
+const TIPOS_GRUPO=['GRUPO_IMAGEM','GRUPO_NOME','GRUPO_ANUNCIO','GRUPO_SAIR'];
 const TIPOS_SEM_DESTINO=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID',
-  'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN'];
-const TIPOS_CONSULTA=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN'];
+  'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN',...TIPOS_GRUPO];
+const TIPOS_CONSULTA=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN',...TIPOS_GRUPO];
 /** A lista de tarefas inteira dispensa destinatario? (status/consulta) */
 function naoUsaDestinos(){
   const acoes=(atual&&atual.etapas&&atual.etapas[0]&&atual.etapas[0].acoes)||[];
@@ -236,7 +237,7 @@ function desenharContaAvulsa(box){
  * [iniciais]/[aoEscolher] servem a tarefa "Obter avatar", que tem lista propria:
  * o seletor devolve a escolha para ela em vez de mexer nos destinatarios do envio.
  */
-function abrirSeletorDestinos(iniciais,aoEscolher,tiposPedidos){
+function abrirSeletorDestinos(iniciais,aoEscolher,tiposPedidos,limitePedido){
   if(!AV.dispositivo){aviso(tr('Escolha a conta que envia antes de selecionar contatos.'));return}
   const escalar=typeof iniciais==='function'&&aoEscolher===undefined;   // chamada antiga: abrirSeletorDestinos()
   const paraAvatar=Array.isArray(iniciais)?iniciais:(Array.isArray(aoEscolher)?aoEscolher:null);
@@ -249,11 +250,16 @@ function abrirSeletorDestinos(iniciais,aoEscolher,tiposPedidos){
   // overlay do editor); sem isso ele chamava trocarTela() e a aba piscava ao concluir.
   // Criar grupo usa so contatos; "Tornar administradores" abre direto nos grupos.
   const tipos=Array.isArray(tiposPedidos)&&tiposPedidos.length?tiposPedidos:['contatos','grupos'];
+  // Limite 1 = escolha unica: as tarefas de foto/nome/anuncio agem num grupo por vez.
+  // Antes o limite era sempre 100 e o usuario conseguia marcar varios grupos.
+  const limite=Number.isInteger(limitePedido)&&limitePedido>0?limitePedido:100;
   const s={id:++sequenciaCatalogo,destino:true,avulso:true,device:AV.dispositivo,tipos:tipos,
-    aba:tipos[0],selecionados:new Set(paraAvatar?paraAvatar:destinosFinais().map(d=>d.jid)),limite:100,
+    aba:tipos[0],selecionados:new Set((paraAvatar?paraAvatar:destinosFinais().map(d=>d.jid)).slice(0,limite)),limite:limite,
     consulta:'',erros:{},carregando:{},mostrados:100};
   s.aplicar=(jids)=>{
-    if(paraAvatar){if(devolver)devolver([...jids]);return}
+    // Com devolver (foto/nome/anuncio/eliminar grupos), a escolha e o GRUPO-ALVO da
+    // tarefa: nao pode entrar em AV.destinos, que sao os destinatarios do envio.
+    if(devolver){devolver([...jids]);return}
     // Mantém os avulsos digitados e troca só o que veio do catálogo.
     const avulsos=AV.destinos.filter(j=>!rotuloDestino(j));
     AV.escolhidos=[...jids];
@@ -581,6 +587,13 @@ function paraAcaoAvulsa(a){
     // O grupo mantem o @g.us: e ele que diz para onde vao as promocoes.
     alvos=[String(a.grupo||''),...(a.participantes||a.alvos||[]).map(paraNumero)].filter(Boolean);
     opcoes=[];
+  }
+  if(TIPOS_GRUPO.indexOf(a.tipo)>=0){
+    // Grupo existente: os alvos sao JIDs @g.us inteiros (um so, menos em eliminar).
+    alvos=[...new Set((a.alvos||[]).map(j=>String(j||'').trim()).filter(j=>/@g\.us$/.test(j)))];
+    if(a.tipo==='GRUPO_SAIR')opcoes=(a.opcoes||[]).filter(o=>o==='APAGAR_HISTORICO');
+    else opcoes=[];
+    if(a.tipo==='GRUPO_IMAGEM')conteudo=/^[a-f0-9]{32}$/.test(String(conteudo))?conteudo:'';
   }
   return {tipo:a.tipo,conteudo:conteudo,opcoes:opcoes,alvos:alvos,legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
     visualizacaoUnica:!!(a.tarefaImagem||a.tarefaVideo||{}).visualizacaoUnica,comprimir:!!(a.tarefaImagem||a.tarefaVideo||{}).comprimir,
@@ -1099,12 +1112,107 @@ function alternarPerfil(){}
 function prepararNovo(){$('app').replaceChildren();desenharAvulso();return false}
 
 // Chamado no fim de todo render da aba. Idempotente: nunca duplica cartoes.
+/** Grupo que ja existe: foto, nome, modo anuncio e sair (eliminar).
+ *  As tres primeiras agem num grupo por vez (seletor com limite 1); eliminar aceita
+ *  varios. Sai na aba ENVIOS como as demais consultas, sem gatilho. */
+function grupoExistenteDaTarefa(box,a){
+if(a.tipo==='GRUPO_IMAGEM'||a.tipo==='GRUPO_NOME'||a.tipo==='GRUPO_ANUNCIO'||a.tipo==='GRUPO_SAIR'){
+  if(!Array.isArray(a.alvos))a.alvos=[];
+  // Grupo escolhido antes de recarregar o rascunho continua valendo.
+  if(!a.alvos.length&&Array.isArray(a.grupos)&&a.grupos.length)a.alvos=a.grupos.slice();
+  const escolherGrupos=(limite)=>{
+    const destino=v=>{a.alvos=limite===1?v.slice(0,1):v.slice();if(limite===1)a.grupo=a.alvos[0]||'';pintar();};
+    if(typeof abrirSeletorDestinos==='function'&&typeof AV!=='undefined'&&AV&&AV.dispositivo){
+      abrirSeletorDestinos(a.alvos.slice(),destino,['grupos'],limite);return
+    }
+    abrirSeletor(a.alvos.slice(),['grupos'],limite,destino);
+  };
+  const lista=el('div',undefined,'participantes-lista');
+  const pintar=()=>{
+    lista.replaceChildren();
+    if(!a.alvos.length)lista.append(el('p',tr('Nenhum grupo escolhido.'),'muted'));
+    a.alvos.forEach(function(jid){
+      const linha=el('div',undefined,'participante-linha');
+      const info=el('span',undefined,'participante-info');
+      const nome=(typeof rotuloDestino==='function'&&rotuloDestino(jid))||'';
+      info.append(el('strong',nome||jid),el('small',jid));
+      const rem=button('×',()=>{a.alvos=a.alvos.filter(x=>x!==jid);if(a.tipo!=='GRUPO_SAIR')a.grupo=a.alvos[0]||'';pintar()},'danger participante-remover');
+      rem.setAttribute('aria-label',tr('Remover grupo')+' '+(nome||jid));
+      linha.append(info,rem);lista.append(linha);
+    });
+  };
+  const rotuloBotao=()=>{
+    if(a.tipo==='GRUPO_SAIR')return tr('ESCOLHER GRUPOS');
+    return tr(a.alvos.length?'TROCAR GRUPO':'ESCOLHER GRUPO');
+  };
+  // O botao precisa dizer o texto certo depois de cada escolha; recriar e mais
+  // simples que manter referencia e trocar o rotulo.
+  const areaBotao=el('div');
+  const desenharBotao=()=>{
+    areaBotao.replaceChildren(button(rotuloBotao(),()=>escolherGrupos(a.tipo==='GRUPO_SAIR'?100:1)));
+  };
+  const enveloparPintar=()=>{desenharBotao();pintar()};
+  desenharBotao();pintar();
+  box.append(areaBotao,lista);
+
+  if(a.tipo==='GRUPO_IMAGEM'){
+    box.append(el('p',tr('Troca a foto do grupo ou deixa o grupo sem foto. Escolha um grupo por vez.'),'muted'));
+    if(a.conteudo)vincular(a,'conteudo',input(box,tr('Imagem escolhida'),a.conteudo,v=>a.conteudo=v,false));
+    const linha=el('div',undefined,'envio-acoes');
+    const escolher=button(tr(a.conteudo?'TROCAR IMAGEM':'ESCOLHER IMAGEM'),()=>{
+      if(!a.alvos.length){aviso(tr('Escolha o grupo antes da imagem.'));return}
+      // `pendente` e o que o retorno da ponte (midiasRecebidas) usa para saber em
+      // qual tarefa gravar o token; sem ele a imagem escolhida se perdia.
+      pendente=a;
+      const ponte=(typeof ponteAvulsa==='function'&&ponteAvulsa())||window.AvulsoBridge||window.FluxosBridge;
+      if(ponte&&ponte.escolherMidia)ponte.escolherMidia('IMAGEM');
+      else aviso(tr('Não foi possível abrir a galeria.'));
+    });
+    const remover=button(tr('REMOVER FOTO'),()=>{a.conteudo='';a.fotoRemovida=true;render()},'danger');
+    linha.append(escolher,remover);
+    box.append(linha);
+    const explicacao=a.conteudo?tr('A foto será trocada pela imagem escolhida.')
+      :(a.fotoRemovida?tr('A foto do grupo será removida.'):tr('Sem imagem, tocar em ENVIAR AGORA remove a foto do grupo.'));
+    box.append(el('p',explicacao,'muted'));
+  }
+  if(a.tipo==='GRUPO_NOME'){
+    box.append(el('p',tr('Troca o nome do grupo escolhido. Escolha um grupo por vez.'),'muted'));
+    vincular(a,'conteudo',input(box,tr('Novo nome do grupo'),a.conteudo||'',v=>a.conteudo=String(v||'').slice(0,100),false));
+  }
+  if(a.tipo==='GRUPO_ANUNCIO'){
+    box.append(el('p',tr('No modo anúncio só os administradores podem falar no grupo. Escolha um grupo por vez.'),'muted'));
+    const opcoes=[['1',tr('Ativar o modo anúncio')],['0',tr('Desativar o modo anúncio')]];
+    if(!a.conteudo)a.conteudo='1';
+    const secao=el('div',undefined,'loc-modo');
+    opcoes.forEach(function(par){
+      const b=button(par[1],()=>{a.conteudo=par[0];render()},a.conteudo===par[0]?'primary':'');
+      b.setAttribute('aria-pressed',String(a.conteudo===par[0]));
+      secao.append(b);
+    });
+    box.append(secao);
+  }
+  if(a.tipo==='GRUPO_SAIR'){
+    box.append(el('p',tr('Sai dos grupos escolhidos. Para a sua conta eles somem da lista; se você for o último participante, o grupo deixa de existir. Pode escolher vários.'),'muted'));
+    const marcado=(a.opcoes||[]).includes('APAGAR_HISTORICO');
+    const l=el('label',undefined,'forward-option'),cb=el('input');
+    cb.type='checkbox';cb.checked=marcado;
+    cb.onchange=()=>{const resto=(a.opcoes||[]).filter(x=>x!=='APAGAR_HISTORICO');a.opcoes=cb.checked?[...resto,'APAGAR_HISTORICO']:resto};
+    l.append(cb,document.createTextNode(' '+tr('Apagar também o histórico local')));
+    box.append(l);
+  }
+  // Mantem alvos e a lista de grupos em sincronia quando o painel redesenha.
+  if(typeof a.grupos!=='object')a.grupos=a.alvos;
+  enveloparPintar();
+}
+}
+
 /**
  * Painel de criar grupo / tornar administradores na aba ENVIOS. O gerador substitui o
  * ramo vazio do editor por uma chamada a esta funcao (o editor de perfis nao tem os
  * tiles, mas o patch precisa casar nos dois arquivos).
  */
 function grupoDaTarefa(box,a){
+  if(TIPOS_GRUPO.indexOf(a.tipo)>=0){grupoExistenteDaTarefa(box,a);return}
   if(a.tipo==='CRIAR_GRUPO'){
     box.append(el('p',tr('Cria um grupo novo com os participantes escolhidos. O primeiro entra como administrador; toque em ADM / NÃO ADM para mudar quem administra.'),'muted'));
     vincular(a,'conteudo',input(box,tr('Nome do grupo'),a.conteudo||'',v=>a.conteudo=String(v||'').slice(0,100),false));
@@ -1170,7 +1278,9 @@ const ROTULO_TIPO={TEXTO:'Texto',IMAGEM:'Imagem',VIDEO:'Vídeo',AUDIO:'Áudio',D
   STATUS_TEXTO:'Status de texto',STATUS_IMAGEM:'Status com imagem',STATUS_VIDEO:'Status com vídeo',
   RESPONDER_STATUS:'Responder ao status',OBTER_AVATAR:'Obter avatar',
   ADICIONAR_AVATAR_AGENDA:'Atualizar fotos da agenda',REMOVER_AVATAR_AGENDA:'Remover fotos da agenda',
-  CRIAR_GRUPO:'Criar grupo',GERENCIAR_ADMIN:'Tornar administradores'};
+  CRIAR_GRUPO:'Criar grupo',GERENCIAR_ADMIN:'Tornar administradores',
+  GRUPO_IMAGEM:'Alterar avatar do grupo',GRUPO_NOME:'Alterar nome do grupo',
+  GRUPO_ANUNCIO:'Modo anúncio do grupo',GRUPO_SAIR:'Eliminar grupos'};
 function resumoTarefa(a){
   const t=a.tarefaTexto||{};
   if(a.tipo==='TEXTO')return (a.conteudo||'').slice(0,60);
@@ -1202,6 +1312,12 @@ function resumoTarefa(a){
   if(a.tipo==='GERENCIAR_ADMIN'){
     const n=(a.participantes||[]).length;
     return (n?n+' '+tr(n===1?'administrador':'administradores'):tr('Escolha o grupo'))+(a.grupo?' · '+a.grupo:'');}
+  if(a.tipo==='GRUPO_IMAGEM')return a.conteudo?tr('Trocar a foto')+' · '+(a.alvos||[]).length:tr('Remover a foto')+' · '+(a.alvos||[]).length;
+  if(a.tipo==='GRUPO_NOME')return (a.conteudo||tr('Sem nome'))+(a.alvos&&a.alvos.length?' · '+(rotuloDestino(a.alvos[0])||a.alvos[0]):'');
+  if(a.tipo==='GRUPO_ANUNCIO')return (a.conteudo==='0'?tr('Desativar'):tr('Ativar'))+' · '+(rotuloDestino((a.alvos||[])[0])||tr('Escolha o grupo'));
+  if(a.tipo==='GRUPO_SAIR'){
+    const n=(a.alvos||[]).length;
+    return (n?n+' '+tr(n===1?'grupo':'grupos'):tr('Escolha os grupos'))+((a.opcoes||[]).includes('APAGAR_HISTORICO')?tr(' · apagar histórico'):'');}
   return (t.mensagem||'').slice(0,60);
 }
 /**

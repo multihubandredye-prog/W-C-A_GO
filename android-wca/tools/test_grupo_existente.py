@@ -1,0 +1,217 @@
+"""Grupo existente: foto, nome, modo anuncio e eliminar (pedido dev164).
+
+Quatro tarefas sem gatilho, na aba ENVIOS:
+  - alterar avatar do grupo (galeria ou remover a foto) -- um grupo;
+  - alterar nome do grupo -- um grupo;
+  - ativar/desativar modo anuncio -- um grupo;
+  - eliminar grupos -- varios grupos, implementado como SAIR (POST /group/leave).
+
+A API nao tem DeleteGroup: "eliminar" nunca apaga o grupo para os outros
+participantes, so tira a conta de dentro.
+"""
+import json
+import pathlib
+import re
+import unittest
+
+RAIZ = pathlib.Path(__file__).resolve().parents[1]
+T = RAIZ / "app/src/main/java/com/wca/independente/tarefas"
+EXECUCAO = (T / "ExecucaoTarefas.java").read_text(encoding="utf-8")
+MOTOR = (T / "MotorFluxo.java").read_text(encoding="utf-8")
+DESPACHANTE = (T / "DespachanteFluxos.kt").read_text(encoding="utf-8")
+ARMAZEM = (T / "ArmazenamentoFluxos.kt").read_text(encoding="utf-8")
+AVULSO = (T / "ExecutorAvulso.kt").read_text(encoding="utf-8")
+EDITOR = (RAIZ / "app/src/main/assets/tarefas-editor.html").read_text(encoding="utf-8")
+EXTRA = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+SELETOR = (RAIZ / "tools/assets/avulso-seletor.js").read_text(encoding="utf-8")
+API_LOCAL = (RAIZ / "app/src/main/java/com/wca/independente/ApiLocal.kt").read_text(encoding="utf-8")
+IDIOMAS = RAIZ / "app/src/main/assets/idiomas"
+TIPOS = ("GRUPO_IMAGEM", "GRUPO_NOME", "GRUPO_ANUNCIO", "GRUPO_SAIR")
+
+
+class Tipos(unittest.TestCase):
+    def test_enums_nos_dois_lados(self):
+        for fonte in (EXECUCAO, MOTOR):
+            for tipo in TIPOS:
+                self.assertIn(tipo, fonte)
+
+    def test_sem_destinatario(self):
+        trecho = EXECUCAO[EXECUCAO.index("public static boolean semDestinatario"):]
+        for tipo in TIPOS:
+            self.assertIn("Tipo." + tipo, trecho[:900], tipo)
+
+    def test_nao_vai_para_status(self):
+        # noStatus() exclui grupo() -- que ja inclui os quatro tipos novos.
+        trecho = MOTOR[MOTOR.index("public boolean noStatus()"):]
+        self.assertIn("consulta() && !grupo()", trecho[:500])
+        trecho = MOTOR[MOTOR.index("public boolean grupo()"):]
+        self.assertIn("mexeEmGrupo()", trecho[:300])
+
+    def test_aba_despacha_os_quatro(self):
+        trecho = AVULSO[AVULSO.index("val tipo = when (acao.tipo)"):]
+        for tipo in TIPOS:
+            self.assertIn("Tipo." + tipo, trecho[:2600], tipo)
+
+    def test_consulta_do_motor_despacha_os_quatro(self):
+        ini = DESPACHANTE.index("internal fun consultar(")
+        trecho = DESPACHANTE[ini:DESPACHANTE.index("fun enviar(", ini)]
+        for tipo in TIPOS:
+            self.assertIn(tipo, trecho)
+
+    def test_armazenamento_aceita_os_quatro(self):
+        for tipo in TIPOS:
+            self.assertIn(tipo, ARMAZEM)
+
+
+class Regras(unittest.TestCase):
+    def test_foto_nome_anuncio_exigem_um_grupo(self):
+        trecho = ARMAZEM[ARMAZEM.index("MotorFluxo.TipoAcao.GRUPO_IMAGEM"):]
+        trecho = trecho[:2200]
+        self.assertEqual(trecho.count('alvos.size == 1'), 3)
+        self.assertIn('"Escolha um grupo."', trecho)
+
+    def test_eliminar_aceita_varios(self):
+        trecho = ARMAZEM[ARMAZEM.index("MotorFluxo.TipoAcao.GRUPO_IMAGEM"):]
+        trecho = trecho[:2600]
+        self.assertIn('alvos.isNotEmpty()', trecho)
+        self.assertIn("APAGAR_HISTORICO", trecho)
+
+    def test_anuncio_e_um_ou_zero(self):
+        trecho = MOTOR[MOTOR.index("tipo == TipoAcao.GRUPO_ANUNCIO) {"):]
+        trecho = trecho[:700]
+        self.assertIn('"1"', trecho)
+        self.assertIn('"0"', trecho)
+
+    def test_so_grupos_nos_alvos(self):
+        trecho = ARMAZEM[ARMAZEM.index("MotorFluxo.TipoAcao.GRUPO_IMAGEM"):]
+        self.assertIn("@g\\\\.us", trecho[:900])
+
+    def test_nome_no_limite_da_api(self):
+        trecho = MOTOR[MOTOR.index("tipo == TipoAcao.GRUPO_NOME) {"):]
+        trecho = trecho[:700]
+        self.assertIn("100", trecho)
+
+
+class API(unittest.TestCase):
+    def test_foto_usa_multipart(self):
+        trecho = DESPACHANTE[DESPACHANTE.index("private fun alterarFoto"):]
+        trecho = trecho[:1800]
+        self.assertIn('"/group/photo"', trecho)
+        self.assertIn("requisicaoMultipart", trecho)
+        self.assertIn('"photo"', trecho)
+
+    def test_multipart_existe_no_api_local(self):
+        self.assertIn("requisicaoMultipart", API_LOCAL)
+        self.assertIn("multipart/form-data", API_LOCAL)
+        # Sem arquivo o campo photo nao vai: e assim que a API remove a foto.
+        self.assertIn("if (arquivo != null)", API_LOCAL)
+
+    def test_nome_pelo_endpoint_certo(self):
+        trecho = DESPACHANTE[DESPACHANTE.index("private fun alterarNome"):]
+        trecho = trecho[:1200]
+        self.assertIn('"/group/name"', trecho)
+        self.assertIn('"name"', trecho)
+
+    def test_anuncio_pelo_endpoint_certo(self):
+        trecho = DESPACHANTE[DESPACHANTE.index("private fun modoAnuncio"):]
+        trecho = trecho[:1200]
+        self.assertIn('"/group/announce"', trecho)
+        self.assertIn('"announce"', trecho)
+
+    def test_eliminar_e_sair_do_grupo(self):
+        trecho = DESPACHANTE[DESPACHANTE.index("private fun sairDeGrupos"):]
+        trecho = trecho[:2200]
+        self.assertIn('"/group/leave"', trecho)
+        self.assertIn('"group_id"', trecho)
+        # Nunca inventar uma rota de apagar grupo: o WCA nao tem DeleteGroup.
+        self.assertNotIn("/group/delete", DESPACHANTE)
+        self.assertNotIn("delete_group", trecho)
+
+    def test_sair_um_por_vez_com_progresso(self):
+        trecho = DESPACHANTE[DESPACHANTE.index("private fun sairDeGrupos"):]
+        trecho = trecho[:2400]
+        self.assertIn("forEachIndexed", trecho)
+        self.assertIn("aoMudar(", trecho)
+
+
+class Tela(unittest.TestCase):
+    def test_os_quatro_aparecem_so_na_aba_envios(self):
+        for titulo in ("Alterar avatar do grupo", "Alterar nome do grupo",
+                       "Modo anúncio do grupo", "Eliminar grupos"):
+            i = EDITOR.index("'" + titulo + "'")
+            antes = EDITOR[max(0, i - 160):i]
+            self.assertIn("if(window.abaAvulsa)", antes, titulo)
+
+    def test_seletor_aceita_limite(self):
+        self.assertIn("function abrirSeletorDestinos(iniciais,aoEscolher,tiposPedidos,limitePedido)",
+                      EXTRA)
+        # A aba reescreve o seletor em avulso-seletor.js: o limite unico precisa
+        # valer nos DOIS arquivos, senao o grupo unico volta a aceitar varios.
+        self.assertIn("s.limite===1", EDITOR)
+        self.assertIn("s.limite===1", SELETOR)
+        self.assertNotIn("limite:100,", EXTRA)
+        self.assertIn("const limite=", EXTRA)
+
+    def test_grupo_unico_troca_a_escolha(self):
+        # editor e aba reescrevem a lista: os dois precisam trocar a escolha.
+        trecho = SELETOR[SELETOR.index("check.onchange=()=>{"):]
+        trecho = trecho[:700]
+        self.assertIn("s.limite===1", trecho)
+        self.assertIn("s.selecionados.clear()", trecho)
+
+    def test_escolha_do_grupo_nao_vira_destinatario(self):
+        # Com `devolver`, a escolha alimenta a tarefa; AV.destinos ficaria com um
+        # JID de grupo, que nao recebe envio nenhum.
+        trecho = EXTRA[EXTRA.index("s.aplicar=(jids)=>{"):]
+        trecho = trecho[:520]
+        self.assertIn("if(devolver){devolver([...jids]);return}", trecho)
+
+    def test_aba_desenha_os_paineis(self):
+        # O painel vive na camada da aba (avulso-extra.js); o editor de perfis
+        # nao tem os quatro tipos.
+        trecho = EXTRA[EXTRA.index("function grupoExistenteDaTarefa(box,a){"):]
+        trecho = trecho[:9000]
+        self.assertIn("GRUPO_IMAGEM", trecho)
+        self.assertIn("GRUPO_NOME", trecho)
+        self.assertIn("GRUPO_ANUNCIO", trecho)
+        self.assertIn("GRUPO_SAIR", trecho)
+
+    def test_foto_abre_a_galeria_e_tem_remover(self):
+        trecho = EXTRA[EXTRA.index("function grupoExistenteDaTarefa(box,a){"):]
+        trecho = trecho[:5000]
+        self.assertIn("escolherMidia('IMAGEM')", trecho)
+        self.assertIn("pendente=a", trecho)
+        self.assertIn("fotoRemovida", trecho)
+
+    def test_eliminar_nao_usa_destinatarios(self):
+        # Os quatro entram na lista por TIPOS_GRUPO, que tambem alimenta TIPOS_CONSULTA.
+        trecho = EXTRA[EXTRA.index("const TIPOS_GRUPO"):]
+        trecho = trecho[:700]
+        for tipo in TIPOS:
+            self.assertIn("'" + tipo + "'", trecho, tipo)
+        self.assertIn("...TIPOS_GRUPO", trecho)
+
+    def test_alvos_da_aba_mandam_o_jid_do_grupo(self):
+        trecho = EXTRA[EXTRA.index("if(TIPOS_GRUPO.indexOf(a.tipo)>=0)"):]
+        trecho = trecho[:700]
+        self.assertIn("@g", trecho)
+        self.assertIn(".us", trecho)
+        self.assertIn("a.alvos", trecho)
+
+
+class Idiomas(unittest.TestCase):
+    def test_toda_string_nova_esta_nas_cinco_linguas(self):
+        chaves = ["Alterar avatar do grupo", "Alterar nome do grupo", "Modo anúncio do grupo",
+                  "Eliminar grupos", "REMOVER FOTO", "Novo nome do grupo",
+                  "Ativar o modo anúncio", "Desativar o modo anúncio",
+                  "Escolha um só: marcar outro troca o anterior.",
+                  "Apagar também o histórico local"]
+        for lingua in ("pt", "en", "fr", "it", "ru"):
+            dados = json.loads((IDIOMAS / f"{lingua}.json").read_text(encoding="utf-8"))
+            for chave in chaves:
+                self.assertIn(chave, dados, f"{lingua}: {chave}")
+                self.assertTrue(dados[chave].strip(), chave)
+
+
+if __name__ == "__main__":
+    unittest.main()

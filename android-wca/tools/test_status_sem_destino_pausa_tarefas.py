@@ -41,7 +41,7 @@ class StatusSemDestinatario(unittest.TestCase):
 
     def test_js_nao_pede_destinatario_para_status_nem_apagar(self):
         self.assertIn("const semDestino=TIPOS_SEM_DESTINO", EXTRA)
-        self.assertIn("'APAGAR_STATUS_ID',\n  'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN']", EXTRA)
+        self.assertIn("'APAGAR_STATUS_ID',\n  'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN',...TIPOS_GRUPO]", EXTRA)
         self.assertIn("if(!soConsulta&&!soNoStatus&&!destinos.length)", EXTRA)
 
     def test_bloqueio_de_apagar_com_outras_tarefas_foi_removido(self):

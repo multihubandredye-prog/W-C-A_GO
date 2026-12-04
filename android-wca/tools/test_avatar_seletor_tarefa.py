@@ -22,16 +22,16 @@ class BotaoDaTarefa(unittest.TestCase):
         self.assertIn("typeof AV!=='undefined'", trecho)
 
     def test_seletor_da_aba_devolve_a_escolha(self):
-        trecho = EXTRA[EXTRA.index("function abrirSeletorDestinos("):]
-        trecho = trecho[:1600]
-        self.assertIn("if(paraAvatar){if(devolver)devolver([...jids]);return}", trecho)
+        ini = EXTRA.index("function abrirSeletorDestinos(")
+        trecho = EXTRA[ini:EXTRA.index("function desenharEnvio(", ini)]
+        self.assertIn("if(devolver){devolver([...jids]);return}", trecho)
 
     def test_lista_da_tarefa_nao_mexe_nos_destinatarios(self):
-        trecho = EXTRA[EXTRA.index("function abrirSeletorDestinos("):]
-        trecho = trecho[:1700]
+        ini = EXTRA.index("function abrirSeletorDestinos(")
+        trecho = EXTRA[ini:EXTRA.index("function desenharEnvio(", ini)]
         # o ramo dos destinatarios so roda quando NAO e a lista da tarefa
         self.assertIn("const avulsos=AV.destinos.filter(j=>!rotuloDestino(j));", trecho)
-        self.assertLess(trecho.index("if(paraAvatar)"), trecho.index("AV.escolhidos=[...jids]"))
+        self.assertLess(trecho.index("if(devolver)"), trecho.index("AV.escolhidos=[...jids]"))
 
     def test_duas_abas_contatos_e_grupos(self):
         trecho = AVULSA[AVULSA.index("function abrirSeletorDestinos("):]

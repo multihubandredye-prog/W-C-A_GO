@@ -270,6 +270,32 @@ object ArmazenamentoFluxos {
                             require(lista.isEmpty()) { "Opção de administrador inválida." }
                         }
                         acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, null, alvos))
+                    } else if (tipoAcao == MotorFluxo.TipoAcao.GRUPO_IMAGEM || tipoAcao == MotorFluxo.TipoAcao.GRUPO_NOME
+                        || tipoAcao == MotorFluxo.TipoAcao.GRUPO_ANUNCIO || tipoAcao == MotorFluxo.TipoAcao.GRUPO_SAIR) {
+                        // Grupo existente: sem tarefa de envio e sem destinatarios comuns.
+                        require(!paraValidar.has("tarefaTexto")) { "Grupo não usa tarefa de envio." }
+                        val alvos=alvosDoAvatar(paraValidar)
+                        require(alvos.all { it.matches(Regex("[0-9]{5,20}(-[0-9]{1,20})?@g\\.us")) }) { "Grupo inválido." }
+                        when (tipoAcao) {
+                            MotorFluxo.TipoAcao.GRUPO_IMAGEM -> {
+                                require(alvos.size == 1) { "Escolha um grupo." }
+                                require(conteudo.isEmpty() || conteudo.matches(Regex("[a-f0-9]{32}"))) { "Imagem do grupo inválida." }
+                            }
+                            MotorFluxo.TipoAcao.GRUPO_NOME -> {
+                                require(alvos.size == 1) { "Escolha um grupo." }
+                                require(conteudo.isNotBlank() && conteudo.length <= 100) { "Informe o novo nome do grupo." }
+                            }
+                            MotorFluxo.TipoAcao.GRUPO_ANUNCIO -> {
+                                require(alvos.size == 1) { "Escolha um grupo." }
+                                require(conteudo == "1" || conteudo == "0") { "Escolha ativar ou desativar o modo anúncio." }
+                            }
+                            else -> {
+                                require(alvos.isNotEmpty()) { "Escolha ao menos um grupo." }
+                                require(conteudo.isEmpty()) { "Eliminar grupos não usa texto." }
+                                require(lista.all { it == "APAGAR_HISTORICO" }) { "Opção de eliminar grupo inválida." }
+                            }
+                        }
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null, null, alvos))
                     } else if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR || tipoAcao == MotorFluxo.TipoAcao.ADICIONAR_AVATAR_AGENDA || tipoAcao == MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA) {
                         // 029/030/031: sem texto de envio, sem midia, sem destinatario.
                         require(!paraValidar.has("tarefaTexto") && !paraValidar.has("imagem")) { "Consulta não usa tarefa de envio." }

@@ -84,6 +84,57 @@ object ApiLocal {
         } finally { c.disconnect() }
     }
 
+    /**
+     * Requisição multipart/form-data, usada só por /group/photo: a API espera o arquivo
+     * no campo `photo` e o resto como campos de formulário. Sem `arquivo`, manda apenas
+     * os campos — é assim que a própria API entende "remover a foto do grupo".
+     */
+    fun requisicaoMultipart(context: Context, device: String?, path: String, campos: Map<String, String>,
+                            arquivo: File?, campoArquivo: String, nomeArquivo: String): org.json.JSONObject {
+        check(ControleLicenca.motivo(context) == null) { ControleLicenca.motivo(context) ?: "Licença indisponível." }
+        require(path.startsWith("/") && !path.startsWith("//") && !path.contains("\n") && !path.contains("\r"))
+        synchronized(lock) {
+            check(process?.isAlive == true && responding(context)) { "A API iniciada pelo aplicativo não está online." }
+        }
+        val limite = 16L * 1024L * 1024L
+        require(arquivo == null || arquivo.length() in 1..limite) { "Imagem do grupo inválida ou maior que 16 MB." }
+        val fronteira = "wca" + java.util.UUID.randomUUID().toString().replace("-", "")
+        val c = URL("http://127.0.0.1:$PORT$path").openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 130000; c.instanceFollowRedirects = false
+        c.requestMethod = "POST"; c.doOutput = true
+        c.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(credential(context).toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
+        c.setRequestProperty("Accept", "application/json")
+        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$fronteira")
+        if (!device.isNullOrBlank()) c.setRequestProperty("X-Device-Id", device)
+        try {
+            c.outputStream.use { bruto ->
+                val out = java.io.BufferedOutputStream(bruto, 32 * 1024)
+                fun texto(t: String) = out.write(t.toByteArray(Charsets.UTF_8))
+                for ((chave, valor) in campos) {
+                    texto("--$fronteira\r\n")
+                    texto("Content-Disposition: form-data; name=\"$chave\"\r\n\r\n")
+                    texto("$valor\r\n")
+                }
+                if (arquivo != null) {
+                    texto("--$fronteira\r\n")
+                    texto("Content-Disposition: form-data; name=\"$campoArquivo\"; filename=\"$nomeArquivo\"\r\n")
+                    texto("Content-Type: image/jpeg\r\n\r\n")
+                    arquivo.inputStream().use { it.copyTo(out, 32 * 1024) }
+                    texto("\r\n")
+                }
+                texto("--$fronteira--\r\n")
+                out.flush()
+            }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val texto = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            check(texto.length <= 1_000_000) { "Resposta da API muito grande." }
+            val json = if (texto.isBlank()) org.json.JSONObject() else org.json.JSONObject(texto)
+            check(code in 200..299) { json.optString("message", "Erro HTTP $code").take(200) }
+            return json
+        } finally { c.disconnect() }
+    }
+
     // A versão 1.3.50 serializa a fatia Go vazia como results:null. Só aceitamos
     // esse formato na resposta de sucesso esperada; resposta ausente/inválida não libera criação.
     fun listaDispositivos(json: org.json.JSONObject): org.json.JSONArray {

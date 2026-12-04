@@ -51,6 +51,10 @@ PATCHES = [
         # final; sem isso a aba mostrava "Tarefa antiga indisponivel" nos dois tipos.
         "if(a.tipo!=='OBTER_AVATAR')avisoAgenda(box)}"
         "else if(a.tipo==='CRIAR_GRUPO'||a.tipo==='GERENCIAR_ADMIN'){grupoDaTarefa(box,a)}"
+        "else if(a.tipo==='GRUPO_IMAGEM'||a.tipo==='GRUPO_NOME'||a.tipo==='GRUPO_ANUNCIO'||a.tipo==='GRUPO_SAIR'){grupoDaTarefa(box,a)}"
+        # Grupo existente (foto/nome/anuncio/sair) NAO entra na cadeia: o painel vive
+        # no editor, no fim do mesmo else, e a cadeia e um else-if unico -- um ramo
+        # vazio aqui cortaria o resto e mostraria "Tarefa antiga indisponivel".
         "else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
     ),
     (
@@ -59,8 +63,8 @@ PATCHES = [
         # com "Preencha todas as tarefas" antes da regra do tipo. Fica valendo so a
         # regra de dentro do ramo do tipo ('' ou SO_SEM_FOTO, aplicada no envio).
         "agenda: validar sem a checagem de conteudo generica",
-        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'&&a.tipo!=='GERENCIAR_ADMIN'&&a.tipo!=='CRIAR_GRUPO')",
-        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'&&a.tipo!=='GERENCIAR_ADMIN'&&a.tipo!=='CRIAR_GRUPO'&&a.tipo!=='ADICIONAR_AVATAR_AGENDA'&&a.tipo!=='REMOVER_AVATAR_AGENDA')",
+        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'&&a.tipo!=='GERENCIAR_ADMIN'&&a.tipo!=='CRIAR_GRUPO'&&a.tipo!=='GRUPO_IMAGEM'&&a.tipo!=='GRUPO_NOME'&&a.tipo!=='GRUPO_ANUNCIO'&&a.tipo!=='GRUPO_SAIR')",
+        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'&&a.tipo!=='GERENCIAR_ADMIN'&&a.tipo!=='CRIAR_GRUPO'&&a.tipo!=='GRUPO_IMAGEM'&&a.tipo!=='GRUPO_NOME'&&a.tipo!=='GRUPO_ANUNCIO'&&a.tipo!=='GRUPO_SAIR'&&a.tipo!=='ADICIONAR_AVATAR_AGENDA'&&a.tipo!=='REMOVER_AVATAR_AGENDA')",
     ),
     (
         # A tarefa nova ja vem marcada em painelTarefaNova, mas o painel so ficava

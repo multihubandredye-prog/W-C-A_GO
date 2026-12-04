@@ -34,7 +34,8 @@ class TiposNovos(unittest.TestCase):
         for fonte in (EXECUCAO, MOTOR):
             # 029/030/031 continuam; 042/043 (grupos) entraram na mesma lista.
             self.assertIn("OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA", fonte)
-            self.assertIn("CRIAR_GRUPO, GERENCIAR_ADMIN }", fonte)
+            self.assertIn("CRIAR_GRUPO, GERENCIAR_ADMIN", fonte)
+            self.assertIn("GRUPO_IMAGEM, GRUPO_NOME, GRUPO_ANUNCIO, GRUPO_SAIR", fonte)
 
     def test_listar_grupos_nao_existe_mais(self):
         for fonte in (EXECUCAO, MOTOR, DESPACHANTE, AGENDA, AVULSO, TELA, ARMAZEM,
@@ -184,7 +185,7 @@ class Interface(unittest.TestCase):
 
     def test_aba_avulsa_sem_destinatario_para_consulta(self):
         self.assertIn("const consulta=TIPOS_CONSULTA", EXTRA)
-        self.assertIn("const TIPOS_CONSULTA=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN']", EXTRA)
+        self.assertIn("const TIPOS_CONSULTA=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA','CRIAR_GRUPO','GERENCIAR_ADMIN',...TIPOS_GRUPO]", EXTRA)
 
 
 class Permissoes(unittest.TestCase):
@@ -228,8 +229,9 @@ class AvatarDeContatoEGrupo(unittest.TestCase):
     def test_executor_le_alvos_e_fecha_o_progresso(self):
         self.assertIn('optJSONArray("alvos")', AVULSO)
         trecho = AVULSO[AVULSO.index("fun consultar"):]
-        self.assertIn("acao.alvos", trecho[:1600])
-        self.assertIn('"contato|${posicao + 1}/${alvos.size}|$jid|ok"', trecho[:4000])
+        # Grupo existente roda uma vez por tarefa (a lista de grupos vai em alvos).
+        self.assertIn("acao.mexeEmGrupo()", trecho[:1800])
+        self.assertIn('"contato|${posicao + 1}/${alvos.size}|$jid|ok"', trecho[:6000])
 
     def test_armazenamento_valida_a_lista_do_avatar(self):
         trecho = ARMAZEM[ARMAZEM.index("tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR"):]

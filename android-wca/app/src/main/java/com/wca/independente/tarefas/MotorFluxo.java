@@ -13,7 +13,9 @@ public final class MotorFluxo {
                            /** Tarefas que nao enviam mensagem: foto do numero e fotos da agenda. */
                            OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA,
                            /** Grupos: criar um grupo novo e/ou tornar participantes administradores. */
-                           CRIAR_GRUPO, GERENCIAR_ADMIN }
+                           CRIAR_GRUPO, GERENCIAR_ADMIN,
+                           /** Grupo existente: foto, nome, modo anuncio e sair (eliminar). */
+                           GRUPO_IMAGEM, GRUPO_NOME, GRUPO_ANUNCIO, GRUPO_SAIR }
     public enum Operador { E, OU }
 
     /** Formatos que a API consegue identificar pelo tipo da mensagem. Documentos usam a extensão do nome do arquivo. */
@@ -67,9 +69,15 @@ public final class MotorFluxo {
         public boolean publicaStatus() { return tipo==TipoAcao.STATUS_TEXTO || tipo==TipoAcao.STATUS_IMAGEM || tipo==TipoAcao.STATUS_VIDEO; }
         /** Consulta, acao na agenda ou grupo: sem destinatario, sem chat e sem mensagem. */
         public boolean consulta() { return tipo==TipoAcao.OBTER_AVATAR || tipo==TipoAcao.ADICIONAR_AVATAR_AGENDA
-            || tipo==TipoAcao.REMOVER_AVATAR_AGENDA || tipo==TipoAcao.CRIAR_GRUPO || tipo==TipoAcao.GERENCIAR_ADMIN; }
+            || tipo==TipoAcao.REMOVER_AVATAR_AGENDA || tipo==TipoAcao.CRIAR_GRUPO || tipo==TipoAcao.GERENCIAR_ADMIN
+            || mexeEmGrupo(); }
+        /** Tarefas que agem num grupo que ja existe: foto, nome, modo anuncio e sair. */
+        public boolean mexeEmGrupo() { return tipo==TipoAcao.GRUPO_IMAGEM || tipo==TipoAcao.GRUPO_NOME
+            || tipo==TipoAcao.GRUPO_ANUNCIO || tipo==TipoAcao.GRUPO_SAIR; }
+        /** Grupo alvo: o primeiro alvo que e um JID de grupo (vazio antes do app juntar). */
+        public String grupoAlvo() { for (String a : alvos) if (a!=null && a.endsWith("@g.us")) return a; return ""; }
         /** Criar grupo / promover administrador: mexem na conta, nao no status. */
-        public boolean grupo() { return tipo==TipoAcao.CRIAR_GRUPO || tipo==TipoAcao.GERENCIAR_ADMIN; }
+        public boolean grupo() { return tipo==TipoAcao.CRIAR_GRUPO || tipo==TipoAcao.GERENCIAR_ADMIN || mexeEmGrupo(); }
         /** "Tornar administrador" age sempre num grupo que ja existe: o JID vem em alvos. */
         public boolean promover() { return tipo==TipoAcao.GERENCIAR_ADMIN; }
         /** Tambem mexe no status (publica ou apaga): o chat tem que ser status@broadcast. */
@@ -193,6 +201,20 @@ public final class MotorFluxo {
                 // Mesma regra do armazenamento: identificador entre 3 e 200 caracteres seguros.
                 // Vazio e barrado aqui porque o status por ID nunca funciona sem mensagem alvo.
                 if (!idStatus.mensagem.matches("[0-9A-Za-z._-]{3,200}")) throw new IllegalArgumentException("Informe o identificador do status");
+            } else if (tipo == TipoAcao.GRUPO_NOME) {
+                // Nome novo em conteudo; aceita grupo vazio aqui e recusa na hora da chamada.
+                if (conteudo.trim().isEmpty() || conteudo.length() > 100) throw new IllegalArgumentException("Informe o novo nome do grupo");
+            } else if (tipo == TipoAcao.GRUPO_IMAGEM) {
+                // Vazio remove a foto; com valor, e o token da imagem importada.
+                if (!conteudo.isEmpty() && !conteudo.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Imagem do grupo inválida");
+            } else if (tipo == TipoAcao.GRUPO_ANUNCIO) {
+                // "1" liga (so administradores falam), "0" desliga.
+                if (!conteudo.equals("1") && !conteudo.equals("0")) throw new IllegalArgumentException("Escolha ativar ou desativar o modo anúncio");
+            } else if (tipo == TipoAcao.GRUPO_SAIR) {
+                // Pode haver varios grupos numa tarefa; o conteudo nao guarda nada.
+                if (!conteudo.isEmpty()) throw new IllegalArgumentException("Eliminar grupos sem texto");
+                for (String alvo : alvos) requireGrupo(alvo);
+                if (opcoes.size() > 1) throw new IllegalArgumentException("Opções demais para eliminar grupos");
             } else if (conteudo.trim().isEmpty()) throw new IllegalArgumentException("Conteúdo vazio");
             this.opcoes = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(opcoes)));
             if (tipo == TipoAcao.ENQUETE && (this.opcoes.size() < 2 || this.opcoes.stream().anyMatch(x -> x == null || x.trim().isEmpty())))
@@ -204,6 +226,11 @@ public final class MotorFluxo {
                 throw new IllegalArgumentException("Opção do avatar inválida");
             if ((tipo == TipoAcao.ADICIONAR_AVATAR_AGENDA || tipo == TipoAcao.REMOVER_AVATAR_AGENDA) && !this.opcoes.isEmpty())
                 throw new IllegalArgumentException("Opções inesperadas");
+            // Sair do grupo: a unica opcao e apagar o historico local (vai no corpo da API).
+            if ((tipo == TipoAcao.GRUPO_IMAGEM || tipo == TipoAcao.GRUPO_NOME || tipo == TipoAcao.GRUPO_ANUNCIO) && !this.opcoes.isEmpty())
+                throw new IllegalArgumentException("Opções inesperadas");
+            if (tipo == TipoAcao.GRUPO_SAIR && !this.opcoes.stream().allMatch(o -> o.equals("APAGAR_HISTORICO")))
+                throw new IllegalArgumentException("Opção de eliminar grupo inválida");
             // CRIAR_GRUPO usa a opcao ADMIN; GERENCIAR_ADMIN nao tem opcao nenhuma.
             if (tipo == TipoAcao.CRIAR_GRUPO && !this.opcoes.stream().allMatch(o -> o.startsWith("ADMIN:")))
                 throw new IllegalArgumentException("Opção do grupo inválida");

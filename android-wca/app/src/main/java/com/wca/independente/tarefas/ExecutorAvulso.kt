@@ -50,6 +50,11 @@ object ExecutorAvulso {
             ExecucaoTarefas.Tipo.REMOVER_AVATAR_AGENDA -> MotorFluxo.TipoAcao.REMOVER_AVATAR_AGENDA
             ExecucaoTarefas.Tipo.CRIAR_GRUPO -> MotorFluxo.TipoAcao.CRIAR_GRUPO
             ExecucaoTarefas.Tipo.GERENCIAR_ADMIN -> MotorFluxo.TipoAcao.GERENCIAR_ADMIN
+            // Grupo que ja existe: foto, nome, anuncio e sair.
+            ExecucaoTarefas.Tipo.GRUPO_IMAGEM -> MotorFluxo.TipoAcao.GRUPO_IMAGEM
+            ExecucaoTarefas.Tipo.GRUPO_NOME -> MotorFluxo.TipoAcao.GRUPO_NOME
+            ExecucaoTarefas.Tipo.GRUPO_ANUNCIO -> MotorFluxo.TipoAcao.GRUPO_ANUNCIO
+            ExecucaoTarefas.Tipo.GRUPO_SAIR -> MotorFluxo.TipoAcao.GRUPO_SAIR
         }
         val imagem = if (acao.tipo in setOf(ExecucaoTarefas.Tipo.IMAGEM, ExecucaoTarefas.Tipo.AUDIO, ExecucaoTarefas.Tipo.VIDEO,
                 ExecucaoTarefas.Tipo.DOCUMENTO, ExecucaoTarefas.Tipo.STATUS_IMAGEM, ExecucaoTarefas.Tipo.STATUS_VIDEO))
@@ -122,7 +127,8 @@ object ExecutorAvulso {
         val legendas = (0 until legendasJson.length()).map { require(legendasJson.opt(it) is String); legendasJson.getString(it) }
         // 031: contatos/grupos escolhidos na tela. Cada JID e validado no ExecucaoTarefas.
         val alvosJson = json.optJSONArray("alvos") ?: JSONArray()
-        require(alvosJson.length()<=ExecucaoTarefas.MAX_ALVOS_AVATAR) { "Contatos demais para o avatar." }
+        // Eliminar grupos usa a mesma lista: o limite de 100 vale para os dois.
+        require(alvosJson.length()<=ExecucaoTarefas.MAX_ALVOS_AVATAR) { "Alvos demais para esta tarefa." }
         val alvos = (0 until alvosJson.length()).map { require(alvosJson.opt(it) is String); alvosJson.getString(it) }
         return ExecucaoTarefas.Acao(tipo, texto("conteudo",5000), lista, texto("legenda",5000),
             json.optBoolean("visualizacaoUnica",false), json.optBoolean("comprimir",false), json.optBoolean("encaminhada",false),
@@ -153,7 +159,11 @@ object ExecutorAvulso {
             // Grupo e criacao/promocao: UMA chamada para a tarefa inteira (a API recebe
             // todos os participantes juntos). O progresso por participante e emitido
             // dentro do Despachante, na mesma janela.
-            if (acao.tipo==ExecucaoTarefas.Tipo.CRIAR_GRUPO || acao.tipo==ExecucaoTarefas.Tipo.GERENCIAR_ADMIN) {
+            // Grupo que ja existe (foto/nome/anuncio/sair) tambem e UMA chamada por
+            // tarefa: em GRUPO_SAIR a lista de grupos roda de uma vez, com uma linha
+            // por grupo emitida pelo Despachante.
+            if (acao.tipo==ExecucaoTarefas.Tipo.CRIAR_GRUPO || acao.tipo==ExecucaoTarefas.Tipo.GERENCIAR_ADMIN
+                || acao.mexeEmGrupo()) {
                 runCatching { DespachanteFluxos.consultar(c, dispositivo, paraMotor(acao, ""), aoMudar) }
                     .onSuccess { partes.put(JSONObject().put(acao.tipo.name, it)) }
                     .onFailure { falhas.add("Tarefa ${indice + 1} · ${acao.tipo.name}: ${it.message ?: "falhou"}") }

@@ -179,6 +179,11 @@ object DespachanteFluxos {
             require(AgendaContatos.permitida(c)) { "Permita o acesso aos contatos para remover as fotos da agenda." }
             AgendaContatos.remover(c, aoMudar)
         }
+        // Grupo que ja existe: foto, nome, modo anuncio e sair (eliminar).
+        MotorFluxo.TipoAcao.GRUPO_IMAGEM -> alterarFoto(c, dispositivo, acao.grupoAlvo(), acao.conteudo, aoMudar)
+        MotorFluxo.TipoAcao.GRUPO_NOME -> alterarNome(c, dispositivo, acao.grupoAlvo(), acao.conteudo, aoMudar)
+        MotorFluxo.TipoAcao.GRUPO_ANUNCIO -> modoAnuncio(c, dispositivo, acao.grupoAlvo(), acao.conteudo=="1", aoMudar)
+        MotorFluxo.TipoAcao.GRUPO_SAIR -> sairDeGrupos(c, dispositivo, acao.alvos, acao.opcoes.contains("APAGAR_HISTORICO"), aoMudar)
         else -> error("Esta tarefa não é uma consulta.")
     }
     fun enviar(c: Context,config: LeitorFluxos.Config,chat: String,acao: MotorFluxo.Acao): String {
@@ -269,6 +274,95 @@ object DespachanteFluxos {
         aoMudar("contato|1/$total|$grupo|ok")
         jids.forEachIndexed { posicao, jid -> aoMudar("contato|${posicao + 2}/$total|$jid|ok") }
         return JSONObject().put("grupo",grupo).put("admins",pessoas).toString()
+    }
+
+    // ------------------------------------------------------------------ grupo existente
+
+    /** Foto do grupo: POST multipart /group/photo. Sem arquivo, a API remove a foto. */
+    private fun alterarFoto(c: Context, dispositivo: String, grupo: String, token: String,
+                            aoMudar: (String) -> Unit): String {
+        require(grupo.endsWith("@g.us")) { "Escolha o grupo." }
+        val temFoto=token.isNotBlank()
+        if (temFoto) {
+            val arquivo=ArmazenamentoFluxos.arquivoMidia(c,token)
+            // A API recusa acima de 10 MB antes de processar; conferir aqui dá a mensagem
+            // certa em vez de um erro HTTP genérico.
+            require(arquivo.length() in 1..(10L*1024*1024)) { "A imagem do grupo deve ter até 10 MB." }
+            aoMudar("contato|1/1|$grupo|processando")
+            val resposta=ApiLocal.requisicaoMultipart(c,dispositivo,"/group/photo",
+                mapOf("group_id" to grupo), arquivo, "photo", "foto.jpg")
+            require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não alterou a foto do grupo." } }
+            aoMudar("contato|1/1|$grupo|ok")
+            return JSONObject().put("grupo",grupo).put("foto",true)
+                .put("picture_id",resposta.optJSONObject("results")?.optString("picture_id").orEmpty()).toString()
+        }
+        aoMudar("contato|1/1|$grupo|processando")
+        val resposta=ApiLocal.requisicaoMultipart(c,dispositivo,"/group/photo",
+            mapOf("group_id" to grupo), null, "photo", "")
+        require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não removeu a foto do grupo." } }
+        aoMudar("contato|1/1|$grupo|ok")
+        return JSONObject().put("grupo",grupo).put("foto",false).toString()
+    }
+
+    /** Nome do grupo: POST /group/name com o nome novo em conteudo. */
+    private fun alterarNome(c: Context, dispositivo: String, grupo: String, nome: String,
+                            aoMudar: (String) -> Unit): String {
+        require(grupo.endsWith("@g.us")) { "Escolha o grupo." }
+        val novo=nome.trim()
+        require(novo.isNotEmpty() && novo.length<=100) { "Informe o novo nome do grupo." }
+        aoMudar("contato|1/1|$grupo|processando")
+        val resposta=ApiLocal.requisicao(c,"POST","/group/name",dispositivo,
+            JSONObject().put("group_id",grupo).put("name",novo).toString())
+        require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não alterou o nome do grupo." } }
+        aoMudar("contato|1/1|$grupo|ok")
+        return JSONObject().put("grupo",grupo).put("nome",novo).toString()
+    }
+
+    /** Modo anúncio: POST /group/announce com announce=true (ligar) ou false (desligar). */
+    private fun modoAnuncio(c: Context, dispositivo: String, grupo: String, ligar: Boolean,
+                            aoMudar: (String) -> Unit): String {
+        require(grupo.endsWith("@g.us")) { "Escolha o grupo." }
+        aoMudar("contato|1/1|$grupo|processando")
+        val resposta=ApiLocal.requisicao(c,"POST","/group/announce",dispositivo,
+            JSONObject().put("group_id",grupo).put("announce",ligar).toString())
+        require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não mudou o modo anúncio." } }
+        aoMudar("contato|1/1|$grupo|ok")
+        return JSONObject().put("grupo",grupo).put("announce",ligar).toString()
+    }
+
+    /**
+     * Eliminar grupos: a API nao tem rota para apagar um grupo, so para sair dele
+     * (POST /group/leave). Para a conta que dispara, o grupo some da lista; se ela era
+     * a ultima participante, o grupo deixa de existir. Uma chamada por grupo, com uma
+     * linha no progresso para cada um.
+     */
+    private fun sairDeGrupos(c: Context, dispositivo: String, grupos: List<String>,
+                             apagarHistorico: Boolean, aoMudar: (String) -> Unit): String {
+        val alvos=grupos.distinct()
+        require(alvos.isNotEmpty()) { "Escolha ao menos um grupo." }
+        alvos.forEach { require(it.endsWith("@g.us")) { "Grupo inválido: $it" } }
+        val total=alvos.size
+        val falhas=JSONArray()
+        alvos.forEachIndexed { posicao, grupo ->
+            aoMudar("contato|${posicao + 1}/$total|$grupo|processando")
+            runCatching {
+                val corpo=JSONObject().put("group_id",grupo)
+                if (apagarHistorico) corpo.put("delete_media",true)
+                val resposta=ApiLocal.requisicao(c,"POST","/group/leave",dispositivo,corpo.toString())
+                require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não confirmou a saída." } }
+            }.onSuccess {
+                aoMudar("contato|${posicao + 1}/$total|$grupo|ok")
+            }.onFailure { erro ->
+                aoMudar("contato|${posicao + 1}/$total|$grupo|falhou")
+                falhas.put(JSONObject().put("grupo",grupo).put("erro",erro.message?.take(160).orEmpty()))
+            }
+        }
+        val saida=JSONObject().put("grupos",alvos.size).put("saiu",alvos.size - falhas.length())
+        if (falhas.length()>0) {
+            saida.put("falhas",falhas)
+            saida.put("aviso","Saí de ${alvos.size - falhas.length()} de ${alvos.size} grupo(s).")
+        }
+        return saida.toString()
     }
 
     /** Numero digitado ganha @s.whatsapp.net; LID escolhido na lista fica como esta. */

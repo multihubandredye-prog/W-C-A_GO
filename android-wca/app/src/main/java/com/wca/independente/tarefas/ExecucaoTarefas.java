@@ -20,7 +20,9 @@ public final class ExecucaoTarefas {
         /** Tarefas da referencia que nao enviam mensagem: foto do numero e fotos da agenda. */
         OBTER_AVATAR, ADICIONAR_AVATAR_AGENDA, REMOVER_AVATAR_AGENDA,
         /** Grupos: criar grupo com participantes e promover administradores. */
-        CRIAR_GRUPO, GERENCIAR_ADMIN }
+        CRIAR_GRUPO, GERENCIAR_ADMIN,
+        /** Grupo existente: foto, nome, modo anuncio e sair do grupo (eliminar). */
+        GRUPO_IMAGEM, GRUPO_NOME, GRUPO_ANUNCIO, GRUPO_SAIR }
 
     /** Limite de contatos/grupos numa consulta de avatar (a lista da aba aceita 100). */
     public static final int MAX_ALVOS_AVATAR = 100;
@@ -202,12 +204,52 @@ public final class ExecucaoTarefas {
                     for (int i = inicio; i < this.alvos.size(); i++) MotorFluxo.requireParticipante(this.alvos.get(i));
                     if (!this.opcoes.isEmpty()) throw new IllegalArgumentException("Opção de administrador inválida");
                     break;
+                case GRUPO_NOME:
+                    // Nome novo em conteudo; o grupo alvo em alvos[0].
+                    if (!temGrupo()) throw new IllegalArgumentException("Escolha o grupo");
+                    if (this.conteudo.trim().isEmpty() || this.conteudo.length() > 100) throw new IllegalArgumentException("Informe o novo nome do grupo");
+                    break;
+                case GRUPO_IMAGEM:
+                    // conteudo vazio = remover a foto; com token = trocar por essa imagem.
+                    if (!temGrupo()) throw new IllegalArgumentException("Escolha o grupo");
+                    if (!this.conteudo.isEmpty() && !this.conteudo.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Imagem do grupo inválida");
+                    break;
+                case GRUPO_ANUNCIO:
+                    // "1" liga (so administradores falam), "0" desliga.
+                    if (!temGrupo()) throw new IllegalArgumentException("Escolha o grupo");
+                    if (!this.conteudo.equals("1") && !this.conteudo.equals("0")) throw new IllegalArgumentException("Escolha ativar ou desativar o modo anúncio");
+                    break;
+                case GRUPO_SAIR:
+                    // Pode haver mais de um grupo: alvos guarda todos (ver grupoDeSaida()).
+                    if (!temGrupo()) throw new IllegalArgumentException("Escolha ao menos um grupo");
+                    for (String alvo : this.alvos) MotorFluxo.requireGrupo(alvo);
+                    if (this.opcoes.size() > 1) throw new IllegalArgumentException("Opções demais para eliminar grupos");
+                    if (!this.opcoes.isEmpty() && !this.opcoes.get(0).equals("APAGAR_HISTORICO")) throw new IllegalArgumentException("Opção de eliminar grupo inválida");
+                    break;
                 default: throw new IllegalArgumentException("Tipo não suportado");
             }
             // Só estes tipos usam destinatários; os demais agem sobre algo já existente.
-            if (!usaDestinatarios() && !opcoes.isEmpty() && tipo != Tipo.ENQUETE && tipo != Tipo.OBTER_AVATAR) throw new IllegalArgumentException("Opções inesperadas");
+            if (!usaDestinatarios() && !opcoes.isEmpty() && tipo != Tipo.ENQUETE && tipo != Tipo.OBTER_AVATAR) {
+                // APAGAR_HISTORICO sobrevive ao filtro; qualquer outra opcao e engano.
+                if (tipo != Tipo.GRUPO_SAIR || !opcoes.stream().allMatch(o -> o.equals("APAGAR_HISTORICO"))) throw new IllegalArgumentException("Opções inesperadas");
+            }
             if (tipo == Tipo.OBTER_AVATAR && !opcoes.stream().allMatch(o -> o.equals("SALVAR") || o.equals("LID"))) throw new IllegalArgumentException("Opção do avatar inválida");
         }
+
+        /** Lista com os grupos alvo: em GRUPO_SAIR podem ser varios; nos demais, um so. */
+        public List<String> grupos() { return this.alvos; }
+
+        /**
+         * Grupo alvo das tarefas que agem num grupo existente. Antes de o app juntar os
+         * jids ele pode vir vazio: GRUPO_IMAGEM/NOME/ANUNCIO aceitam isso na validacao e
+         * recusam na hora de chamar a API.
+         */
+        public String jidGrupo() {
+            for (String alvo : this.alvos) if (alvo != null && alvo.endsWith("@g.us")) return alvo;
+            return "";
+        }
+
+        private boolean temGrupo() { return !jidGrupo().isEmpty(); }
 
         /** Consultas e acoes na agenda nao tem destinatario. */
         public boolean usaDestinatarios() {
@@ -224,11 +266,17 @@ public final class ExecucaoTarefas {
         /** Consulta ou acao na agenda: roda uma vez, sem destinatario e sem envio. */
         public boolean consulta() {
             return tipo == Tipo.OBTER_AVATAR || tipo == Tipo.ADICIONAR_AVATAR_AGENDA
-                || tipo == Tipo.REMOVER_AVATAR_AGENDA || tipo == Tipo.CRIAR_GRUPO || tipo == Tipo.GERENCIAR_ADMIN;
+                || tipo == Tipo.REMOVER_AVATAR_AGENDA || tipo == Tipo.CRIAR_GRUPO || tipo == Tipo.GERENCIAR_ADMIN
+                || mexeEmGrupo();
+        }
+
+        /** Tarefas que agem num grupo que ja existe (foto, nome, anuncio, sair). */
+        public boolean mexeEmGrupo() {
+            return tipo == Tipo.GRUPO_IMAGEM || tipo == Tipo.GRUPO_NOME || tipo == Tipo.GRUPO_ANUNCIO || tipo == Tipo.GRUPO_SAIR;
         }
 
         /** Criar grupo / promover administrador: agem na conta, nao no status. */
-        public boolean grupo() { return tipo == Tipo.CRIAR_GRUPO || tipo == Tipo.GERENCIAR_ADMIN; }
+        public boolean grupo() { return tipo == Tipo.CRIAR_GRUPO || tipo == Tipo.GERENCIAR_ADMIN || mexeEmGrupo(); }
         public boolean noStatus() {
             // Grupo nao publica nada no status: a consulta dele e na conta, nao no broadcast.
             return publicaStatus() || tipo == Tipo.APAGAR_STATUS || tipo == Tipo.APAGAR_STATUS_ID
@@ -248,7 +296,8 @@ public final class ExecucaoTarefas {
             || t == Tipo.OBTER_AVATAR || t == Tipo.ADICIONAR_AVATAR_AGENDA || t == Tipo.REMOVER_AVATAR_AGENDA
             // Grupo cria/promove na conta: nao passa pela lista de destinatarios nem conta
             // na pausa entre envios.
-            || t == Tipo.CRIAR_GRUPO || t == Tipo.GERENCIAR_ADMIN;
+            || t == Tipo.CRIAR_GRUPO || t == Tipo.GERENCIAR_ADMIN
+            || t == Tipo.GRUPO_IMAGEM || t == Tipo.GRUPO_NOME || t == Tipo.GRUPO_ANUNCIO || t == Tipo.GRUPO_SAIR;
     }
 
     private static double numero(String v) {
