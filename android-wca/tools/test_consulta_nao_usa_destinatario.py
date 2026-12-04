@@ -113,7 +113,9 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
         self.assertIn("function permissaoAgendaResposta(ok)", extra)
         # a validacao preenche so o que a agenda nao tem (conteudo) e nao mexe no resto
         trecho = extra[extra.index("function enviarTudo"):]
-        self.assertIn("ADICIONAR_AVATAR_AGENDA'||x.tipo==='REMOVER_AVATAR_AGENDA')?{...x,conteudo:'ok'}", trecho[:4000])
+        # 029 aceita '' ou SO_SEM_FOTO; a validacao recebe o valor que o Android espera
+        self.assertIn("String(x.conteudo||'').toUpperCase().indexOf('SO_SEM_FOTO')>=0?'SO_SEM_FOTO':''", trecho[:5000])
+        self.assertIn("x.tipo==='REMOVER_AVATAR_AGENDA')return {...x,conteudo:'ok'}", trecho[:5000])
         gerador = (RAIZ / "tools/gerar_avulsas.py").read_text(encoding="utf-8")
         self.assertIn("avisoAgenda(box)", gerador)
 

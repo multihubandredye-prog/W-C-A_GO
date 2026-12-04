@@ -448,11 +448,16 @@ function enviarTudo(){
   const a=acoes[0];
   if(a.tipo==='APAGAR'&&(a.conteudo||'EVENTO')!=='ID'){aviso(tr('Em tarefa avulsa, escolha "Uma mensagem pelo identificador".'));return}
   try{
-    // Agenda (029/030) nao tem campo nenhum: sem isso o editor pedia "Preencha todas
-    // as tarefas" e a remocao de fotos nunca saia.
+    // Cada tipo da agenda tem a sua exigencia (029 aceita '' ou SO_SEM_FOTO; 030 nao
+    // guarda texto), mas o validador do editor exige conteudo em todo tipo. A copia
+    // abaixo serve so para a validacao: o envio usa o valor de paraAcaoAvulsa.
     validar({...atual,conta:AV.conta,dispositivo:AV.dispositivo,
       etapas:atual.etapas.map(function(e){return {...e,acoes:e.acoes.map(function(x){
-        return (x.tipo==='ADICIONAR_AVATAR_AGENDA'||x.tipo==='REMOVER_AVATAR_AGENDA')?{...x,conteudo:'ok'}:x;
+        // 029: '' (todos) e SO_SEM_FOTO sao os unicos valores aceitos pela validacao.
+        if(x.tipo==='ADICIONAR_AVATAR_AGENDA')
+          return {...x,conteudo:String(x.conteudo||'').toUpperCase().indexOf('SO_SEM_FOTO')>=0?'SO_SEM_FOTO':''};
+        if(x.tipo==='REMOVER_AVATAR_AGENDA')return {...x,conteudo:'ok'};
+        return x;
       })}}),
       gatilhos:[{tipo:'QUALQUER',texto:'',comparacao:'IGUAL',formatos:[]}]})
   }catch(e){if(!mostrarErroCampo(e))aviso(e.message);return}
@@ -486,7 +491,16 @@ function paraAcaoAvulsa(a){
     const lista=Array.isArray(md[chave])?md[chave]:(a.conteudo?[{token:a.conteudo,legenda:md.legenda||''}]:[]);
     midias=lista.map(x=>x.token).filter(t=>/^[a-f0-9]{32}$/.test(t));
     legendas=lista.map(x=>x.legenda||'').slice(0,midias.length);}
-  return {tipo:a.tipo,conteudo:a.conteudo||'',opcoes:a.opcoes||[],legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
+  // Agenda: o valor do seletor ("Só os que estão sem foto") e texto de tela; o Android
+  // so aceita '' ou 'SO_SEM_FOTO'. Mandar o rotulo traduzido dava "Modo da agenda inválido".
+  let conteudo=a.conteudo||'';
+  if(a.tipo==='ADICIONAR_AVATAR_AGENDA'){
+    // O seletor guarda o valor; se vier o rotulo (versao antiga salva), reconhece.
+    const bruto=String(conteudo).toUpperCase();
+    conteudo=bruto.indexOf('SO_SEM_FOTO')>=0||bruto.indexOf('SEM FOTO')>=0?'SO_SEM_FOTO':'';}
+
+  if(a.tipo==='REMOVER_AVATAR_AGENDA')conteudo='';
+  return {tipo:a.tipo,conteudo:conteudo,opcoes:a.opcoes||[],legenda:(md||{}).legenda||'',midias:midias,legendas:legendas,
     visualizacaoUnica:!!(a.tarefaImagem||a.tarefaVideo||{}).visualizacaoUnica,comprimir:!!(a.tarefaImagem||a.tarefaVideo||{}).comprimir,
     encaminhada:!!t.encaminhada,duracao:Number(t.duracao)||0,digitando:Number(t.digitando)||0,encerramentoMinutos:Number(a.encerramentoMinutos)||0,
     localizacao:a.localizacao?{atual:!!a.localizacao.atual,latitude:String(a.localizacao.latitude||'').replace(',','.'),longitude:String(a.localizacao.longitude||'').replace(',','.')}:{atual:false},

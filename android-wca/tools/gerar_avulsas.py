@@ -51,6 +51,15 @@ PATCHES = [
         "else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
     ),
     (
+        # O validador do editor cobra o valor exato da agenda, mas na aba o tipo e
+        # montado pela propria tela: a checagem de conteudo do editor barrava o envio
+        # com "Preencha todas as tarefas" antes da regra do tipo. Fica valendo so a
+        # regra de dentro do ramo do tipo ('' ou SO_SEM_FOTO, aplicada no envio).
+        "agenda: validar sem a checagem de conteudo generica",
+        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID')",
+        "if(!a.conteudo.trim()&&a.tipo!=='LOCALIZACAO'&&a.tipo!=='APAGAR'&&a.tipo!=='APAGAR_STATUS'&&a.tipo!=='APAGAR_STATUS_ID'&&a.tipo!=='ADICIONAR_AVATAR_AGENDA'&&a.tipo!=='REMOVER_AVATAR_AGENDA')",
+    ),
+    (
         # A tarefa nova ja vem marcada em painelTarefaNova, mas o painel so ficava
         # aberto no proximo desenho: aqui ela nasce aberta e entra em tarefasAbertas.
         "nova tarefa: painel novo nasce aberto na aba avulsa",

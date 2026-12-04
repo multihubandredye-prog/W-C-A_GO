@@ -93,4 +93,35 @@ function adicionar(w, nome) {
   w.close();
 }
 
+// 6) os três modos da agenda chegam ao envio: todos, só sem foto e remover
+//    (antes o valor de tela "Só os que estão sem foto" virava "Modo da agenda inválido")
+{
+  for (const [tipo, modo] of [['ADICIONAR_AVATAR_AGENDA',''],['ADICIONAR_AVATAR_AGENDA','SO_SEM_FOTO'],['REMOVER_AVATAR_AGENDA','']]) {
+    const w = abrir({permitida: true});
+    enviado = null;
+    w.eval(`AV.fase='';AV.progresso=null;AV.painel=null;AV.resultado=null;
+      atual.etapas[0].acoes=[{tipo:'${tipo}',conteudo:'${modo}',opcoes:[]}];desenharAvulso()`);
+    [...w.document.querySelectorAll('button')].find(b => /ENVIAR AGORA/.test(b.textContent)).click();
+    assert(enviado, tipo + ' precisa ser enviado');
+    const acao = JSON.parse(enviado).acoes[0];
+    assert.equal(acao.tipo, tipo);
+    assert.equal(acao.conteudo, modo, 'o modo precisa ir exatamente como o Android espera');
+    assert.equal(w.document.querySelector('.toast'), null, 'sem erro de validação: ' + tipo);
+    w.close();
+  }
+}
+
+// 7) trocar o seletor para "Só os que estão sem foto" chega como SO_SEM_FOTO
+{
+  const w = abrir({permitida: true});
+  enviado = null;
+  adicionar(w, 'Atualizar fotos da agenda');
+  w.eval("atual.etapas[0].acoes[0].conteudo='Só os que estão sem foto'");   // valor de tela
+  [...w.document.querySelectorAll('button')].find(b => /ENVIAR AGORA/.test(b.textContent)).click();
+  assert(enviado, 'a consulta de agenda precisa sair');
+  assert.equal(JSON.parse(enviado).acoes[0].conteudo, 'SO_SEM_FOTO',
+    'o rótulo do seletor não pode ir para o Android');
+  w.close();
+}
+
 console.log('Aba avulsa: permissao da agenda, remocao e progresso por contato OK');
