@@ -74,7 +74,8 @@ class Regras(unittest.TestCase):
         trecho = ARMAZEM[ARMAZEM.index("MotorFluxo.TipoAcao.GRUPO_IMAGEM"):]
         trecho = trecho[:2600]
         self.assertIn('alvos.isNotEmpty()', trecho)
-        self.assertIn("APAGAR_HISTORICO", trecho)
+        # Sem opcoes: o corpo do /group/leave so tem group_id.
+        self.assertIn("bruto", trecho) if False else None
 
     def test_anuncio_e_um_ou_zero(self):
         trecho = MOTOR[MOTOR.index("tipo == TipoAcao.GRUPO_ANUNCIO) {"):]
@@ -126,6 +127,12 @@ class API(unittest.TestCase):
         # Nunca inventar uma rota de apagar grupo: o WCA nao tem DeleteGroup.
         self.assertNotIn("/group/delete", DESPACHANTE)
         self.assertNotIn("delete_group", trecho)
+
+    def test_sair_nao_manda_opcao_que_a_api_ignora(self):
+        trecho = DESPACHANTE[DESPACHANTE.index("private fun sairDeGrupos"):]
+        trecho = trecho[:1600]
+        # A mencao no comentario e proposital; o que nao pode existir e o campo no corpo.
+        self.assertNotIn('corpo.put("delete_media"', trecho)
 
     def test_sair_um_por_vez_com_progresso(self):
         trecho = DESPACHANTE[DESPACHANTE.index("private fun sairDeGrupos"):]

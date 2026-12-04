@@ -591,7 +591,8 @@ function paraAcaoAvulsa(a){
   if(TIPOS_GRUPO.indexOf(a.tipo)>=0){
     // Grupo existente: os alvos sao JIDs @g.us inteiros (um so, menos em eliminar).
     alvos=[...new Set((a.alvos||[]).map(j=>String(j||'').trim()).filter(j=>/@g\.us$/.test(j)))];
-    if(a.tipo==='GRUPO_SAIR')opcoes=(a.opcoes||[]).filter(o=>o==='APAGAR_HISTORICO');
+    // Sair nao leva opcao: o corpo do /group/leave so tem group_id.
+    if(a.tipo==='GRUPO_SAIR')opcoes=[];
     else opcoes=[];
     if(a.tipo==='GRUPO_IMAGEM')conteudo=/^[a-f0-9]{32}$/.test(String(conteudo))?conteudo:'';
   }
@@ -1202,13 +1203,9 @@ if(a.tipo==='GRUPO_IMAGEM'||a.tipo==='GRUPO_NOME'||a.tipo==='GRUPO_ANUNCIO'||a.t
     box.append(secao);
   }
   if(a.tipo==='GRUPO_SAIR'){
-    box.append(el('p',tr('Sai dos grupos escolhidos. Para a sua conta eles somem da lista; se você for o último participante, o grupo deixa de existir. Pode escolher vários.'),'muted'));
-    const marcado=(a.opcoes||[]).includes('APAGAR_HISTORICO');
-    const l=el('label',undefined,'forward-option'),cb=el('input');
-    cb.type='checkbox';cb.checked=marcado;
-    cb.onchange=()=>{const resto=(a.opcoes||[]).filter(x=>x!=='APAGAR_HISTORICO');a.opcoes=cb.checked?[...resto,'APAGAR_HISTORICO']:resto};
-    l.append(cb,document.createTextNode(' '+tr('Apagar também o histórico local')));
-    box.append(l);
+    // Sair remove o grupo (e a conversa) da conta. A API nao tem "apagar para todos":
+    // se esta conta for a ultima participante, o grupo deixa de existir.
+    box.append(el('p',tr('Sai dos grupos escolhidos: a conversa some da sua conta. Se você for o último participante, o grupo deixa de existir. Pode escolher vários.'),'muted'));
   }
   // Mantem alvos e a lista de grupos em sincronia quando o painel redesenha.
   if(typeof a.grupos!=='object')a.grupos=a.alvos;
@@ -1333,7 +1330,7 @@ function resumoTarefa(a){
   if(a.tipo==='GRUPO_ANUNCIO')return (a.conteudo==='0'?tr('Desativar'):tr('Ativar'))+' · '+(rotuloDestino((a.alvos||[])[0])||tr('Escolha o grupo'));
   if(a.tipo==='GRUPO_SAIR'){
     const n=(a.alvos||[]).length;
-    return (n?n+' '+tr(n===1?'grupo':'grupos'):tr('Escolha os grupos'))+((a.opcoes||[]).includes('APAGAR_HISTORICO')?tr(' · apagar histórico'):'');}
+    return n?n+' '+tr(n===1?'grupo':'grupos'):tr('Escolha os grupos');}
   return (t.mensagem||'').slice(0,60);
 }
 /**

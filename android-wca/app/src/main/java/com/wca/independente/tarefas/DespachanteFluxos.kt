@@ -183,7 +183,7 @@ object DespachanteFluxos {
         MotorFluxo.TipoAcao.GRUPO_IMAGEM -> alterarFoto(c, dispositivo, acao.grupoAlvo(), acao.conteudo, aoMudar)
         MotorFluxo.TipoAcao.GRUPO_NOME -> alterarNome(c, dispositivo, acao.grupoAlvo(), acao.conteudo, aoMudar)
         MotorFluxo.TipoAcao.GRUPO_ANUNCIO -> modoAnuncio(c, dispositivo, acao.grupoAlvo(), acao.conteudo=="1", aoMudar)
-        MotorFluxo.TipoAcao.GRUPO_SAIR -> sairDeGrupos(c, dispositivo, acao.alvos, acao.opcoes.contains("APAGAR_HISTORICO"), aoMudar)
+        MotorFluxo.TipoAcao.GRUPO_SAIR -> sairDeGrupos(c, dispositivo, acao.alvos, aoMudar)
         else -> error("Esta tarefa não é uma consulta.")
     }
     fun enviar(c: Context,config: LeitorFluxos.Config,chat: String,acao: MotorFluxo.Acao): String {
@@ -337,7 +337,7 @@ object DespachanteFluxos {
      * linha no progresso para cada um.
      */
     private fun sairDeGrupos(c: Context, dispositivo: String, grupos: List<String>,
-                             apagarHistorico: Boolean, aoMudar: (String) -> Unit): String {
+                             aoMudar: (String) -> Unit): String {
         val alvos=grupos.distinct()
         require(alvos.isNotEmpty()) { "Escolha ao menos um grupo." }
         alvos.forEach { require(it.endsWith("@g.us")) { "Grupo inválido: $it" } }
@@ -346,8 +346,9 @@ object DespachanteFluxos {
         alvos.forEachIndexed { posicao, grupo ->
             aoMudar("contato|${posicao + 1}/$total|$grupo|processando")
             runCatching {
+                // LeaveGroupRequest so tem group_id: nada de delete_media (a API ignora
+                // campos extras, e prometer apagar historico na tela seria mentira).
                 val corpo=JSONObject().put("group_id",grupo)
-                if (apagarHistorico) corpo.put("delete_media",true)
                 val resposta=ApiLocal.requisicao(c,"POST","/group/leave",dispositivo,corpo.toString())
                 require(resposta.optString("code")=="SUCCESS") { resposta.optString("message").ifBlank { "A API não confirmou a saída." } }
             }.onSuccess {

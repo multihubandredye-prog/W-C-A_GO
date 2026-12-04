@@ -73,16 +73,16 @@ w.eval('atual.etapas[0].acoes.length=0;tarefasAbertas=new WeakSet();desenharAvul
 add('Eliminar grupos');
 w.eval(`atual.etapas[0].acoes[0].alvos=['${GRUPO}','${OUTRO}'];desenharAvulso()`);
 a=acao();assert.equal(a.alvos.length,2,'eliminar aceita varios');
-const cb=doc.querySelector('.task-panel input[type=checkbox]');
-assert(cb,'opcao de apagar historico ausente');
-cb.checked=true;cb.onchange();
-a=acao();assert.deepEqual(a.opcoes,['APAGAR_HISTORICO']);
+// Sair nao leva opcao: a API so aceita group_id.
+assert.equal(doc.querySelector('.task-panel input[type=checkbox]'),null,'nao deve haver checkbox');
+a=acao();assert.deepEqual(a.opcoes,[]);
 
 // 7) enviar: os quatro vao sem destinatario e com os JIDs de grupo
 b('ENVIAR AGORA').click();
 assert(enviado,'nao enviou');
 assert.equal(enviado.acoes[0].tipo,'GRUPO_SAIR');
-assert.deepEqual(enviado.acoes[0].alvos,[GRUPO,OUTRO].map(j=>j),'alvos: '+JSON.stringify(enviado.acoes[0].alvos));
+assert.deepEqual(enviado.acoes[0].alvos,[GRUPO,OUTRO],'alvos: '+JSON.stringify(enviado.acoes[0].alvos));
+assert.deepEqual(enviado.acoes[0].opcoes,[],'sair nao manda opcao');
 assert.equal(enviado.destinos.length,0,'grupo nao vira destinatario de envio');
 console.log('OK enviar sem destinatario: '+JSON.stringify(enviado.acoes[0]));
 console.log('Todos os cenarios de grupo existente passaram');
