@@ -249,7 +249,9 @@ object ArmazenamentoFluxos {
                         require(!paraValidar.has("tarefaTexto") && !paraValidar.has("imagem")) { "Consulta não usa tarefa de envio." }
                         if (tipoAcao == MotorFluxo.TipoAcao.OBTER_AVATAR) require(conteudo.matches(Regex("[0-9]{5,20}"))) { "Informe o número do avatar." }
                         else require(conteudo.isEmpty()) { "Listar grupos não usa texto." }
-                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, null))
+                        // O ultimo argumento nomeado evita a ambiguidade entre as duas
+                        // sobrecargas do construtor (localizacao x idStatus).
+                        acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, null, "", null, 0, tarefaLocalizacao=null))
                     } else {
                         acoes.add(MotorFluxo.Acao(tipoAcao, conteudo, lista, LeitorFluxos.lerTarefaTexto(paraValidar), "", LeitorFluxos.lerImagem(paraValidar), encerramento as Int, localizacao))
                     }
