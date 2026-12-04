@@ -168,6 +168,9 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
             enviando=true
             worker.execute {
                 var enviados=0; var total=0; val falhas=JSONArray()
+                // A lista de acoes vive dentro do runCatching; o painel precisa dos tipos
+                // depois, no onSuccess, entao eles saem por aqui.
+                var tiposConsulta=""
                 val resultado=runCatching<String?> {
                     val pedido=JSONObject(json)
                     val conta=pedido.getString("conta"); val dispositivo=pedido.getString("dispositivo")
@@ -192,6 +195,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                         val c=ExecutorAvulso.consultar(activity.applicationContext, dispositivo, acoes, intervalo,
                             { fase -> js("envioFase(0,${JSONObject.quote(fase)},1,${JSONObject.quote("consulta")})") })
                         total=acoes.size; enviados=acoes.size-c.falhas.size
+                        tiposConsulta=acoes.joinToString(",") { it.tipo.name }
                         for (f in c.falhas) falhas.put(JSONObject().put("rotulo", "Consulta").put("erro", f))
                         return@runCatching c.json
                     }
@@ -254,7 +258,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                 enviando=false
                 // Consulta nao "envia": o painel recebe as linhas prontas em envioConsultas.
                 resultado.onSuccess { saidaConsulta ->
-                    if (saidaConsulta != null) js("envioConsultas(${JSONObject.quote(saidaConsulta)},${JSONObject.quote(falhas.toString())},${JSONObject.quote(acoes.joinToString(",") { it.tipo.name })})")
+                    if (saidaConsulta != null) js("envioConsultas(${JSONObject.quote(saidaConsulta)},${JSONObject.quote(falhas.toString())},${JSONObject.quote(tiposConsulta)})")
                     else js("envioResultado(true,'',$enviados,$total,${JSONObject.quote(falhas.toString())})")
                 }
                     .onFailure { js("envioResultado(false,${JSONObject.quote(erro(it))},$enviados,$total,${JSONObject.quote(falhas.toString())})") }
