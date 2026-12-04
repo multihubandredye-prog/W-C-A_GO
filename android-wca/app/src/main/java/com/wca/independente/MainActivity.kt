@@ -89,6 +89,10 @@ class MainActivity : Activity() {
     }
     private var tabConexoes = false
     private var abaAtual = 0
+    /** Ultima aba de painel (0..2) realmente aberta; e ela que fica destacada. */
+    private var abaPrincipal = 0
+    /** Efeito dominó das abas (criado no onCreate; nulo se a tela falhar antes). */
+    private var animacaoAbas: AnimacaoAbas? = null
     private var selecionarAba: ((Int) -> Unit)? = null
     private var dialogoReceiver: android.app.Dialog? = null
     private var dialogoEnvios: android.app.Dialog? = null
@@ -190,11 +194,12 @@ class MainActivity : Activity() {
         pedidoPremiumHome = PedidoPremiumHome(this) { solicitarPremium() }
         card.addView(pedidoPremiumHome.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (10*headerDensity).toInt() })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
-        val installTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "INSTALAÇÃO"); isAllCaps = false }
-        val connectTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "CONEXÕES"); isAllCaps = false }
-        val enviosTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "ENVIOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
-        val receiverTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
-        val tasksTab = Button(this).apply { text = IdiomaWca.t(this@MainActivity, "PERFIS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+        // AbaAnimada desenha o brilho do efeito dominó; o resto do visual e do tema.
+        val installTab = AbaAnimada(this).apply { text = IdiomaWca.t(this@MainActivity, "INSTALAÇÃO"); isAllCaps = false }
+        val connectTab = AbaAnimada(this).apply { text = IdiomaWca.t(this@MainActivity, "CONEXÕES"); isAllCaps = false }
+        val enviosTab = AbaAnimada(this).apply { text = IdiomaWca.t(this@MainActivity, "ENVIOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+        val receiverTab = AbaAnimada(this).apply { text = IdiomaWca.t(this@MainActivity, "RECEBIMENTOS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+        val tasksTab = AbaAnimada(this).apply { text = IdiomaWca.t(this@MainActivity, "PERFIS"); isAllCaps = false; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
         listOf(installTab, connectTab, tasksTab, enviosTab, receiverTab).forEach { button ->
             button.minWidth = 0; button.minimumWidth = 0; button.minimumHeight = 0
             button.setPadding((3*headerDensity).toInt(), 0, (3*headerDensity).toInt(), 0)
@@ -207,6 +212,11 @@ class MainActivity : Activity() {
         tabs.addView(enviosTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
         tabs.addView(receiverTab, LinearLayout.LayoutParams(0, (52*headerDensity).toInt(), 1f).apply { leftMargin=(2*headerDensity).toInt();rightMargin=(2*headerDensity).toInt() })
         card.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12*headerDensity).toInt() })
+        // Efeito dominó nas cinco abas (desligável em Configurações > animações).
+        val abas = AnimacaoAbas(this, listOf(installTab,connectTab,tasksTab,enviosTab,receiverTab),
+            ::fundoAba, 0xffb5fb2a.toInt(), 0xffc0d5d9.toInt())
+        animacaoAbas = abas
+        tabs.post { if (isFinishing || isDestroyed) return@post; abas.repousar(); abas.onda() }
         val panel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL }
         val connectionPanel = LayoutEspacado(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val tarefasPanel=FrameLayout(this).apply { visibility=View.GONE }
@@ -216,6 +226,11 @@ class MainActivity : Activity() {
         conteudo.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (90 * resources.displayMetrics.density).toInt()).apply {
             topMargin = (20 * resources.displayMetrics.density).toInt(); bottomMargin = (12 * resources.displayMetrics.density).toInt()
         })
+        /** Toque numa aba: a fileira cai em dominó e a tela abre/marca a escolhida. */
+        fun toqueDaAba(index: Int) {
+            if (index in 0..4) abas.toque(index)
+            showTab(index)
+        }
         fun showTab(index: Int) {
             require(index in 0..4)
             if (index == 4) { abrirRecebimentos(); return }
@@ -232,13 +247,25 @@ class MainActivity : Activity() {
             val activePanel = paineis[index]
             activePanel.alpha=0f;activePanel.translationY=8f*resources.displayMetrics.density
             activePanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
-            listOf(installTab,connectTab,tasksTab,enviosTab,receiverTab).forEachIndexed { i,button -> button.background=fundoAba(i==index);button.setTextColor(if(i==index) 0xffb5fb2a.toInt() else 0xffc0d5d9.toInt()) }
+            // A troca de aba passa pela animacao: a ativa ganha o fundo verde e o
+            // texto das outras volta ao cinza suavemente (ou na hora, sem animacao).
+            // Envios/Perfis/Recebimentos abrem por cima (janela): o destaque fica na
+            // ultima aba de painel usada, senao a fileira mostraria uma aba que nao esta
+            // na tela quando a janela fechar.
+            if (index in 0..2) abaPrincipal = index
+            abas.definirAtiva(abaPrincipal, repetir = false)
             if (index == 1 && ::conexoes.isInitialized) conexoes.atualizar(false)
         }
         selecionarAba = { showTab(it) }; trocarAba = { showTab(if(it) 1 else 0) }
-        installTab.background=fundoAba(true);connectTab.background=fundoAba(false);receiverTab.background=fundoAba(false);tasksTab.background=fundoAba(false);enviosTab.background=fundoAba(false)
-        installTab.setTextColor(0xffb5fb2a.toInt());connectTab.setTextColor(0xffc0d5d9.toInt());receiverTab.setTextColor(0xffc0d5d9.toInt());tasksTab.setTextColor(0xffc0d5d9.toInt());enviosTab.setTextColor(0xffc0d5d9.toInt())
-        installTab.setOnClickListener { showTab(0) };connectTab.setOnClickListener { showTab(1) };receiverTab.setOnClickListener { showTab(4) };tasksTab.setOnClickListener { showTab(2) };enviosTab.setOnClickListener { showTab(3) }
+        abas.definirAtiva(0)
+        // O toque anima a fileira em dominó; a troca de tela acontece no mesmo instante.
+        // Sempre por toqueDaAba: a fileira anima uma vez so e a aba marcada continua
+        // sendo a que esta na tela (ENVIOS/PERFIS/RECEBIMENTOS abrem por cima).
+        installTab.setOnClickListener { toqueDaAba(0) }
+        connectTab.setOnClickListener { toqueDaAba(1) }
+        tasksTab.setOnClickListener { toqueDaAba(2) }
+        enviosTab.setOnClickListener { toqueDaAba(3) }
+        receiverTab.setOnClickListener { toqueDaAba(4) }
         fun line(text: String, size: Float, color: Int): TextView = TextView(this).apply {
             this.text = IdiomaWca.t(this@MainActivity, text); textSize = size; setTextColor(color)
             val d = resources.displayMetrics.density
@@ -1006,6 +1033,12 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() { telaVisivel = false; telaEnvios?.pausar(); telaRecebimentos?.ativar(false); if (::avisos.isInitialized) avisos.pausar(); if (::overlay.isInitialized) pararAviso(); super.onPause() }
+    /** Volta do segundo plano: as abas passam o dominó de novo, da direita para a esquerda. */
+    override fun onResume() {
+        super.onResume()
+        animacaoAbas?.repousar()
+        animacaoAbas?.onda(daDireita = true)
+    }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("recebimentos_abertos", dialogoReceiver?.isShowing == true || restaurarRecebimentos)
         super.onSaveInstanceState(outState)
