@@ -1235,5 +1235,11 @@
  "atualizados: ": "updated: ",
  "falhas: ": "failures: ",
  "já tinham foto: ": "already had a photo: ",
- "sem foto no WhatsApp: ": "no photo on WhatsApp: "
+ "sem foto no WhatsApp: ": "no photo on WhatsApp: ",
+ "Pausa de ": "Pause of ",
+ "s entre destinatários e ": "s between recipients and ",
+ "s entre tarefas.": "s between tasks.",
+ "VER PROGRESSO": "VIEW PROGRESS",
+ "Nenhum progresso para mostrar agora.": "No progress to show right now.",
+ "Progresso do serviço": "Service progress"
 }

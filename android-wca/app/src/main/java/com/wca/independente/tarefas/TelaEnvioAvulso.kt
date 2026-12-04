@@ -46,6 +46,12 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
     private var confirmacao: android.app.Dialog?=null
     private var resultadoConfirmacao: JsResult?=null
     private fun js(code: String) { main.post { if (!encerrada && !activity.isDestroyed && !activity.isFinishing) web.evaluateJavascript(code,null) } }
+
+    /**
+     * Igual a [js], mas guarda a chamada em [AlmoxarifadoProgresso] para a janela
+     * reabrir no ponto em que parou (fechar a aba destruia a WebView e tudo sumia).
+     */
+    private fun jsProgresso(code: String) { AlmoxarifadoProgresso.guardar(code); js(code) }
     private fun erro(t: Throwable) = IdiomaWca.t(activity, t.message?.take(240) ?: "Não foi possível concluir a operação.")
 
     private val bridge = object {
@@ -193,6 +199,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
             if (json.length > 200_000) { js("envioResultado(false,${JSONObject.quote("Tarefa muito grande.")},0,0)"); return }
             enviando=true
             worker.execute {
+                AlmoxarifadoProgresso.limpar()
                 var enviados=0; var total=0; val falhas=JSONArray()
                 // A lista de acoes vive dentro do runCatching; o painel precisa dos tipos
                 // depois, no onSuccess, entao eles saem por aqui.
@@ -216,6 +223,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     // mostra o JSON. Misturar com envio deixaria a lista de destinatarios sem
                     // sentido para elas, entao a lista inteira precisa ser de consulta.
                     val soConsulta = acoes.all { it.consulta() }
+                    AlmoxarifadoProgresso.iniciar(if (soConsulta) "consulta" else "envio")
                     if (soConsulta) {
                         ExecutorAvulso.verificarConta(activity.applicationContext, conta, dispositivo)
                         val c=ExecutorAvulso.consultar(activity.applicationContext, dispositivo, acoes, intervalo,
@@ -224,8 +232,11 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                                 // uma linha por contato em vez de um "Enviando..." parado.
                                 val p=fase.split("|")
                                 if(p.size>=4 && (p[0]=="contato"||p[0]=="removendo"))
-                                    js("consultaProgresso(1,${JSONObject.quote("$p[1] · $p[2]")},${JSONObject.quote(p[3])})")
-                                else js("envioFase(0,${JSONObject.quote(fase)},1,${JSONObject.quote("consulta")})")
+                                    // "${p[1]}" NAO indexa em Kotlin: sai a lista inteira seguida de "[1]".
+                                    // Era o texto cru que aparecia na linha do contato. As chaves
+                                    // resolvem: ${p[1]} e o texto de cada posicao.
+                                    jsProgresso("consultaProgresso(1,${JSONObject.quote("${p[1]} · ${p[2]}")},${JSONObject.quote(p[3])})")
+                                else jsProgresso("envioFase(0,${JSONObject.quote(fase)},1,${JSONObject.quote("consulta")})")
                             })
                         total=acoes.size; enviados=acoes.size-c.falhas.size
                         tiposConsulta=acoes.joinToString(",") { it.tipo.name }
@@ -261,34 +272,35 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                             if (encerrada) break
                             val chave = "$indice|$i"
                             // Diz ao painel qual tarefa e de que tipo esta indo.
-                            js("envioProgresso($i,$porDestino,${JSONObject.quote(nome)},${indice + 1},${acoes.size},${JSONObject.quote(acao.tipo.name)})")
+                            jsProgresso("envioProgresso($i,$porDestino,${JSONObject.quote(nome)},${indice + 1},${acoes.size},${JSONObject.quote(acao.tipo.name)})")
                             // Uma tarefa com galeria envia TODAS as midias dela.
                             if (indice>0 && pausaTarefas>0) {
-                                js("envioFase($i,${JSONObject.quote("pausa")},${indice + 1},${JSONObject.quote(chave)})")
+                                jsProgresso("envioFase($i,${JSONObject.quote("pausa")},${indice + 1},${JSONObject.quote(chave)})")
                                 Thread.sleep(pausaTarefas*1000L)
                             }
                             runCatching { ExecutorAvulso.enviarMidias(activity.applicationContext, conta, dispositivo, destino, acao, intervalo,
-                                { fase -> js("envioFase($i,${JSONObject.quote(fase)},${indice + 1},${JSONObject.quote(chave)})") },
+                                { fase -> jsProgresso("envioFase($i,${JSONObject.quote(fase)},${indice + 1},${JSONObject.quote(chave)})") },
                                 { pos, quantos ->
-                                    js("envioOperacao(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},$pos,$quantos,${JSONObject.quote(acao.tipo.name)})")
+                                    jsProgresso("envioOperacao(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},$pos,$quantos,${JSONObject.quote(acao.tipo.name)})")
                                 }) }
                                 .onSuccess {
                                     enviados++
                                     // Uma linha por midia: fecha todas as operacoes desta tarefa.
                                     repeat(acao.tokensMidia().size.coerceAtLeast(1)) {
-                                        js("envioOperacaoFim(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},1,true,${JSONObject.quote("")})")
+                                        jsProgresso("envioOperacaoFim(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},1,true,${JSONObject.quote("")})")
                                     }
                                 }
                                 .onFailure {
                                     val motivo=erro(it)
                                     falhas.put(JSONObject().put("rotulo","Tarefa ${indice + 1} · $nome").put("erro",motivo))
-                                    js("envioOperacaoFim(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},1,false,${JSONObject.quote(motivo)})")
+                                    jsProgresso("envioOperacaoFim(${JSONObject.quote(chave)},${indice + 1},${JSONObject.quote(nome)},1,false,${JSONObject.quote(motivo)})")
                                 }
                         }
                     }
                     null // o bloco do envio nao devolve JSON: so a consulta devolve
                 }
                 enviando=false
+                AlmoxarifadoProgresso.terminar()
                 // Consulta nao "envia": o painel recebe as linhas prontas em envioConsultas.
                 resultado.onSuccess { saidaConsulta ->
                     if (saidaConsulta != null) js("envioConsultas(${JSONObject.quote(saidaConsulta)},${JSONObject.quote(falhas.toString())},${JSONObject.quote(tiposConsulta)})")
@@ -297,6 +309,15 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     .onFailure { js("envioResultado(false,${JSONObject.quote(erro(it))},$enviados,$total,${JSONObject.quote(falhas.toString())})") }
             }
         }
+    }
+
+    /**
+     * Chamado pelo JS ao abrir a aba: devolve o que a janela ja mostrou, para nao
+     * recomecar em 0% quando a tela foi fechada e aberta de novo durante o envio.
+     */
+    @JavascriptInterface fun retomarProgresso() {
+        if (AlmoxarifadoProgresso.vazio()) return
+        js("progressoRetomado(${JSONObject.quote(AlmoxarifadoProgresso.roteiro())})")
     }
 
     /** Chamado pela MainActivity quando o Android responde o pedido de contatos. */

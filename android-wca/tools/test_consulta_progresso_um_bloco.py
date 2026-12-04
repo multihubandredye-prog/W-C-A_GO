@@ -48,7 +48,7 @@ class PercentualNaoTravaEmZero(unittest.TestCase):
 
     def test_consulta_nova_zera_o_painel(self):
         trecho = EXTRA[EXTRA.index("if(soConsulta){"):]
-        trecho = trecho[:700]
+        trecho = trecho[:1100]
         self.assertIn("AV.painelOps=0", trecho)
         self.assertIn("AV.consultaOps=new Set()", trecho)
         self.assertIn("AV.consultaProgresso=null", trecho)

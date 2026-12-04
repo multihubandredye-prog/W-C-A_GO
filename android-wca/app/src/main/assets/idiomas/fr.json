@@ -1235,5 +1235,11 @@
  "atualizados: ": "mis à jour : ",
  "falhas: ": "échecs : ",
  "já tinham foto: ": "avaient déjà une photo : ",
- "sem foto no WhatsApp: ": "sans photo sur WhatsApp : "
+ "sem foto no WhatsApp: ": "sans photo sur WhatsApp : ",
+ "Pausa de ": "Pause de ",
+ "s entre destinatários e ": "s entre destinataires et ",
+ "s entre tarefas.": "s entre tâches.",
+ "VER PROGRESSO": "VOIR LA PROGRESSION",
+ "Nenhum progresso para mostrar agora.": "Aucune progression à afficher pour le moment.",
+ "Progresso do serviço": "Progression du service"
 }

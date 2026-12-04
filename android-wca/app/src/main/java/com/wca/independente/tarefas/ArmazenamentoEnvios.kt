@@ -55,11 +55,13 @@ object ArmazenamentoEnvios {
         // precisam de 1 a 100. Antes so status eram aceitos e "Atualizar fotos da
         // agenda" nunca entrava na lista de TAREFAS SALVAS.
         val semDestino = (0 until (novo.optJSONArray("acoes")?.length() ?: 0)).all { i ->
+            // so o TIPO importa aqui. Antes montava uma Acao vazia para perguntar isso e o
+            // construtor valida o conteudo antes: OBTER_AVATAR sem numero (so contatos/
+            // grupos escolhidos) caia com "Informe o número ou escolha contatos..." e o
+            // envio NUNCA entrava no historico.
             runCatching {
-                // so o tipo importa aqui; a conta e o dispositivo nao entram na regra
-                ExecucaoTarefas.Acao(ExecucaoTarefas.Tipo.valueOf(novo.getJSONArray("acoes").getJSONObject(i).getString("tipo")),
-                    "", emptyList(), "", false, false, false, 0, 0, 0,
-                    false, "", "", "", emptyList(), emptyList()).noStatus()
+                ExecucaoTarefas.semDestinatario(
+                    ExecucaoTarefas.Tipo.valueOf(novo.getJSONArray("acoes").getJSONObject(i).getString("tipo")))
             }.getOrDefault(false)
         }
         val quantosDestinos = novo.optJSONArray("destinos")?.length() ?: 0
@@ -75,6 +77,7 @@ object ArmazenamentoEnvios {
         return id
     }
 
+    /** Recarga um envio salvo sem depender do formato antigo (o JSON vai como veio). */
     fun listar(c: Context): String = synchronized(lock) { ler(c).toString() }
 
     /** Remove TODOS os envios guardados (botao LIMPAR TUDO) e devolve a lista vazia. */

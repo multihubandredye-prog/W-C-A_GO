@@ -143,7 +143,7 @@ class Execucao(unittest.TestCase):
 
     def test_painel_desvia_antes_de_pedir_destinatario(self):
         trecho = TELA[TELA.index("val soConsulta"):]
-        trecho = trecho[:1400]
+        trecho = trecho[:2200]
         self.assertIn("ExecutorAvulso.consultar", trecho)
         self.assertIn("Consulta não se mistura com tarefas de envio", trecho)
 

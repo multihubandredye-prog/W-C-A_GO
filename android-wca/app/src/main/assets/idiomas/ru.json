@@ -1235,5 +1235,11 @@
  "atualizados: ": "обновлено: ",
  "falhas: ": "ошибок: ",
  "já tinham foto: ": "уже было фото: ",
- "sem foto no WhatsApp: ": "без фото в WhatsApp: "
+ "sem foto no WhatsApp: ": "без фото в WhatsApp: ",
+ "Pausa de ": "Пауза ",
+ "s entre destinatários e ": "с между получателями и ",
+ "s entre tarefas.": "с между задачами.",
+ "VER PROGRESSO": "ПОКАЗАТЬ ПРОГРЕСС",
+ "Nenhum progresso para mostrar agora.": "Сейчас нечего показывать.",
+ "Progresso do serviço": "Ход выполнения"
 }

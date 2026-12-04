@@ -68,9 +68,15 @@ w.eval('enviarTudo()');
 assert.equal(enviado, null, 'texto para conversa não pode sair sem destinatário');
 assert.match([...doc.querySelectorAll('.toast')].map(t => t.textContent).join(' '), /destinatário/i);
 
-// 6) campo de intervalo entre tarefas aparece na seção de envio
+// 6) campo de intervalo entre tarefas aparece na seção de envio.
+// A caixa do envio agora nasce RECOLHIDA (resumo dos tempos); os campos abrem em
+// "Mais configurações" -- antes ela ocupava meia tela o tempo todo.
+const resumo = doc.querySelector('.envio-cabecalho');
+assert(resumo, 'a secao de envio precisa do cabecalho com o resumo dos tempos');
+assert(/entre tarefas/i.test(resumo.textContent), 'o resumo mostra a pausa entre tarefas');
+w.eval('AV.envioAberto=true;desenharAvulso()');
 const rotulos = [...doc.querySelectorAll('label')].map(l => l.textContent);
-assert(rotulos.some(t => /Intervalo entre tarefas/i.test(t)), 'faltou o campo de intervalo entre tarefas');
+assert(rotulos.some(t => /Intervalo entre tarefas/i.test(t)), 'faltou o campo de intervalo entre tarefas ao abrir os ajustes');
 
 // 7) voltar: fecha de dentro para fora e devolve false quando não há nada aberto
 assert.equal(typeof w.eval('typeof window.avulsoVoltar'), 'string');

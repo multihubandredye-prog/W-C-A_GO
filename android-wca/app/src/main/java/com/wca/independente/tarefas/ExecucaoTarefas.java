@@ -202,6 +202,18 @@ public final class ExecucaoTarefas {
         }
     }
 
+    /**
+     * O tipo roda sem destinatario? Usado ao guardar um envio: consultas (031/029/030)
+     * e status nao tem lista de destinatarios e nao podem ser recusados por isso.
+     * Mesma regra de {@link Acao#noStatus()}, mas a partir do tipo, sem precisar
+     * montar uma Acao (que valida o conteudo e recusaria a consulta so por contatos).
+     */
+    public static boolean semDestinatario(Tipo t) {
+        return t == Tipo.STATUS_TEXTO || t == Tipo.STATUS_IMAGEM || t == Tipo.STATUS_VIDEO
+            || t == Tipo.APAGAR_STATUS || t == Tipo.APAGAR_STATUS_ID
+            || t == Tipo.OBTER_AVATAR || t == Tipo.ADICIONAR_AVATAR_AGENDA || t == Tipo.REMOVER_AVATAR_AGENDA;
+    }
+
     private static double numero(String v) {
         try { return Double.parseDouble(v.replace(',', '.')); }
         catch (RuntimeException e) { throw new IllegalArgumentException("Coordenada inválida"); }

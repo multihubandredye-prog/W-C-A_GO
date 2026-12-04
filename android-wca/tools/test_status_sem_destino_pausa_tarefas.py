@@ -33,8 +33,10 @@ class StatusSemDestinatario(unittest.TestCase):
         # a variavel mudou de nome ao aceitar consultas (029/030/031) sem destino
         trecho = ARMAZEM[ARMAZEM.index("val semDestino ="):]
         trecho = trecho[:600]
-        # a regra vem do proprio modelo: status e apagar status nao exigem destinatario
-        self.assertIn(".noStatus()", trecho)
+        # a regra vem do proprio modelo: status, apagar status e consultas (029/030/031)
+        # nao exigem destinatario. Antes daqui se montava uma Acao vazia para consultar
+        # isso e o construtor recusava a consulta de avatar so com contatos/grupos.
+        self.assertIn("semDestinatario", trecho)
         self.assertIn("if (semDestino) quantosDestinos in 0..", ARMAZEM)
 
     def test_js_nao_pede_destinatario_para_status_nem_apagar(self):
@@ -102,7 +104,7 @@ class PausaEntreTarefas(unittest.TestCase):
 
     def test_pausa_acontece_entre_tarefas_do_mesmo_destinatario(self):
         trecho = TELA[TELA.index("if (indice>0 && pausaTarefas>0)"):]
-        trecho = trecho[:220]
+        trecho = trecho[:420]
         self.assertIn("Thread.sleep(pausaTarefas*1000L)", trecho)
         self.assertIn("envioFase", trecho)
 
