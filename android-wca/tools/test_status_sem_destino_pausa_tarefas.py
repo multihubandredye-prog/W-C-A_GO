@@ -37,7 +37,8 @@ class StatusSemDestinatario(unittest.TestCase):
         self.assertIn("if (publica) quantosDestinos in 0..", ARMAZEM)
 
     def test_js_nao_pede_destinatario_para_status_nem_apagar(self):
-        self.assertIn("const semDestino=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID']", EXTRA)
+        self.assertIn("const semDestino=TIPOS_SEM_DESTINO", EXTRA)
+        self.assertIn("'APAGAR_STATUS_ID',\n  'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA']", EXTRA)
         self.assertIn("if(!soConsulta&&!soNoStatus&&!destinos.length)", EXTRA)
 
     def test_bloqueio_de_apagar_com_outras_tarefas_foi_removido(self):

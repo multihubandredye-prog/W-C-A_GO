@@ -1,0 +1,88 @@
+// Regressões reportadas no aparelho (dev154) com a tarefa "Obter avatar" na aba ENVIOS:
+//  1) a consulta rodava e caía em "Tipo não suportado" — a ação executável não conhecia
+//     os tipos 029/030/031 no switch de validação (o enum tinha, o case não);
+//  2) a lista "Quem vai receber" aparecia mesmo em consulta, que não envia nada;
+//  3) o resultado saía no lugar do painel de envio, com "Enviados: 0/0" e o erro;
+//  4) o painel da tarefa não vinha aberto depois de escolher, e o aviso de "tarefa
+//     antiga" aparecia embaixo dos campos.
+const assert = require('node:assert/strict'), fs = require('fs'), {JSDOM} = require('jsdom');
+const html = fs.readFileSync('android-wca/app/src/main/assets/tarefas-avulsas.html', 'utf8');
+
+function abrir() {
+  const d = new JSDOM(html, {runScripts: 'dangerously', beforeParse(w) {
+    w.scrollTo = () => {}; w.confirm = () => true; w.wcaAnimacoes = false;
+    w.AvulsoBridge = {carregarContas() {}, buscarCatalogo() {}, enviar() {}, salvarEnvio() {}, listarEnvios() {},
+      apagarEnvio() {}, limparEnvios() {}, escolherMidia() {}, miniatura() {},
+      permissaoLocalizacao: () => true, localizacaoLigada: () => true};
+  }});
+  const w = d.window;
+  w.carregarContas(JSON.stringify([{conta: '558197573129', dispositivo: 'd1', nome: 'P', estado: 'CONECTADO', principal: true}]));
+  w.eval("AV.dispositivo='d1';AV.conta='558197573129';");
+  return w;
+}
+function adicionarAvatar(w) {
+  w.eval('abrirSeletorTarefa(atual.etapas[0])');
+  const tile = [...w.document.querySelectorAll('.task-picker-tile')].find(t => t.textContent.includes('Obter avatar'));
+  assert(tile, 'o seletor precisa ter o tile Obter avatar');
+  tile.click();
+}
+
+// 1) consulta não pede destinatário
+{
+  const w = abrir(); adicionarAvatar(w);
+  // o <script> também fica no body: procurar o cartão, não o texto solto
+  assert.equal(!!w.document.querySelector('[data-avulso=destinatarios] .card'), false,
+    'consulta não envia nada: a lista de destinatários não deve aparecer');
+  assert.equal(w.eval('naoUsaDestinos()'), true, 'a aba precisa saber que a consulta dispensa destinatário');
+  w.close();
+}
+
+// 2) sem aviso de "tarefa antiga" e com o painel aberto ao escolher
+{
+  const w = abrir(); adicionarAvatar(w);
+  const painel = w.document.querySelector('.task-panel');
+  assert.equal(painel.open, true, 'a tarefa recém-criada precisa vir aberta');
+  assert.equal(w.document.querySelectorAll('.task-panel .notice').length, 0,
+    'os tipos da agenda não podem exibir "Tarefa antiga indisponível"');
+  w.close();
+}
+
+// 3) toque no cabeçalho abre de verdade (o toggle nativo não pode fechar de novo)
+{
+  const w = abrir(); adicionarAvatar(w);
+  let painel = w.document.querySelector('.task-panel');
+  painel.querySelector('summary').dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true}));
+  assert.equal(w.document.querySelector('.task-panel').open, false, 'primeiro toque recolhe');
+  w.document.querySelector('.task-panel summary').dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true}));
+  painel = w.document.querySelector('.task-panel');
+  assert.equal(painel.open, true, 'segundo toque abre');
+  w.close();
+}
+
+// 4) resultado da consulta: toast com o texto e cartão fora do bloco de envio
+{
+  const w = abrir(); adicionarAvatar(w);
+  w.eval(`envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({url:'https://x/avatar.jpg',numero:'558197573129'})}]}),'[]','OBTER_AVATAR')`);
+  const titulos = [...w.document.querySelectorAll('[data-avulso=envio] h2')].map(h => h.textContent);
+  assert(titulos.includes('Resultado da consulta'), 'o cartão do resultado precisa existir: ' + JSON.stringify(titulos));
+  assert(!w.document.querySelector('[data-avulso=envio]').textContent.includes('Enviados: 0/0'), 'consulta não tem "Enviados: 0/0"');
+  const toast = w.document.querySelector('.toast');
+  assert(toast && /foto/i.test(toast.textContent), 'o resultado curto precisa subir em toast');
+  const img = w.document.querySelector('.consulta-saida img');
+  assert(img && img.getAttribute('src') === 'https://x/avatar.jpg', 'a foto precisa aparecer no resultado');
+  w.close();
+}
+
+// 5) removida a última tarefa, o resultado antigo não fica na tela
+{
+  const w = abrir(); adicionarAvatar(w);
+  w.eval(`envioResultado(false,'Tipo não suportado',0,0,'[]')`);
+  const envio = () => w.document.querySelector('[data-avulso=envio]').textContent;
+  assert(envio().includes('Tipo não suportado'), 'o resultado aparece antes de remover');
+  w.eval('atual.etapas[0].acoes.splice(0,1);desenharAvulso()');
+  assert(!envio().includes('Tipo não suportado'),
+    'sem tarefas, o resultado/erro antigo tem que sair da tela');
+  w.close();
+}
+
+console.log('Aba avulsa: consulta sem destinatário, painel aberto, sem aviso antigo, resultado em toast OK');

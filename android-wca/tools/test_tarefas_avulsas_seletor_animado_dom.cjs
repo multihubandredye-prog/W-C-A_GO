@@ -103,10 +103,12 @@ function abrir() {
 // 5) o resultado da consulta chega no painel
 {
   const w = abrir(), doc = w.document;
-  w.eval("envioConsultas(JSON.stringify({consultas:[{LISTAR_GRUPOS:'[{\\\"jid\\\":\\\"120363@g.us\\\",\\\"nome\\\":\\\"Grupo Y\\\"}]'}]}),'[]')");
+  // a lista precisa ter a tarefa que gerou o resultado (o resultado pertence a ela)
+  w.eval("atual.etapas[0].acoes=[{tipo:'OBTER_AVATAR',conteudo:'558197573129',opcoes:[]}];");
+  w.eval("envioConsultas(JSON.stringify({consultas:[{OBTER_AVATAR:JSON.stringify({url:'https://x/a.jpg',numero:'558197573129'})}]}),'[]','OBTER_AVATAR')");
   const texto = doc.querySelector('#app').textContent;
   assert(texto.includes('Resultado da consulta'), 'o painel precisa mostrar o resultado');
-  assert(texto.includes('Grupo Y'), 'o JSON da consulta precisa aparecer');
+  assert(texto.includes('Foto encontrada'), 'o resultado da consulta precisa aparecer');
   console.log('OK resultado da consulta no painel');
 }
 console.log('Seletor animado e tarefas de consulta OK');

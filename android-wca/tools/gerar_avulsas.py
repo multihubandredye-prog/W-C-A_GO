@@ -29,17 +29,41 @@ AVULSO = ASSETS / "tarefas-avulsas.html"
 # uma vez: assim um editor alterado nunca gera aba quebrada em silêncio.
 PATCHES = [
     (
+        # O 'if(false)' existe so para manter o trecho original valido aqui: o ramo de
+        # verdade continua no editor e precisa enxergar os tipos novos da agenda.
         "cabecalho da tarefa: tipo em destaque e resumo no lugar do destino",
         "resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('span',a.tipo==='TEXTO'?",
         "resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('b',ROTULO_TIPO[a.tipo]?tr(ROTULO_TIPO[a.tipo]):tr('Tarefa'),'task-type'),el('span',resumoTarefa(a),'muted'));"
         "if(false)resumo.append(el('strong',tr('Tarefa ')+(n+1)),el('span',a.tipo==='TEXTO'?",
     ),
     (
+        # O aviso "Tarefa antiga" do editor de perfis aparecia no fim da cadeia de
+        # tipos que a aba desenha. Os tipos da agenda (029/030/031) entram nessa
+        # cadeia antes do else final, para o aviso nunca aparecer numa tarefa valida.
+        "sem aviso de tarefa antiga na aba avulsa",
+        "}else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
+        "}else if(a.tipo==='OBTER_AVATAR'||a.tipo==='ADICIONAR_AVATAR_AGENDA'||a.tipo==='REMOVER_AVATAR_AGENDA'){"
+        "if(a.tipo==='OBTER_AVATAR'){box.append(el('p',tr('Consulta a API e devolve a foto do número informado. Não envia nada a ninguém.'),'muted'));"
+        "vincular(a,'conteudo',input(box,tr('Número (só dígitos, com DDI)'),a.conteudo||'',v=>a.conteudo=String(v||'').replace(/\\D/g,''),true));"
+        "const l=el('label',undefined,'forward-option'),cb=el('input');cb.type='checkbox';cb.checked=(a.opcoes||[]).includes('SALVAR');"
+        "cb.onchange=()=>a.opcoes=cb.checked?['SALVAR']:(a.opcoes||[]).filter(x=>x!=='SALVAR');"
+        "l.append(cb,document.createTextNode(' '+tr('Salvar a foto em Download')));box.append(l);"
+        "const l2=el('label',undefined,'forward-option'),cb2=el('input');cb2.type='checkbox';cb2.checked=(a.opcoes||[]).includes('LID');"
+        "cb2.onchange=()=>{a.opcoes=(a.opcoes||[]).filter(x=>x!=='LID');if(cb2.checked)a.opcoes.push('LID')};"
+        "l2.append(cb2,document.createTextNode(' '+tr('O número é um LID')));box.append(l2)}"
+        "else if(a.tipo==='ADICIONAR_AVATAR_AGENDA'){box.append(el('p',tr('Copia para a agenda do aparelho as fotos de perfil do WhatsApp dos seus contatos. Não envia nada a ninguém.'),'muted'));"
+        "vincular(a,'conteudo',select(box,tr('Quais contatos'),(a.conteudo==='SO_SEM_FOTO'?'SO_SEM_FOTO':''),[['',tr('Atualizar todos')],['SO_SEM_FOTO',tr('Só os que estão sem foto')]],v=>a.conteudo=v))}"
+        "else{box.append(el('p',tr('Apaga as fotos de perfil que estão na agenda do aparelho. Não mexe no WhatsApp e não envia nada.'),'muted'));a.conteudo=''}"
+        "}else if(a.tipo==='APAGAR_STATUS'||a.tipo==='APAGAR_STATUS_ID'){",
+    ),
+    (
         # A tarefa nova ja vem marcada em painelTarefaNova, mas o painel so ficava
         # aberto no proximo desenho: aqui ela nasce aberta e entra em tarefasAbertas.
         "nova tarefa: painel novo nasce aberto na aba avulsa",
         "if(painelTarefaNova===a)painel.dataset.tarefaNova='1';",
-        "if(painelTarefaNova===a){painel.dataset.tarefaNova='1';painel.open=true;tarefasAbertas.add(a)}if(!painel.open)painel.dataset.tarefaNova='';",
+        # Sem o "if(!painel.open)painel.dataset.tarefaNova=''": ele apagava a marca logo
+        # depois de marcar, e fecharSeletorTarefa() nunca achava o painel para animar.
+        "if(painelTarefaNova===a){painel.dataset.tarefaNova='1';painel.open=true;tarefasAbertas.add(a)}",
     ),
     (
         "estado: tarefasAbertas precisa continuar recriavel",
@@ -47,12 +71,28 @@ PATCHES = [
         "let tarefasAbertas=new WeakSet(),blocosAbertos=new WeakSet(),gatilhosExpandidos=new WeakSet();",
     ),
     (
+        # O <summary> nativo tambem alterna o <details>. Como o handler ja abre/fecha,
+        # o toque mudava duas vezes e a tarefa "nao abria" (ou abria e fechava na hora).
+        "toque no cabecalho abre de verdade e recolhe as outras",
+        "resumo.addEventListener('click',ev=>{ev.preventDefault();if(painel.open){fecharPainel(painel);return}painel.open=true;tarefasAbertas.add(a);animarPainel(painel,true)});",
+        "resumo.addEventListener('click',ev=>{ev.preventDefault();"
+        "const jaAberto=painel.open;"
+        "if(jaAberto){fecharPainel(painel);tarefasAbertas.delete(a);return}"
+        "tarefasAbertas=new WeakSet();tarefasAbertas.add(a);"
+        "[...document.querySelectorAll('.task-panel')].forEach(outro=>{if(outro!==painel&&outro.open)outro.open=false});"
+        "painel.open=true;animarPainel(painel,true)});",
+    ),
+    (
         "abrir uma tarefa recolhe as outras",
         "painel.addEventListener('toggle',()=>{if(painel.open)tarefasAbertas.add(a);else tarefasAbertas.delete(a)});",
+        # O <details> dispara 'toggle' de forma assincrona: quando o painel ja foi
+        # removido da tela (novo desenho), 'document' pode nao existir mais e o
+        # manipulador estourava. Aqui ele so mexe no estado e num documento vivo.
         "painel.addEventListener('toggle',()=>{"
         "if(painel.open){"
         "tarefasAbertas=new WeakSet();tarefasAbertas.add(a);"
-        "[...document.querySelectorAll('.task-panel')].forEach(outro=>{if(outro!==painel&&outro.open)outro.open=false});"
+        "const raiz=painel.parentNode;"
+        "if(raiz)raiz.querySelectorAll('.task-panel').forEach(outro=>{if(outro!==painel&&outro.open)outro.open=false});"
         "}else tarefasAbertas.delete(a)});",
     ),
     (

@@ -65,6 +65,9 @@ function destinosFinais(){
   return [...mapa.values()];
 }
 function desenharDestinos(box){
+  // Consulta (avatar/agenda) e status nao usam lista de destinatarios: mostrar a lista
+  // "Quem vai receber" so confundia ("Envio sem destinatários" x "Obter avatar").
+  if(naoUsaDestinos())return;
   const card=cartaoAvulso();
   card.append(el('h2',tr('Quem vai receber')));
   card.append(el('p',tr('Escolha os contatos e grupos da conta selecionada acima.'),'muted'));
@@ -136,6 +139,14 @@ function desenharDestinos(box){
   }));
   card.append(detalhe);
   box.append(card);
+}
+const TIPOS_SEM_DESTINO=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID',
+  'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA'];
+const TIPOS_CONSULTA=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA'];
+/** A lista de tarefas inteira dispensa destinatario? (status/consulta) */
+function naoUsaDestinos(){
+  const acoes=(atual&&atual.etapas&&atual.etapas[0]&&atual.etapas[0].acoes)||[];
+  return acoes.length>0&&acoes.every(function(a){return TIPOS_SEM_DESTINO.indexOf(a.tipo)>=0});
 }
 /** Cartao novo da aba: nasce com a animacao de entrada para a tela abrir animando. */
 function cartaoAvulso(){return el('div',undefined,'card avulso-entra')}
@@ -394,9 +405,9 @@ function enviarTudo(){
   if(!acoes.length){aviso(tr('Adicione pelo menos uma tarefa.'),'erro');return}
   // Publicar e apagar status agem no status do proprio numero (status@broadcast) e
   // nao precisam de destinatario. Os demais tipos precisam de pelo menos um.
-  const semDestino=['STATUS_TEXTO','STATUS_IMAGEM','STATUS_VIDEO','APAGAR_STATUS','APAGAR_STATUS_ID'];
-  // Consulta (031/032) tambem nao usa destinatario: roda uma vez e mostra o JSON.
-  const consulta=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA'];
+  const semDestino=TIPOS_SEM_DESTINO;
+  // Consulta (031/029/030) tambem nao usa destinatario: roda uma vez e mostra o resultado.
+  const consulta=TIPOS_CONSULTA;
   const soConsulta=acoes.every(function(a){return consulta.indexOf(a.tipo)>=0});
   if(acoes.some(function(a){return consulta.indexOf(a.tipo)>=0})&&!soConsulta){
     aviso(tr('Consulta não se mistura com tarefas de envio.'),'erro');return}
@@ -556,7 +567,36 @@ function envioResultado(ok,erro,enviados,total,falhas){
  * Resultado das consultas (Obter avatar / Listar grupos). Nao ha "enviados": o
  * cartao mostra o JSON que a API devolveu, para o usuario conferir a resposta.
  */
-function envioConsultas(json,falhas){
+/**
+ * Le o JSON de UMA consulta. Cada item chega como {"<TIPO>":"<json da API>"}, e o
+ * JSON da API muda conforme o tipo: avatar devolve {url,...}, a agenda devolve as
+ * contagens. Devolve algo simples para a tela mostrar sem o usuario ler JSON cru.
+ */
+function resumoConsulta(tipo,bruto){
+  let dados=null;try{dados=JSON.parse(bruto)}catch(e){}
+  if(!dados||typeof dados!=='object')return {texto:String(bruto||'').slice(0,400)};
+  if(tipo==='OBTER_AVATAR'){
+    const url=String(dados.url||'');
+    const arquivo=String(dados.arquivo||'');
+    const numero=String(dados.numero||'');
+    return {url:url,arquivo:arquivo,numero:numero,
+      texto:url?(arquivo?tr('Foto salva em ')+arquivo:tr('Foto encontrada.')):tr('Este número não tem foto visível.')};
+  }
+  if(tipo==='ADICIONAR_AVATAR_AGENDA'){
+    return {texto:tr('Contatos: ')+(dados.total_contatos??'?')+' · '+tr('atualizados: ')+(dados.atualizados??0)
+      +' · '+tr('já tinham foto: ')+(dados.pulados??0)+' · '+tr('sem foto no WhatsApp: ')+(dados.sem_foto??0)};
+  }
+  if(tipo==='REMOVER_AVATAR_AGENDA'){
+    return {texto:tr('Fotos removidas: ')+(dados.removidos??0)+(dados.falhas?(' · '+tr('falhas: ')+dados.falhas):'')};
+  }
+  return {texto:String(bruto||'').slice(0,400)};
+}
+/**
+ * Resultado das consultas (Obter avatar / fotos da agenda). Nao ha "enviados": o
+ * cartao mostra o que a API devolveu, com a foto quando existir, e um toast diz o
+ * resultado — o usuario pediu o resultado em toast e nao no lugar de "Envio".
+ */
+function envioConsultas(json,falhas,tipoUnico){
   AV.fase='';let lista=[];try{lista=JSON.parse(falhas||'[]')}catch(e){}
   let consultas=[];try{consultas=JSON.parse(json||'{}').consultas||[]}catch(e){}
   if(AV.painelBarra){AV.painelBarra.style.width='100%';AV.painelPct.textContent='100%'}
@@ -564,18 +604,35 @@ function envioConsultas(json,falhas){
   AV.rotuloAtual='';
   const card=el('div',undefined,'card');
   card.append(el('h2',tr('Resultado da consulta')));
+  const avisos=[];
   consultas.forEach(c=>{
     Object.keys(c).forEach(tipo=>{
       const rotulo=tipo==='OBTER_AVATAR'?tr('Avatar'):tipo==='ADICIONAR_AVATAR_AGENDA'?tr('Fotos da agenda'):tipo==='REMOVER_AVATAR_AGENDA'?tr('Fotos removidas'):tipo;
+      const r=resumoConsulta(tipo,c[tipo]);
       const caixa=el('div',undefined,'consulta-saida');
       caixa.append(el('strong',rotulo));
-      caixa.append(el('pre',String(c[tipo]||'').slice(0,20000)));
+      if(r.url){
+        const img=el('img',undefined,'consulta-avatar');
+        img.alt=tr('Foto do número')+(r.numero?' '+r.numero:'');
+        img.src=r.url;
+        caixa.append(img);
+      }
+      caixa.append(el('p',r.texto,'muted'));
+      if(r.url){
+        const abrir=el('a',tr('ABRIR FOTO'),'consulta-link');
+        abrir.href=r.url;abrir.target='_blank';abrir.rel='noopener';
+        caixa.append(abrir);
+      }
       card.append(caixa);
+      avisos.push(rotulo+': '+r.texto);
     });
   });
   if(!consultas.length&&!lista.length)card.append(el('p',tr('A consulta não devolveu dados.'),'muted'));
   lista.slice(0,20).forEach(f=>card.append(el('p',(f.rotulo||'')+': '+(f.erro||''),'notice')));
   AV.progresso=null;AV.resultado=card;desenharAvulso();
+  // Toast: o resultado curto sobe para o topo, como o aviso de API conectada.
+  if(lista.length)toast(tr('Consulta falhou: ')+lista[0].erro,'erro');
+  else toast(avisos.length?avisos.join(' · '):tr('Consulta concluída.'),'ok');
 }
 function carregarContas(lista){
   // A ponte do Android manda uma string JSON; a versao do editor (acima) tambem.
@@ -632,6 +689,19 @@ function midiasRecebidas(lista,msg){
 }
 function voltarEditor(){return false}
 function salvar(){}
+/**
+ * A aba desenha de novo depois de qualquer mudanca. Resultado e progresso pertencem
+ * a lista que os gerou: se a lista ficou vazia (usuario removeu as tarefas), nao ha
+ * por que continuar mostrando "Tipo não suportado" ou "Envio interrompido".
+ */
+function limparResultadoSeVazio(){
+  const acoes=(atual&&atual.etapas&&atual.etapas[0]&&atual.etapas[0].acoes)||[];
+  // Durante o envio/consulta a lista de tarefas pode estar vazia de proposito
+  // (a tarefa e montada no envio): nao apagar o progresso no meio.
+  if(acoes.length||AV.fase==='enviando')return;
+  AV.resultado=null;AV.progresso=null;AV.painel=null;AV.painelLista=null;AV.painelBarra=null;
+  AV.painelPct=null;AV.painelResumo=null;AV.painelFalhou=false;AV.painelFeitas=0;AV.fase='';
+}
 function solicitarEditor(){}
 function excluir(){}
 function alternarPerfil(){}
@@ -641,6 +711,7 @@ function prepararNovo(){$('app').replaceChildren();desenharAvulso();return false
 function completarAvulso(root){
   const area=root||$('app');
   area.querySelectorAll('[data-avulso]').forEach(x=>x.remove());
+  limparResultadoSeVazio();
   // Ordem da aba: conta, destinatarios, tarefas (desenhadas pelo render), envio.
   const conta=el('div');conta.dataset.avulso='conta';
   desenharContaAvulsa(conta);

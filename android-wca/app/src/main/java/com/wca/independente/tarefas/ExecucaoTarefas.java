@@ -139,6 +139,18 @@ public final class ExecucaoTarefas {
                     if (!this.statusId.matches("[0-9A-Za-z._-]{3,200}")) throw new IllegalArgumentException("Informe o identificador do status");
                     if (this.conteudo.trim().isEmpty() || this.conteudo.length() > 5000) throw new IllegalArgumentException("Resposta vazia");
                     break;
+                // 031 / 029 / 030: consultas que nao enviam mensagem. Sem elas no switch,
+                // o construtor caia no default e recusava tudo com "Tipo não suportado" —
+                // o mesmo erro que aparecia ao salvar e ao disparar a consulta.
+                case OBTER_AVATAR:
+                    if (!this.conteudo.matches("[0-9]{5,20}")) throw new IllegalArgumentException("Número do avatar inválido");
+                    break;
+                case ADICIONAR_AVATAR_AGENDA:
+                    if (!this.conteudo.isEmpty() && !this.conteudo.equals("SO_SEM_FOTO")) throw new IllegalArgumentException("Modo da agenda inválido");
+                    break;
+                case REMOVER_AVATAR_AGENDA:
+                    if (!this.conteudo.isEmpty()) throw new IllegalArgumentException("Remover fotos sem texto");
+                    break;
                 default: throw new IllegalArgumentException("Tipo não suportado");
             }
             // Só estes tipos usam destinatários; os demais agem sobre algo já existente.

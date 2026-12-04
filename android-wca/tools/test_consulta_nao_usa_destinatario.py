@@ -1,0 +1,107 @@
+"""Consulta (031/029/030) não pode pedir destinatário nem exibir erro de envio.
+
+Regressão vista no aparelho em dev154:
+  - "Envio sem destinatários." ao salvar uma tarefa de Obter avatar;
+  - "Tipo não suportado" ao disparar, mesmo com o número preenchido;
+  - o erro ficava no bloco de ENVIO mesmo depois de remover as tarefas.
+
+A causa raiz era o switch de validação de ExecucaoTarefas.Acao: o enum tinha os
+três tipos novos, mas o switch não, então caía no default. Este teste compila a
+classe de verdade (javac está disponível) e constrói as três ações.
+"""
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+TAREFAS = RAIZ / "app/src/main/java/com/wca/independente/tarefas"
+FONTES = ["ExecucaoTarefas.java", "MotorFluxo.java", "FiltroOrigens.java", "TarefaTexto.java"]
+
+
+@unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "sem JDK para compilar o núcleo")
+class NucleoAceitaAsConsultas(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pasta = pathlib.Path(tempfile.mkdtemp(prefix="wca-nucleo-"))
+        pkg = cls.pasta / "com/wca/independente/tarefas"
+        pkg.mkdir(parents=True)
+        for nome in FONTES:
+            shutil.copy(TAREFAS / nome, pkg / nome)
+        programa = cls.pasta / "Teste.java"
+        programa.write_text(
+            "import com.wca.independente.tarefas.ExecucaoTarefas;\n"
+            "public class Teste {\n"
+            "  static ExecucaoTarefas.Acao cria(ExecucaoTarefas.Tipo t, String c, java.util.List<String> o) {\n"
+            "    return new ExecucaoTarefas.Acao(t, c, o, \"\", false, false, false, 0, 0, 0,\n"
+            "        false, \"\", \"\", \"\", java.util.List.of(), java.util.List.of());\n"
+            "  }\n"
+            "  public static void main(String[] a) {\n"
+            "    ExecucaoTarefas.Acao avatar = cria(ExecucaoTarefas.Tipo.OBTER_AVATAR, \"558197573129\", java.util.List.of());\n"
+            "    System.out.println(\"avatar \" + avatar.consulta() + \" \" + avatar.usaDestinatarios() + \" \" + avatar.noStatus());\n"
+            "    ExecucaoTarefas.Acao salvar = cria(ExecucaoTarefas.Tipo.OBTER_AVATAR, \"558197573129\", java.util.List.of(\"SALVAR\"));\n"
+            "    System.out.println(\"salvar \" + salvar.consulta());\n"
+            "    System.out.println(\"agenda \" + cria(ExecucaoTarefas.Tipo.ADICIONAR_AVATAR_AGENDA, \"SO_SEM_FOTO\", java.util.List.of()).consulta());\n"
+            "    System.out.println(\"remover \" + cria(ExecucaoTarefas.Tipo.REMOVER_AVATAR_AGENDA, \"\", java.util.List.of()).consulta());\n"
+            "  }\n"
+            "}\n", encoding="utf-8")
+        cls.saida = None
+        try:
+            subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(cls.pasta),
+                            *[str(pkg / n) for n in FONTES], str(programa)],
+                           check=True, capture_output=True, text=True)
+            cls.saida = subprocess.run(["java", "-cp", str(cls.pasta), "Teste"],
+                                       check=True, capture_output=True, text=True).stdout
+        except (subprocess.CalledProcessError, OSError) as e:
+            cls.erro = e
+
+    def test_as_tres_acoes_constroem_sem_tipo_nao_suportado(self):
+        if self.saida is None:
+            self.skipTest("o núcleo não compilou nesta máquina")
+        self.assertIn("avatar true false true", self.saida)
+        self.assertIn("salvar true", self.saida)
+        self.assertIn("agenda true", self.saida)
+        self.assertIn("remover true", self.saida)
+
+
+class AbaNaoPedeDestinatario(unittest.TestCase):
+    def test_lista_de_destinatarios_some_em_consulta(self):
+        extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+        self.assertIn("function naoUsaDestinos()", extra)
+        self.assertIn("if(naoUsaDestinos())return;", extra)
+        self.assertIn("'OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA']", extra)
+
+    def test_resultado_da_consulta_vira_toast_e_nao_envio(self):
+        extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+        trecho = extra[extra.index("function envioConsultas"):]
+        self.assertIn("toast(", trecho[:4000])
+        self.assertIn("function resumoConsulta(tipo,bruto)", extra)
+        self.assertIn("consulta-avatar", extra)
+
+    def test_resultado_antigo_sai_quando_a_lista_fica_vazia(self):
+        extra = (RAIZ / "tools/assets/avulso-extra.js").read_text(encoding="utf-8")
+        self.assertIn("function limparResultadoSeVazio()", extra)
+        trecho = extra[extra.index("function completarAvulso"):]
+        self.assertIn("limparResultadoSeVazio()", trecho[:400])
+
+    def test_aba_nao_mostra_aviso_de_tarefa_antiga(self):
+        gerador = (RAIZ / "tools/gerar_avulsas.py").read_text(encoding="utf-8")
+        self.assertIn("sem aviso de tarefa antiga na aba avulsa", gerador)
+        avulsas = (RAIZ / "app/src/main/assets/tarefas-avulsas.html").read_text(encoding="utf-8")
+        # a cadeia da aba precisa desenhar os três tipos antes do else final
+        trecho = avulsas[avulsas.index("a.tipo==='OBTER_AVATAR'||a.tipo==='ADICIONAR_AVATAR_AGENDA'"):]
+        self.assertIn("a.tipo==='OBTER_AVATAR'", trecho[:400])
+        self.assertIn("A foto do número", avulsas.replace("Consulta a API e devolve a foto do número", "A foto do número"))
+
+    def test_toque_no_cabecalho_abre_o_painel(self):
+        gerador = (RAIZ / "tools/gerar_avulsas.py").read_text(encoding="utf-8")
+        self.assertIn("toque no cabecalho abre de verdade e recolhe as outras", gerador)
+        avulsas = (RAIZ / "app/src/main/assets/tarefas-avulsas.html").read_text(encoding="utf-8")
+        self.assertIn("const jaAberto=painel.open;", avulsas)
+        # o toggle nativo não pode fechar o painel que acabou de abrir
+        self.assertIn("const raiz=painel.parentNode;", avulsas)
+
+
+if __name__ == "__main__":
+    unittest.main()

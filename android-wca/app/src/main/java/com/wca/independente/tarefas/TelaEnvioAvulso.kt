@@ -254,7 +254,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                 enviando=false
                 // Consulta nao "envia": o painel recebe as linhas prontas em envioConsultas.
                 resultado.onSuccess { saidaConsulta ->
-                    if (saidaConsulta != null) js("envioConsultas(${JSONObject.quote(saidaConsulta)},${JSONObject.quote(falhas.toString())})")
+                    if (saidaConsulta != null) js("envioConsultas(${JSONObject.quote(saidaConsulta)},${JSONObject.quote(falhas.toString())},${JSONObject.quote(acoes.joinToString(",") { it.tipo.name })})")
                     else js("envioResultado(true,'',$enviados,$total,${JSONObject.quote(falhas.toString())})")
                 }
                     .onFailure { js("envioResultado(false,${JSONObject.quote(erro(it))},$enviados,$total,${JSONObject.quote(falhas.toString())})") }

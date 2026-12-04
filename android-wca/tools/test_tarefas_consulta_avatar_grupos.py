@@ -172,12 +172,15 @@ class Interface(unittest.TestCase):
         self.assertIn("'REMOVER_AVATAR_AGENDA'", AVULSAS)
 
     def test_js_mostra_o_resultado_da_consulta(self):
-        self.assertIn("function envioConsultas(json,falhas)", EXTRA)
+        self.assertIn("function envioConsultas(json,falhas,tipoUnico)", EXTRA)
         self.assertIn("Resultado da consulta", EXTRA)
+        self.assertIn("function resumoConsulta(tipo,bruto)", EXTRA)
+        self.assertIn("consulta-avatar", EXTRA)
         self.assertIn("Consulta não se mistura com tarefas de envio", EXTRA)
 
     def test_aba_avulsa_sem_destinatario_para_consulta(self):
-        self.assertIn("const consulta=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA']", EXTRA)
+        self.assertIn("const consulta=TIPOS_CONSULTA", EXTRA)
+        self.assertIn("const TIPOS_CONSULTA=['OBTER_AVATAR','ADICIONAR_AVATAR_AGENDA','REMOVER_AVATAR_AGENDA']", EXTRA)
 
 
 class Permissoes(unittest.TestCase):
