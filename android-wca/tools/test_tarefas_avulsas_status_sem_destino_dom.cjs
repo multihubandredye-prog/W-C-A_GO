@@ -78,6 +78,11 @@ w.eval("atual.etapas[0].acoes=[{tipo:'STATUS_TEXTO',conteudo:'x',opcoes:[],taref
 doc.querySelector('.task-panel').open = true;
 assert.equal(w.eval('window.avulsoVoltar()'), true, 'com a tarefa aberta, voltar fecha a tarefa');
 assert.equal(doc.querySelector('.task-panel').open, false);
+// o proximo desenho NAO pode reabrir a tarefa recolhida
+w.eval('desenharAvulso()');
+assert.equal(doc.querySelector('.task-panel').open, false, 'a tarefa recolhida não volta sozinha no redesenho');
+assert.equal(doc.querySelector('.task-panel').dataset.tarefaNova, undefined, 'sem atalho de teclado no cabeçalho');
+
 abrirSeletor();
 assert.equal(w.eval('window.avulsoVoltar()'), true, 'com o seletor aberto, voltar fecha o seletor');
 assert.equal(doc.querySelector('.task-picker-overlay'), null, 'o seletor fecha sem sair da aba');

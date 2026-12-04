@@ -679,9 +679,19 @@ window.avulsoVoltar=function(){
     if(no){fecharJanela(no);return true}
   }
   const aberto=document.querySelector('details.task-panel[open]');
-  if(aberto){aberto.open=false;return true}
+  if(aberto){
+    // Mesmo caminho do toque no cabecalho: recolhe e tira de tarefasAbertas,
+    // senao o proximo desenho (ciclo de 5 s) reabriria a tarefa.
+    aberto.open=false;
+    aberto.dispatchEvent(new Event('toggle'));
+    return true;
+  }
   return false;
 };
+/** O painel antigo marcava um dos cabecalhos como atalho de teclado (bug do editor). */
+function limparAtalhoDoSeletor(){
+  document.querySelectorAll('.task-panel[data-tarefa-nova]').forEach(function(p){p.removeAttribute('data-tarefa-nova')});
+}
 function desenharAvulso(){
   if(!window.AvulsoBridge)return;
   const area=$('app');
@@ -702,6 +712,7 @@ function desenharAvulso(){
   // avulsos entram depois e o de destinatarios vai para o topo.
   render();
   if(AV.abrirUltima){AV.abrirUltima=false;abrirUltimaTarefa()}
+  limparAtalhoDoSeletor();
   // Abertura animada: por um instante depois de a aba abrir, todo cartao novo recebe
   // a animacao de entrada. Passado esse instante (o ciclo de contas redesenha a cada
   // 5 s) nada mais anima, então a tela nao fica piscando.
