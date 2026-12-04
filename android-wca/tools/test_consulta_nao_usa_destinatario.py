@@ -77,7 +77,8 @@ class AbaNaoPedeDestinatario(unittest.TestCase):
         self.assertIn("function abrirAvatar(av)", extra)
         self.assertIn("avatar-grande", extra)
         self.assertIn("SALVAR EM DOWNLOAD", extra)
-        self.assertIn("if(comFoto.length)abrirAvatar(comFoto[0]);", extra)
+        # uma foto só abre sozinha; com vários contatos o resultado fica na tela
+        self.assertIn("if(avatares.length===1&&comFoto.length===1)abrirAvatar(comFoto[0]);", extra)
         css = (RAIZ / "tools/assets/avulso.css").read_text(encoding="utf-8")
         self.assertIn(".avatar-overlay", css)
         self.assertIn(".avatar-grande", css)
