@@ -61,6 +61,8 @@ public final class MotorFluxo {
         public String idExclusao() { return tarefaTexto==null ? "" : tarefaTexto.mensagem; }
         /** Publicar status: sobe para o status do proprio numero, sem destinatarios. */
         public boolean publicaStatus() { return tipo==TipoAcao.STATUS_TEXTO || tipo==TipoAcao.STATUS_IMAGEM || tipo==TipoAcao.STATUS_VIDEO; }
+        /** Tambem mexe no status (publica ou apaga): o chat tem que ser status@broadcast. */
+        public boolean noStatus() { return publicaStatus() || tipo==TipoAcao.APAGAR_STATUS || tipo==TipoAcao.APAGAR_STATUS_ID; }
         /** Identificador do status; existe apenas nos dois tipos de apagar status. */
         public final TarefaTexto idStatus;
         /** Identificador informado em "apagar status por ID" (vazio no modo completo). */

@@ -152,6 +152,11 @@ public final class ExecucaoTarefas {
         public boolean publicaStatus() {
             return tipo == Tipo.STATUS_TEXTO || tipo == Tipo.STATUS_IMAGEM || tipo == Tipo.STATUS_VIDEO;
         }
+
+        /** Publica ou apaga status: mexe no status do proprio numero, nao numa conversa. */
+        public boolean noStatus() {
+            return publicaStatus() || tipo == Tipo.APAGAR_STATUS || tipo == Tipo.APAGAR_STATUS_ID;
+        }
     }
 
     private static double numero(String v) {

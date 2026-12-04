@@ -186,8 +186,7 @@ class TelaEnvioAvulso(private val activity: Activity, parent: ViewGroup, private
                     // Tarefas que nao vao para uma conversa (publicar status, apagar status)
                     // nao precisam de destinatario: se so houver elas, a lista pode vir vazia
                     // e a volta unica usa o proprio numero da conta.
-                    val publica=acoes.all { it.publicaStatus() ||
-                        it.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS || it.tipo==ExecucaoTarefas.Tipo.APAGAR_STATUS_ID }
+                    val publica=acoes.all { it.noStatus() }
                     val destinos=pedido.optJSONArray("destinos") ?: JSONArray()
                     // Sem destinatario (so status) a volta e uma e o alvo e o proprio numero da
                     // conta escolhida. Antes vinha "status@broadcast", que nao e numero nem

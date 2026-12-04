@@ -156,8 +156,10 @@ object ExecutorAvulso {
         val efetiva = if (acao.tipo==ExecucaoTarefas.Tipo.APAGAR && acao.conteudo!="ID")
             throw IllegalArgumentException("Este alvo precisa de um perfil: a mensagem do evento ou a última enviada não existem em tarefa avulsa.")
         else acao
-        // Publicar status sobe para status@broadcast, independente da conversa escolhida.
-        val chat = if (acao.publicaStatus()) "status@broadcast" else ExecucaoTarefas.jidEfetivo(destino)
+        // Publicar e apagar status sobem para status@broadcast, independente da conversa
+        // escolhida. Sem incluir o apagar, ele ia para o numero da conta e o Despachante
+        // recusava com "Destino do status inválido".
+        val chat = if (acao.noStatus()) "status@broadcast" else ExecucaoTarefas.jidEfetivo(destino)
         aoMudar("digitando")
         val motor = paraMotor(efetiva, chat)
         if (motor.tarefaTexto?.digitandoSegundos ?: 0 > 0) {

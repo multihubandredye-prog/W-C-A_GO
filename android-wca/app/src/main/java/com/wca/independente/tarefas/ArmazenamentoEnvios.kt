@@ -53,10 +53,12 @@ object ArmazenamentoEnvios {
         require(novo.optJSONArray("acoes")?.length() ?: 0 in 1..30) { "Envio sem tarefas." }
         // Publicar/apagar status nao tem destinatario; os demais tipos precisam de 1 a 100.
         val publica = (0 until (novo.optJSONArray("acoes")?.length() ?: 0)).all { i ->
-            runCatching { ExecucaoTarefas.Tipo.valueOf(novo.getJSONArray("acoes").getJSONObject(i).getString("tipo")).let {
-                it == ExecucaoTarefas.Tipo.STATUS_TEXTO || it == ExecucaoTarefas.Tipo.STATUS_IMAGEM ||
-                    it == ExecucaoTarefas.Tipo.STATUS_VIDEO || it == ExecucaoTarefas.Tipo.APAGAR_STATUS ||
-                    it == ExecucaoTarefas.Tipo.APAGAR_STATUS_ID } }.getOrDefault(false)
+            runCatching {
+                // so o tipo importa aqui; a conta e o dispositivo nao entram na regra
+                ExecucaoTarefas.Acao(ExecucaoTarefas.Tipo.valueOf(novo.getJSONArray("acoes").getJSONObject(i).getString("tipo")),
+                    "", emptyList(), "", false, false, false, 0, 0, 0,
+                    false, "", "", "", emptyList(), emptyList()).noStatus()
+            }.getOrDefault(false)
         }
         val quantosDestinos = novo.optJSONArray("destinos")?.length() ?: 0
         require(if (publica) quantosDestinos in 0..ExecucaoTarefas.MAX_DESTINATARIOS else quantosDestinos in 1..ExecucaoTarefas.MAX_DESTINATARIOS) { "Envio sem destinatários." }

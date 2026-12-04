@@ -20,16 +20,20 @@ GERADOR = (RAIZ / "tools/gerar_avulsas.py").read_text(encoding="utf-8")
 class StatusSemDestinatario(unittest.TestCase):
     def test_tela_aceita_so_status_e_so_apagar_com_zero_destinos(self):
         trecho = TELA[TELA.index("val publica=acoes.all"):]
-        trecho = trecho[:300]
-        self.assertIn("publicaStatus()", trecho)
-        self.assertIn("Tipo.APAGAR_STATUS", trecho)
-        self.assertIn("Tipo.APAGAR_STATUS_ID", trecho)
+        trecho = trecho[:200]
+        self.assertIn("noStatus()", trecho)
+        execucao = (TAREFAS / "ExecucaoTarefas.java").read_text(encoding="utf-8")
+        regra = execucao[execucao.index("public boolean noStatus()"):]
+        regra = regra[:260]
+        self.assertIn("publicaStatus()", regra)
+        self.assertIn("Tipo.APAGAR_STATUS", regra)
+        self.assertIn("Tipo.APAGAR_STATUS_ID", regra)
 
     def test_armazenamento_guarda_envio_so_de_apagar_status(self):
         trecho = ARMAZEM[ARMAZEM.index("val publica ="):]
         trecho = trecho[:600]
-        for tipo in ("STATUS_TEXTO", "STATUS_IMAGEM", "STATUS_VIDEO", "APAGAR_STATUS", "APAGAR_STATUS_ID"):
-            self.assertIn(tipo, trecho)
+        # a regra vem do proprio modelo: status e apagar status nao exigem destinatario
+        self.assertIn(".noStatus()", trecho)
         self.assertIn("if (publica) quantosDestinos in 0..", ARMAZEM)
 
     def test_js_nao_pede_destinatario_para_status_nem_apagar(self):
@@ -65,8 +69,13 @@ class DestinoDoStatus(unittest.TestCase):
         self.assertIn("if (d==null) vazio", trecho[:200])
 
     def test_executor_ainda_troca_o_chat_para_status(self):
+        # publicar E apagar status viram status@broadcast; o destinatario recebido
+        # (numero da conta, quando a lista esta vazia) nao pode ir para o chat.
         executor = (TAREFAS / "ExecutorAvulso.kt").read_text(encoding="utf-8")
-        self.assertIn('if (acao.publicaStatus()) "status@broadcast" else', executor)
+        self.assertIn('if (acao.noStatus()) "status@broadcast" else', executor)
+        execucao = (TAREFAS / "ExecucaoTarefas.java").read_text(encoding="utf-8")
+        regra = execucao[execucao.index("public boolean noStatus()"):]
+        self.assertIn("APAGAR_STATUS_ID", regra[:260])
 
     def test_requirejid_continua_recusando_status_broadcast(self):
         execucao = (TAREFAS / "ExecucaoTarefas.java").read_text(encoding="utf-8")
