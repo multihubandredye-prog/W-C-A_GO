@@ -1,0 +1,281 @@
+name: Build and Release WCA
+
+on:
+  push:
+    tags:
+      - '*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag da release (ex: v5.0.3- tasker). Deixe vazio para calcular automaticamente a partir da última tag'
+        required: false
+        default: ''
+      release_title:
+        description: 'Título do release (ex: 🚀 [CORE] ,🚀 [UI] ,🚀 [FULL]'
+        required: false
+        default: ''
+      minificar:
+        description: 'Minificar os HTMLs das cenas dentro do zip? (códigos reduzidos ~30% no pacote)'
+        required: false
+        default: 'yes'
+        type: choice
+        options:
+          - 'no'
+          - 'yes'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 🚀 Build & Release WCA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set Version from Tag
+        run: |
+          # Garante que as tags locais tenham seus metadados (anotações) baixados
+          git fetch --tags --force
+          
+          EVENT_NAME="${{ github.event_name }}"
+          
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            INPUT_TAG="${{ github.event.inputs.tag_name }}"
+            INPUT_TITLE="${{ github.event.inputs.release_title }}"
+            
+            # Se a tag foi deixada vazia, calcula automaticamente a partir da ULTIMA TAG
+            # do repositorio (mais recente por data); sem nenhuma tag valida, usa settings.go
+            if [ -z "$INPUT_TAG" ]; then
+              ULTIMA_TAG=$(git tag | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+              echo "💡 Última tag de release: ${ULTIMA_TAG:-<nenhuma>}"
+              CURRENT_VERSION="$ULTIMA_TAG"
+              if [ -z "$CURRENT_VERSION" ]; then
+                CURRENT_VERSION=$(grep 'AppVersion' src/config/settings.go | cut -d'"' -f2)
+                echo "⚠️ Sem tag de release válida no repositório — usando a versão do settings.go: $CURRENT_VERSION"
+              fi
+              MAJOR_MINOR=$(echo "$CURRENT_VERSION" | cut -d. -f1-2)
+              PATCH=$(echo "$CURRENT_VERSION" | cut -d. -f3 | sed 's/v//')
+              NEW_PATCH=$((PATCH + 1))
+              TAG_NAME="${MAJOR_MINOR}.${NEW_PATCH}"
+              echo "💡 Versão auto-calculada: $TAG_NAME"
+            else
+              TAG_NAME="$INPUT_TAG"
+            fi
+            
+            # Se o título foi preenchido, usa ele. Se não, usa o padrão com foguetinho
+            if [ -n "$INPUT_TITLE" ]; then
+              RELEASE_TITLE="$INPUT_TITLE"
+            else
+              RELEASE_TITLE="🚀 $TAG_NAME"
+            fi
+            
+            # Remove "v" prefixo para obter a versão limpa
+            VERSION_CLEAN="${TAG_NAME#v}"
+            
+            # Configura git para realizar o commit e push da tag (se for release real)
+            git config user.name "github-actions"
+            git config user.email "github-actions@github.com"
+            
+            # Se for uma versão numérica de release real (X.Y.Z), atualiza o settings.go no git
+            if [[ "$VERSION_CLEAN" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              sed -i "s/AppVersion.*/AppVersion             = \"$VERSION_CLEAN\"/" src/config/settings.go
+              git add src/config/settings.go
+              git diff --cached --quiet || git commit -m "chore: release version $VERSION_CLEAN"
+              git push origin refs/heads/main || true
+            fi
+            
+            # Cria a tag no Git e faz push para disparar o release na tag correta
+            git tag -f "$TAG_NAME" -m "$RELEASE_TITLE"
+            git push -f origin "$TAG_NAME"
+            
+          else
+            # Disparado por push de tag do Git (fluxo normal via terminal)
+            TAG_NAME="${{ github.ref_name }}"
+            
+            # Tenta obter a mensagem da tag anotada
+            TAG_MSG=$(git tag -l --format='%(contents:subject)' "$TAG_NAME")
+            if [ -z "$TAG_MSG" ]; then
+              RELEASE_TITLE="🚀 $TAG_NAME"
+            else
+              RELEASE_TITLE="$TAG_MSG"
+            fi
+            
+            VERSION_CLEAN="${TAG_NAME#v}"
+          fi
+          
+          # Verifica se a versão é estável (X.Y.Z) para marcar no env
+          if [[ "$VERSION_CLEAN" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            IS_RELEASE=true
+          else
+            IS_RELEASE=false
+          fi
+          
+          # Salva no GITHUB_ENV usando heredoc
+          echo "RELEASE_TAG=$TAG_NAME" >> $GITHUB_ENV
+          echo "NEW_VERSION=$VERSION_CLEAN" >> $GITHUB_ENV
+          echo "IS_RELEASE=$IS_RELEASE" >> $GITHUB_ENV
+          echo "RELEASE_TITLE<<EOF" >> $GITHUB_ENV
+          echo "$RELEASE_TITLE" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+          
+          echo "✅ Configurações do Release:"
+          echo "   Evento:           $EVENT_NAME"
+          echo "   Tag Utilizada:    $TAG_NAME"
+          echo "   Versão Limpa:     $VERSION_CLEAN"
+          echo "   Título do Release: $RELEASE_TITLE"
+          echo "   É Release Real?   $IS_RELEASE"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+
+      - name: Setup NDK
+        run: |
+          wget -q https://dl.google.com/android/repository/android-ndk-r26d-linux.zip
+          unzip -q android-ndk-r26d-linux.zip
+          echo "ANDROID_NDK_HOME=$(pwd)/android-ndk-r26d" >> $GITHUB_ENV
+
+      - name: Build and Patch WCA
+        run: |
+          export CC=$(find $ANDROID_NDK_HOME -name "aarch64-linux-android21-clang" | head -n 1)
+          cd src
+          FFMPEG_PATH="/data/data/net.dinglisch.android.taskerm/files/WCA/ffmpeg-wca-aarch64.bin"
+          FFMPEG_FILES=$(grep -rl 'exec\.LookPath("ffmpeg")\|exec\.Command("ffmpeg"\|exec\.CommandContext.*"ffmpeg"\|wcaFFmpegCmd\|wcaFFmpegBin' . --include="*.go" 2>/dev/null | grep -v "/vendor/" || true)
+          if [ -n "$FFMPEG_FILES" ]; then
+            echo "$FFMPEG_FILES" | while read -r FILE; do
+              DIR=$(dirname "$FILE")
+              PKG=$(grep '^package ' "$FILE" | head -1 | awk '{print $2}')
+              EXEC_FILE="$DIR/wca_ffmpeg_exec.go"
+              cat > "$EXEC_FILE" << GOEXEC
+          package $PKG
+          import ("context"; "os/exec")
+          const ( wcaLinker64 = "/system/bin/linker64"; wcaFFmpegBin = "$FFMPEG_PATH" )
+          func wcaFFmpegCmd(args ...string) *exec.Cmd { full := append([]string{wcaFFmpegBin, "ffmpeg"}, args...); return exec.Command(wcaLinker64, full...) }
+          func wcaFFmpegCmdCtx(ctx context.Context, args ...string) *exec.Cmd { full := append([]string{wcaFFmpegBin, "ffmpeg"}, args...); return exec.CommandContext(ctx, wcaLinker64, full...) }
+          GOEXEC
+              sed -i 's/exec\.LookPath("ffmpeg")/func() (string, error) { return wcaFFmpegBin, nil }()/g' "$FILE"
+              sed -i 's/exec\.Command("ffmpeg",/wcaFFmpegCmd(/g' "$FILE"
+              sed -i 's/exec\.Command("ffmpeg")/wcaFFmpegCmd()/g' "$FILE"
+              sed -i 's/exec\.CommandContext(\([^,]*\), "ffmpeg",/wcaFFmpegCmdCtx(\1,/g' "$FILE"
+            done
+          fi
+          
+          GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
+            CC="$CC" \
+            go build -trimpath -ldflags="-s -w" -o whatsapp-wca-aarch64.bin .
+          mv whatsapp-wca-aarch64.bin ../
+          
+
+      - name: Build ffmpeg Standalone
+        run: |
+          export CC=$(find $ANDROID_NDK_HOME -name "aarch64-linux-android21-clang" | head -n 1)
+          
+          # Garantir ferramentas necessárias: binutils (readelf) e dpkg
+          sudo apt-get install -y --no-install-recommends binutils dpkg zstd
+          
+          # Rodar o script python para obter o res.tar.zst e available_commands.txt do ffmpeg
+          python3 .github/scripts/build_ffmpeg_bundle.py
+          
+          # Clonar o repositório run-android-executable
+          git clone --depth 1 https://github.com/HunterXProgrammer/run-android-executable ffmpeg-builder
+          
+          # Copiar os assets gerados para o diretório clonado
+          cp res.tar.zst ffmpeg-builder/
+          cp available_commands.txt ffmpeg-builder/
+          
+          # Compilar o wrapper
+          cd ffmpeg-builder
+          GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
+            CC="$CC" \
+            go build -buildvcs=false -trimpath -ldflags="-s -w -buildid=" -o ffmpeg-wca-aarch64.bin .
+            
+          # Mover binário gerado para a raiz do repositório principal
+          mv ffmpeg-wca-aarch64.bin ../
+
+      - name: 📦 Empacotar cenas e projetos do Tasker (zip)
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+          MINIFICAR: ${{ inputs.minificar || 'yes' }}
+        run: |
+          python3 -c "import rjsmin, rcssmin" 2>/dev/null || pip install --quiet rjsmin rcssmin
+          python3 .github/scripts/build_tasker_bundle.py
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_TITLE }}
+          body: |
+            ### 🤖 WCA - WhatsApp WCA - ${{ env.NEW_VERSION }}
+            
+            ### 📂 Instalação (WhatsApp WCA)
+            Coloque o binário `whatsapp-wca-aarch64.bin` em: `/data/data/net.dinglisch.android.taskerm/files/WCA/`
+            
+            ### ⚙️ Executar no Tasker (Java Code)
+            ```java
+            Runtime rt = Runtime.getRuntime(); String[] cmd = new String[]{"/system/bin/sh","-c","cd /data/data/net.dinglisch.android.taskerm/files/WCA && nohup /system/bin/linker64 /data/data/net.dinglisch.android.taskerm/files/WCA/whatsapp-wca-aarch64.bin rest --port 3000 </dev/null >/dev/null 2>&1 &"}; rt.exec(cmd);
+            ```
+            
+            ### 🔍 Verificar API (Run Shell)
+            ```bash
+            sleep 0.2
+            pgrep -f whatsapp-wca-aarch64 >/dev/null && echo "wca running" || echo "wca not running"
+            ```
+            
+            ### 🛑 Parar API (Run Shell)
+            ```bash
+            pid=$(ps -e -o PID,ARGS | grep "whatsapp-wca-aarch64" | grep -v grep | awk '{print $1}') && [ -n "$pid" ] && kill -9 $pid || echo "Process terminated"
+            ```
+ 
+            ---
+ 
+            ### 🎥 WCA - FFmpeg Standalone - ${{ env.NEW_VERSION }}
+ 
+            ### 📂 Instalação (FFmpeg Standalone)
+            Coloque o binário `ffmpeg-wca-aarch64.bin` em: `/data/data/net.dinglisch.android.taskerm/files/WCA/`
+ 
+            ### ⚙️ Conversão de Áudio no Tasker (Java Code)
+ 
+            > **`inputFile`** → caminho completo do arquivo de áudio de entrada (ex: `/storage/emulated/0/Download/audio.mp3`)
+            > **`outputDir`** → pasta onde o arquivo `.opus` convertido será salvo
+ 
+            ```java
+            String inputFile = "path_input";
+            String outputDir = "path_output";
+            String baseName = inputFile.substring(inputFile.lastIndexOf("/") + 1).replaceAll("\\.[^.]*$", "");
+            String outputFile = outputDir + "/" + baseName + ".opus";
+ 
+            String quote = new String(new char[]{34});
+            String newline = new String(new char[]{10});
+ 
+            rt = Runtime.getRuntime();
+            rt.exec(new String[]{"/system/bin/sh", "-c", "mkdir -p " + outputDir}).waitFor();
+            rt.exec(new String[]{"/system/bin/sh", "-c", "rm -f " + outputDir + "/*.mp3 " + outputDir + "/*.wav " + outputDir + "/*.m4a " + outputDir + "/*.aac " + outputDir + "/*.ogg " + outputDir + "/*.flac " + outputDir + "/*.opus " + outputDir + "/*.amr"}).waitFor();
+ 
+            String ffmpegCmd = "/system/bin/linker64 /data/data/net.dinglisch.android.taskerm/files/WCA/ffmpeg-wca-aarch64.bin ffmpeg -y -i " + quote + inputFile + quote + " -c:a libopus -b:a 32k -ar 24000 -ac 1 -application audio -vbr off -compression_level 10 -frame_duration 60 -packet_loss 1 -threads auto " + quote + outputFile + quote + " 2>&1";
+ 
+            Process p = rt.exec(new String[]{"/system/bin/sh", "-c", ffmpegCmd});
+            p.waitFor();
+ 
+            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line);
+                sb.append(newline);
+            }
+            local1 = sb.toString();
+            ```
+          files: |
+            whatsapp-wca-aarch64.bin
+            ffmpeg-wca-aarch64.bin
+            task-project/*
+            WCA-Tasker-Projetos-*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
