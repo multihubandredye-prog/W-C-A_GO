@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -30,14 +29,6 @@ import (
 
 var reMention = regexp.MustCompile(`\B@\w+`)
 
-// errEventoDescartado marca a mensagem que nao tem tipo reconhecido: ela nao
-// vira webhook (antes chegava ao aplicativo como "Type": "Unknown").
-var errEventoDescartado = errors.New("mensagem sem tipo reconhecido")
-
-// unknownMessageType e' o retorno de getMessagePascalType quando nenhum campo
-// conhecido do protobuf esta preenchido. Nunca sai da API: vira descarte.
-const unknownMessageType = "Unknown"
-
 // Event types for webhook payload
 const (
 	EventTypeMessage         = "message"
@@ -46,11 +37,6 @@ const (
 	EventTypeMessageEdited   = "message.edited"
 	EventTypeMessagePollVote = "message.poll_vote"
 	EventTypeStatusResponseMessage = "status.response"
-	// Tipo próprio da mensagem apagada. Antes o aviso saía com
-	// "Type": "Unknown" (nenhum campo de conteúdo no corpo do protocolo), e o
-	// aplicativo tratava "Unknown" como aviso sem tipo. Agora o próprio tipo
-	// identifica o apagado, e "Unknown" deixa de existir no webhook.
-	MessageTypeRevoked = "RevokedMessage"
 )
 
 // WebhookEvent is the top-level structure for webhook payloads
@@ -100,11 +86,6 @@ func forwardMessageToWebhook(ctx context.Context, client *whatsmeow.Client, evt 
 	}
 	webhookEvent, err := createWebhookEvent(ctx, client, evt)
 	if err != nil {
-		// Descartado de proposito: nao e' falha de envio, entao nao entra no log
-		// de erro nem no contador de tentativas.
-		if errors.Is(err, errEventoDescartado) {
-			return nil
-		}
 		return err
 	}
 
@@ -142,10 +123,6 @@ func createWebhookEvent(ctx context.Context, client *whatsmeow.Client, evt *even
 	eventType, payload, err := buildEventPayload(ctx, client, evt)
 	if err != nil {
 		return nil, err
-	}
-	// Evento sem tipo reconhecido: nao vira webhook (ver errEventoDescartado).
-	if eventType == "" {
-		return nil, errEventoDescartado
 	}
 
 	webhookEvent.Event = eventType
@@ -198,7 +175,7 @@ func buildEventPayload(ctx context.Context, client *whatsmeow.Client, evt *event
 	// An unrecognised message means a field we do not handle yet. Log the field
 	// names present in the protobuf so the gap can be identified from the logs
 	// instead of guessing. Only runs in debug mode and only for Unknown.
-	if messageType == unknownMessageType && config.AppDebug {
+	if messageType == "Unknown" && config.AppDebug {
 		logrus.Warnf("[UNKNOWN_MESSAGE] id=%s msgFields=%v rawFields=%v retries=%d unavailableReq=%q",
 			evt.Info.ID,
 			populatedMessageFields(msg),
@@ -257,7 +234,6 @@ func buildEventPayload(ctx context.Context, client *whatsmeow.Client, evt *event
 
 		switch protocolType {
 		case "REVOKE":
-			payload["Type"] = MessageTypeRevoked
 			if key := protocolMessage.GetKey(); key != nil {
 				payload["RevokedMessageID"] = key.GetID()
 				payload["RevokedFromMe"] = key.GetFromMe()
@@ -327,15 +303,6 @@ func buildEventPayload(ctx context.Context, client *whatsmeow.Client, evt *event
 			}
 		}
 		return EventTypeMessagePollVote, payload, nil
-	}
-
-	// Mensagem sem tipo reconhecido: nao vai para o webhook. O consumidor
-	// recebia "Type": "Unknown" sem nada que desse para usar (na pratica,
-	// recibos de entrega/leitura, presenca e sincronizacao de grupo chegavam
-	// por aqui). Quem descarta e' a origem, nao o aplicativo.
-	if messageType == unknownMessageType {
-		logrus.Debugf("Skipping webhook for untyped message %s", evt.Info.ID)
-		return "", nil, errEventoDescartado
 	}
 
 	// Regular message - build body and media fields
@@ -459,11 +426,11 @@ func getMessagePascalType(msg *waE2E.Message) string {
 		// DocumentWithCaptionMessage (guarded by TestUnwrapKeepsRealDocuments).
 		// Type those by the content they carry instead of reporting "Unknown".
 		if dwc := msg.GetDocumentWithCaptionMessage(); dwc != nil && dwc.GetMessage() != nil {
-			if inner := getMessagePascalType(dwc.GetMessage()); inner != unknownMessageType {
+			if inner := getMessagePascalType(dwc.GetMessage()); inner != "Unknown" {
 				return inner
 			}
 		}
-		return unknownMessageType
+		return "Unknown"
 	}
 }
 
