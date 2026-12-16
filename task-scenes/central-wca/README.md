@@ -73,6 +73,13 @@ Se o arquivo de versão existir, mas estiver vazio ou inválido, a Central consu
   devolveu o mesmo `pendingRequest` que a cena lê ao reabrir. Os pedidos da coleção antiga não
   migram: ficam no servidor que saiu de uso. A troca é uma linha — `PREMIUM_VERCEL_BASE`.
 
+- A verificação nativa do projeto (task `006-API_REBOOT [wca]`, ação *Java Code To Run*, código 474)
+  usa **o mesmo servidor** que a cena: `https://wca-apk-api.vercel.app`. A ação escreve
+  `.mode-system.log` e `.sys_config.txt`, que são a fonte de licença do WCA — se ela apontar para o
+  host antigo, passa a reescrever os dois arquivos com o nome e o vencimento velhos do cache e a
+  Central volta a dizer *assinatura expirada* mesmo com o pedido aprovado no aplicativo
+  (reproduzido e corrigido em 16/12/2026, `entregas/verificar-premium.java`).
+
 - A verificação é feita diretamente pela cena, usando o telefone do dispositivo principal;
 - o resultado atualiza `.mode-system.log` e `.sys_config.txt`;
 - solicitações Premium pendentes permanecem individualizadas pelo `requestId`;

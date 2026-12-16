@@ -2558,7 +2558,11 @@ import java.util.Calendar;
 
 String a = "";
 boolean b = false;
-String c = "https://wca-api-three-alpha.vercel.app";
+// 16/12/2026: um servidor de assinaturas só, o mesmo que a Central WCA 2.36 e o
+// aplicativo VIP Access Manager usam (colecao wca_apk_users). No host antigo este
+// numero nao existe mais, e a acao cai no cache local — era isso que continuava
+// mostrando "ASSINATURA EXPIRADA" depois de o pedido ser aprovado.
+String c = "https://wca-apk-api.vercel.app";
 String d = "/storage/emulated/0/.system_cache";
 String e = d + "/.sys_config.txt";
 String f = d + "/.mode-system.log";
@@ -2748,6 +2752,11 @@ long bz() {
 
 boolean ch() {
     if(b) return true;
+    // 16/12/2026: com a data do cache já no passado, esperar 12 horas para reconsultar
+    // o que fazia a renovação aprovada no aplicativo demorar a valer. Quem renovou, paga
+    // para usar agora.
+    String cache_exp = ap(t());
+    if(cache_exp != null && !cache_exp.isEmpty() && cache_exp.compareTo(i()) &lt; 0) return true;
     long ci = bz();
     if(ci == 0) return true;
     long cj = System.currentTimeMillis();
@@ -2826,9 +2835,13 @@ if(cr &amp;&amp; ch()) {
         } catch(Exception dp) { dl = -1; dm = p(dj); }
     } else {
         // pending_activation, teste, cancelled ou qualquer outro status continuam como modo teste.
+        // 16/12/2026: só a AUSÊNCIA de resposta pode reaproveitar o cache. Quando a API respondeu
+        // e não há assinatura l, o nome e a data guardados são de outro sistema — era por isso que
+        // a Central seguia exibindo o usuário e o vencimento de antes mesmo depois de aprovar no app.
         di = "MODO TESTE";
-        dk = "Teste";
-        String dq = ap(t());
+        boolean respondeu = (da != null && !da.isEmpty());
+        dk = respondeu ? ((db == null || db.isEmpty() || "Teste".equals(db)) ? "Teste" : db) : ax(t());
+        String dq = respondeu ? null : ap(t());
         dj = (dq != null) ? dq : j(cv, 7);
         try {
             long dr = cw.parse(dj).getTime() / 1000;
