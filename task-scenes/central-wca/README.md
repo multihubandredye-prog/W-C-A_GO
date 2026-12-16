@@ -2,9 +2,9 @@
 
 Projeto: `001-CENTRAL_WHATS_CONNECT_API [wca]`
 
-Versão atual: **2.33**
+Versão atual: **2.34**
 
-Arquivo atual: `central-wca-2.33.html`
+Arquivo atual: `central-wca-2.34.html`
 
 A cena é um único arquivo HTML, com CSS e JavaScript inline, para uso no componente WebView das Scenes V2 do Tasker.
 
@@ -57,6 +57,9 @@ Se o arquivo de versão existir, mas estiver vazio ou inválido, a Central consu
 
 - Na tela inicial, um cartão **Pedido Premium pendente** mostra plano, valor e data e abre o gerenciamento ao tocar em **VER PEDIDO**. Ao voltar ou cancelar, retorna à tela inicial; quando aberto pelo menu, retorna ao menu. É exibido apenas quando há pendência para o número principal; o status é consultado ao identificar o número e a cada 60 segundos. Falhas de rede mantêm o último resumo confirmado durante a sessão;
 - Os textos da Central usam **pedido** para o fluxo Premium, sem alterar os campos, endpoints ou identificadores da API;
+- A renovação **não** depende de existir conexão salva: com a assinatura vencida a caixa de Premium da tela, o item do menu e o botão do alerta de expiração continuam aparecendo, e o modal de pedido abre com o número editável. Ele parte do número digitado na aba **Instalação** e, se não houver nenhum, pede que a pessoa escreva o número do WhatsApp que recebe o Premium; é o número que identifica o plano, não a conexão. Antes, `updatePremiumMenuAvailability()`, `setWelcome()` e `openBuyModal()` exigiam `hasPrincipalConnection()`, então com a licença vencida e o `devices.json` vazio (reinstalação, cache limpo, API fora) a tela não oferecia nenhuma saída — 16/12, 09:27;
+- Com a assinatura vencida o botão da tela passa a dizer **RENOVAR PREMIUM** (era sempre **ATIVAR PREMIUM**), o alerta vermelho traz **RENOVAR** e o aviso do campo de número diz que a instalação volta depois de renovar;
+- Bloqueio de licença atinge o **uso** (instalar, enviar, habilitar WCA), nunca o caminho de volta para dentro do WCA;
 
 - A verificação é feita diretamente pela cena, usando o telefone do dispositivo principal;
 - o resultado atualiza `.mode-system.log` e `.sys_config.txt`;
@@ -236,11 +239,13 @@ Os comandos de sistema continuam sendo encaminhados à tarefa `005-CONFIGURAR_SI
 ## Atualização no Tasker
 
 1. Abra a cena `001-CENTRAL_WHATS_CONNECT_API` no editor;
-2. substitua o conteúdo do WebView pelo HTML integral de `central-wca-2.3.html`;
+2. substitua o conteúdo do WebView pelo HTML integral de `central-wca-2.34.html`;
 3. confirme que **Allow Phone Access** continua habilitado;
 4. valide abertura, modais, dispositivos, gravação do `.env` e reinício.
 
 ## Política de arquivos
+
+A pasta guarda só as **três últimas versões** de cada cena. A numeração é histórica: o pacote `build_tasker_bundle.py` escolhe a maior versão por pasta e grava o arquivo **sem versão** (`central-wca-2.34.html` → `central-wca.html`), então as anteriores não servem a nada além de ocupar espaço no repositório e no download.
 
 
 O menu **Baixar cenas** pede confirmação antes de iniciar e, após confirmar, baixa o ZIP completo da release mais recente que o contém, valida e substitui apenas as cenas em `web-view/task-scenes/`. As mídias dentro do ZIP não são extraídas nem substituídas. Essa ação não reinstala o XML nem baixa binários. Em caso de falha, permite tentar novamente; arquivos já substituídos não são revertidos automaticamente.

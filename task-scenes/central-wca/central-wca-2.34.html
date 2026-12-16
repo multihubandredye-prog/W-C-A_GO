@@ -476,6 +476,20 @@ body {
     animation: fadeUp .32s ease both;
 }
 
+/* Informações do aparelho no canto superior esquerdo da tela. */
+body.device-matrix-visible { padding-top:max(2rem,var(--device-matrix-reserve,12rem)); }
+.device-matrix { position:absolute; top:max(10px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); z-index:2; width:max-content; max-width:min(72vw,290px); color:var(--text-main); text-align:left; font-family:ui-monospace,Consolas,monospace; pointer-events:none; }
+.device-matrix-grid { display:flex; flex-direction:column; gap:3px; }
+.device-matrix-heading { margin:0 0 3px; color:var(--accent); font-size:.65rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
+.device-matrix-heading.storage-heading { margin-top:8px; }
+.device-matrix-grid div { min-width:0; display:flex; flex-wrap:wrap; gap:3px 5px; align-items:baseline; font-size:.66rem; line-height:1.35; }
+.device-matrix-grid span { color:#65aeb8; white-space:nowrap; }
+.device-matrix-grid span::before { content:'› '; color:var(--accent); }
+.device-matrix-grid span::after { content:':'; }
+.device-matrix-grid strong { min-width:0; color:#d4f3d8; font-weight:500; overflow-wrap:anywhere; }
+#matrixStatus { display:block; margin-top:5px; color:var(--text-dim); font-size:.62rem; }
+#matrixStatus:empty { display:none; }
+
 .input-group { width: 100%; margin-bottom: .75rem; }
 
 .field-label {
@@ -912,6 +926,22 @@ textarea:focus {
     color: var(--text-dim);
     line-height: 1.35;
 }
+.server-alert-renew {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: .7rem;
+    border: 1px solid rgba(255,209,102,0.55);
+    background: rgba(255,209,102,0.12);
+    color: #ffd166;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .4px;
+    white-space: nowrap;
+}
+.server-alert-renew:active { transform: scale(.97); }
 
 #deviceList {
     max-height: 17rem;
@@ -3246,6 +3276,19 @@ input.first-install-attention {
 .dev-status { font-size: 0.7rem; color: var(--text-dim); margin-top: 8px; min-height: 1em; }
 .dev-status-erro { color: var(--error) !important; }
 .dev-wrap { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; text-align: left; margin-top: 10px; border: 1px solid rgba(15,80,122,0.4); border-radius: 0.9rem; padding: 10px; display: flex; flex-direction: column; gap: 12px; }
+/* A caixa postal fica destacada antes das opções técnicas da API. */
+#devSettingsModal .ac-entry{padding:14px;border:1px solid rgba(54,166,187,.45);border-radius:14px;background:linear-gradient(145deg,rgba(11,48,59,.82),rgba(6,20,29,.95));text-align:left}
+#devSettingsModal .ac-entry-heading{display:flex;align-items:center;gap:10px;color:var(--text-main)}
+#devSettingsModal .ac-entry-heading>div{display:flex;flex-direction:column;gap:3px}
+#devSettingsModal .ac-entry-heading strong{font-size:.91rem}
+#devSettingsModal .ac-entry-heading span:not(.ac-entry-icon){font-size:.7rem;color:var(--text-muted)}
+#devSettingsModal .ac-entry-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:12px;color:var(--accent);background:rgba(181,251,42,.1)}
+#devSettingsModal .ac-entry p{margin:10px 0 13px;color:var(--text-muted);font-size:.75rem;line-height:1.45}
+#devSettingsModal .ac-entry-button{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px;padding:10px 12px;border:1px solid #38c5d8;border-radius:11px;background:linear-gradient(115deg,#0f7186,#0b5368);color:#fff;font:inherit;font-size:.72rem;font-weight:800;letter-spacing:.035em;text-align:center;cursor:pointer;box-shadow:0 3px 15px rgba(12,170,192,.2);animation:acEntryPulse 2.8s ease-in-out infinite;transition:transform .15s,filter .15s}
+#devSettingsModal .ac-entry-button:active{transform:scale(.98);filter:brightness(1.15)}
+#devSettingsModal .ac-entry-button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@keyframes acEntryPulse{0%,100%{box-shadow:0 3px 15px rgba(12,170,192,.2)}50%{box-shadow:0 3px 20px rgba(28,211,224,.52)}}
+@media(prefers-reduced-motion:reduce){#devSettingsModal .ac-entry-button{animation:none}}
 .dev-group-title { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; color: var(--accent); text-transform: uppercase; text-align: left; }
 .dev-row { background: rgba(0,0,0,0.22); border: 1px solid rgba(15,80,122,0.35); border-radius: 0.8rem; padding: 10px; }
 .dev-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -3369,7 +3412,7 @@ input.first-install-attention {
 #autoCallModal .ac-footer{flex:0 0 auto;padding:10px 14px 12px;background:#091922;}
 #autoCallModal .ac-heading{gap:8px;align-items:center;line-height:1.3;}
 #autoCallModal .ac-heading span{text-align:right;}
-#autoCallModal .ac-input{min-width:0;width:100%;font-size:.83rem;}
+#autoCallModal .ac-input{min-width:0;width:100%;padding:10px 12px;text-align:left;font-size:.83rem;}
 #autoCallModal .ac-modes{grid-template-columns:repeat(3,minmax(0,1fr));}
 #autoCallModal .ac-modes button{min-width:0;min-height:58px;white-space:normal;line-height:1.15;}
 #autoCallModal .ac-schedule{align-items:center;gap:12px;margin:4px 0 8px;padding:10px;background:rgba(0,0,0,.15);border-radius:10px;}
@@ -3386,12 +3429,10 @@ input.first-install-attention {
 @media(prefers-reduced-motion:reduce){#autoCallModal .ac-modal{animation:none;}}
 
 
-/* Mesmo azul, verde e fundo dos demais modais. O giro usa transform para
-   funcionar também em WebViews que não animam propriedades CSS registradas. */
-#autoCallModal .ac-frame{position:relative;isolation:isolate;width:100%;max-width:470px;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);padding:2px;overflow:hidden;border-radius:20px;background:#0F507A;animation:modalIn .32s cubic-bezier(.22,1,.36,1) both;box-shadow:var(--shadow-soft);}
-#autoCallModal .ac-frame::before{content:'';position:absolute;z-index:0;inset:-120%;background:conic-gradient(transparent 0deg,var(--primary) 50deg,var(--accent) 110deg,transparent 170deg,transparent 360deg);animation:acBorderTurn 5s linear infinite;pointer-events:none;}
+/* O modal usa diretamente main-container, a mesma estrutura da tela principal. */
+#autoCallModal .ac-frame{width:100%;max-width:470px;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);padding:0;margin:0;overflow:visible;box-shadow:var(--shadow-soft);}
 @keyframes acBorderTurn{to{transform:rotate(360deg)}}
-#autoCallModal .ac-modal{position:relative;z-index:1;width:100%;max-width:none;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);border:0;border-radius:18px;background:#070F18;animation:none;box-shadow:none;}
+#autoCallModal .ac-modal{position:relative;z-index:1;width:100%;max-width:none;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);border:0;border-radius:var(--radius-lg);background:var(--bg-card);animation:none;box-shadow:none;}
 #autoCallModal .ac-footer{background:#070F18}#autoCallModal .ac-card{background:var(--bg-card-2);border-color:rgba(15,80,122,.6)}
 #autoCallModal .ac-device-card{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border-color:rgba(15,80,122,.7);background:#07101a;}
 #autoCallModal .ac-avatar{position:relative;width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#102838;color:var(--primary);font-weight:700;font-size:1rem;border:1px solid rgba(15,157,203,.45);}
@@ -3401,7 +3442,6 @@ input.first-install-attention {
 #autoCallModal .ac-device-role{font-size:.68rem;color:var(--text-muted);}
 #autoCallModal .ac-device-check{font-size:1.05rem;color:var(--accent);visibility:hidden;}
 #autoCallModal .ac-device-card.active .ac-device-check{visibility:visible;}
-@media(prefers-reduced-motion:reduce){#autoCallModal .ac-frame,#autoCallModal .ac-frame::before{animation:none;}}
 
 
 #autoCallModal .ac-selected{display:grid;gap:6px;margin-top:10px;}
@@ -3410,20 +3450,30 @@ input.first-install-attention {
 #autoCallModal .ac-show-selected{width:100%;margin-top:8px;min-height:40px;border:1px solid rgba(15,157,203,.45);border-radius:9px;background:#0b1825;color:var(--text-main);font-weight:600;}
 #autoCallModal .ac-show-selected[hidden]{display:none;}
 .ac-selected-overlay{z-index:10600;padding:10px;}
-.ac-selected-frame{width:100%;max-width:470px;height:min(90vh,760px);height:min(90dvh,760px);padding:2px;position:relative;isolation:isolate;overflow:hidden;border-radius:20px;background:var(--border);}
-.ac-selected-frame::before{content:'';position:absolute;inset:-120%;background:conic-gradient(transparent 0deg,var(--primary) 50deg,var(--accent) 110deg,transparent 170deg,transparent 360deg);animation:acBorderTurn 5s linear infinite;pointer-events:none;}
-.ac-selected-panel{position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;background:#070F18;border-radius:18px;color:var(--text-main);}
+.ac-selected-frame{width:100%;max-width:470px;height:min(90vh,760px);height:min(90dvh,760px);padding:0;margin:0;overflow:visible;}
+.ac-selected-panel{position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;background:var(--bg-card);border-radius:var(--radius-lg);color:var(--text-main);}
 .ac-selected-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px;border-bottom:1px solid rgba(255,255,255,.08);}
 .ac-selected-head strong,.ac-selected-head small{display:block}.ac-selected-head small{font-size:.72rem;color:var(--text-muted);margin-top:4px}.ac-selected-head button{background:none;border:0;color:var(--text-main);font-size:26px;}
 .ac-selected-tools{padding:12px 15px;display:grid;gap:12px}.ac-selected-tools input[type=search]{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--border);border-radius:9px;background:var(--bg-card-2);color:var(--text-main);}.ac-selected-tools label{font-size:.8rem;display:flex;align-items:center;gap:8px}.ac-selected-tools input[type=checkbox],.ac-selected-row input{accent-color:var(--accent);width:18px;height:18px;flex:none;}
 .ac-selected-list{flex:1;min-height:0;overflow-y:auto;padding:0 15px;}.ac-selected-row{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.07);}.ac-selected-row span{min-width:0;overflow-wrap:anywhere;}.ac-selected-empty{color:var(--text-muted);padding:18px 4px;font-size:.8rem;}
 .ac-selected-footer{padding:14px;display:grid;gap:9px;border-top:1px solid rgba(255,255,255,.08)}.ac-selected-footer button{min-height:43px;border:0;border-radius:9px;color:white;background:#176775;font-weight:700;}.ac-selected-footer button:disabled{opacity:.4}.ac-selected-footer #acSelectedDone{background:transparent;border:1px solid var(--border)}.ac-selected-footer small{color:var(--text-muted);font-size:.7rem;text-align:center;}
-@media(prefers-reduced-motion:reduce){.ac-selected-frame::before{animation:none;}}
 
 
+#autoCallModal .ac-delay-row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap} #autoCallModal .ac-delay-row .ac-label{margin:0} #autoCallModal .ac-delay-help{position:relative} #autoCallModal .ac-delay-help summary{display:grid;place-items:center;list-style:none;width:24px;height:24px;border:1px solid rgba(15,157,203,.65);border-radius:50%;color:#8fdbea;cursor:pointer;font-weight:700;font-size:.8rem} #autoCallModal .ac-delay-help summary::-webkit-details-marker{display:none} #autoCallModal .ac-delay-help p{position:relative;margin:8px 0 0;padding:10px;border:1px solid rgba(15,157,203,.35);border-radius:10px;background:#0b1b28;color:#d4e9ef;font-size:.76rem;line-height:1.45} #autoCallModal select.ac-input{background-color:#07101a;color:var(--text-main)}
+#autoCallModal .ac-delay-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 12px;background:#07101a;color:var(--text-main);border:1px solid rgba(15,157,203,.4);border-radius:11px;text-align:left;font-size:.83rem;font-weight:600} #autoCallModal .ac-delay-toggle-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(15,157,203,.12);color:var(--primary)} #autoCallModal #acDelayValue{flex:1} #autoCallModal .ac-delay-chevron{width:8px;height:8px;border-right:2px solid #8dc9d7;border-bottom:2px solid #8dc9d7;transform:rotate(45deg);margin:0 4px 4px;transition:transform .2s} #autoCallModal .ac-delay-toggle[aria-expanded="true"] .ac-delay-chevron{transform:rotate(225deg);margin-bottom:0} #autoCallModal .ac-delay-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:10px;margin-top:8px;border:1px solid rgba(15,80,122,.6);border-radius:11px;background:#07101a} #autoCallModal .ac-delay-options[hidden]{display:none} #autoCallModal .ac-delay-option{min-width:0;min-height:39px;padding:7px 2px;background:#101e29;border:1px solid rgba(63,142,154,.3);border-radius:9px;color:#c4dbe2;font-size:.75rem;font-weight:600} #autoCallModal .ac-delay-option[aria-pressed="true"]{background:rgba(15,157,203,.16);border-color:#31c4db;color:#ddfaff;box-shadow:inset 0 0 0 1px rgba(49,196,219,.2)} #autoCallModal .ac-delay-immediate{grid-column:1/-1} #autoCallModal .ac-delay-toggle:focus-visible,#autoCallModal .ac-delay-option:focus-visible{outline:2px solid #a7e848;outline-offset:2px} @media(max-width:340px){#autoCallModal .ac-delay-options{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #autoCallModal .ac-legacy{padding:11px;margin-top:12px;border:1px solid #b79232;border-radius:10px;background:rgba(183,146,50,.1);color:var(--text-main);font-size:.75rem;line-height:1.4;}
 #autoCallModal .ac-legacy[hidden]{display:none}#autoCallModal .ac-legacy div{display:flex;gap:6px;margin-top:9px}#autoCallModal .ac-legacy button{flex:1;padding:9px 5px;border:1px solid var(--border);border-radius:8px;background:var(--bg-card-2);color:var(--text-main);font-size:.7rem}
 
+
+
+/* Progresso indeterminado: não depende de fonte, SVG ou recurso externo. */
+.restart-wait { display:none; position:fixed; inset:0; z-index:2147483640; background:rgba(0,0,0,.84); align-items:center; justify-content:center; padding:20px; }
+.restart-wait.is-visible { display:flex; }
+.restart-wait-card { width:min(100%,320px); border:1px solid rgba(76,202,218,.55); border-radius:20px; background:#091922; box-shadow:0 12px 45px rgba(0,0,0,.5); padding:28px 22px; text-align:center; color:#f3fbff; }
+.restart-wait-card strong { font-size:1.12rem; }
+.restart-wait-card p { margin:10px 0 0; color:#a9c7d2; font-size:.9rem; }
+.restart-wait-spinner { width:44px; height:44px; margin:0 auto 20px; border:4px solid rgba(110,218,219,.2); border-top-color:#a7e848; border-right-color:#28c7d6; border-radius:50%; animation:restartWaitSpin .85s linear infinite; }
+@keyframes restartWaitSpin { to { transform:rotate(360deg); } }
 </style>
 
 
@@ -3630,15 +3680,21 @@ input.first-install-attention {
     </div>
 
     <div id="autoCallModal" class="modal-overlay" aria-hidden="true">
-      <div class="ac-frame"><div class="ac-modal">
-        <header class="ac-head"><div class="ac-symbol"><i class="fa-solid fa-phone-volume"></i></div><div><strong>Atendimento automático</strong><small>Chamadas individuais de áudio</small></div><button type="button" id="acClose" aria-label="Voltar">×</button></header>
+      <div class="main-container ac-frame"><div class="ac-modal">
+        <header class="ac-head"><div class="ac-symbol"><i class="fa-solid fa-phone-volume"></i></div><div><strong>Caixa postal</strong><small>Resposta para chamadas individuais de áudio</small></div><button type="button" id="acClose" aria-label="Voltar">×</button></header>
         <div class="ac-scroll">
           <section class="ac-card"><div class="ac-heading">Status <span>Atender chamadas</span></div>
             <div class="dev-toggle ac-toggle" data-key="auto_answer_call"><button type="button" class="dev-opt" data-val="true">ATIVADO</button><button type="button" class="dev-opt active" data-val="false">DESATIVADO</button></div>
-            <label class="ac-label" for="devInAutoAnswerAudio">Áudio MP3</label><input type="text" id="devInAutoAnswerAudio" class="dev-input ac-input" placeholder="/storage/emulated/0/Download/aviso.mp3" disabled><small class="ac-hint">Ao salvar, será criada uma cópia privada como auto-call.mp3.</small>
+            <label class="ac-label" for="devInAutoAnswerAudio">Arquivo de áudio</label><input type="text" id="devInAutoAnswerAudio" class="dev-input ac-input" placeholder="/storage/emulated/0/Download/aviso.mp3" disabled><small class="ac-hint">MP3, OPUS, OGG, WAV, M4A, AAC ou FLAC (até 20 MB).</small>
           </section>
           <div id="acRules" style="display:none">
             <section class="ac-card"><div class="ac-heading">WhatsApp <span>Escolha a conta</span></div><p class="ac-hint">Cada WhatsApp tem regras independentes.</p><select id="acDevice" hidden><option value="">Selecione o WhatsApp</option></select><div id="acDeviceCards" class="ac-device-list"></div><button type="button" id="acRefresh" class="ac-outline">Atualizar WhatsApps</button></section>
+            <section class="ac-card"><div class="ac-heading">Tempo para atender <span>Por WhatsApp</span></div>
+              <div class="ac-delay-row"><span class="ac-label" id="acDelayLabel">Aguardar antes de atender</span><details class="ac-delay-help"><summary aria-label="O que é o tempo para atender?">?</summary><p>Define quanto tempo a caixa postal espera antes de atender uma chamada elegível. Se a pessoa desligar antes, a chamada não será atendida. O áudio começa após o atendimento.</p></details></div>
+              <select id="acDelay" hidden tabindex="-1" aria-hidden="true"><option value="0">Sem espera</option><option value="1">1 segundo</option><option value="2">2 segundos</option><option value="3">3 segundos</option><option value="4">4 segundos</option><option value="5">5 segundos</option><option value="6">6 segundos</option><option value="7">7 segundos</option><option value="8">8 segundos</option><option value="9">9 segundos</option><option value="10">10 segundos</option></select>
+              <button type="button" id="acDelayToggle" class="ac-delay-toggle" aria-labelledby="acDelayLabel acDelayValue" aria-expanded="false" aria-controls="acDelayOptions"><span class="ac-delay-toggle-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span><span id="acDelayValue">Sem espera</span><span class="ac-delay-chevron" aria-hidden="true"></span></button>
+              <div id="acDelayOptions" class="ac-delay-options" role="group" aria-label="Escolha o tempo para atender" hidden><button type="button" class="ac-delay-option ac-delay-immediate" aria-pressed="true" data-delay="0">Sem espera</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="1">1 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="2">2 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="3">3 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="4">4 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="5">5 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="6">6 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="7">7 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="8">8 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="9">9 s</button><button type="button" class="ac-delay-option" aria-pressed="false" data-delay="10">10 s</button></div>
+            </section>
             <section class="ac-card"><div class="ac-heading">Quem atender <span>Selecione uma opção</span></div><select id="acMode" hidden><option value="all">Todos os usuários</option><option value="allow">Somente selecionados</option><option value="ignore">Ignorar selecionados</option></select><div class="ac-modes" id="acModeCards"><button type="button" data-mode="all"><i class="fa-solid fa-users"></i><span>Todos</span></button><button type="button" data-mode="allow"><i class="fa-solid fa-user-check"></i><span>Permitidos</span></button><button type="button" data-mode="ignore"><i class="fa-solid fa-user-slash"></i><span>Ignorados</span></button></div>
             <div id="acLegacyNotice" class="ac-legacy" hidden><span id="acLegacyText"></span><div><button type="button" id="acLegacyAllow">Mover para permitidos</button><button type="button" id="acLegacyIgnore">Mover para ignorados</button></div></div><p id="acModeExplanation" class="ac-hint"></p><div id="acContactsBlock"><label class="ac-label" for="acSearch">Contatos individuais</label><input id="acSearch" class="dev-input ac-input" placeholder="Pesquisar nome ou número"><div id="acContacts" class="ac-contacts"></div><label class="ac-label" for="acManual">Adicionar número manualmente</label><div class="ac-manual"><input id="acManual" class="dev-input ac-input" inputmode="tel" placeholder="Código do país + número"><button type="button" id="acAdd">Adicionar</button></div><div id="acSelected" class="ac-selected"></div><button type="button" id="acShowSelected" class="ac-show-selected" hidden>Exibir todos</button></div></section>
             <section class="ac-card"><div class="ac-heading">Horário <span>Opcional</span></div><label class="ac-schedule"><span>Ativar programação</span><input id="acSchedule" type="checkbox"></label><div id="acHours"><div id="acDays" class="ac-days"></div><div class="ac-times"><label>Início <input id="acStart" type="time" value="08:00"></label><label>Fim <input id="acEnd" type="time" value="18:00"></label></div><input id="acTimezone" type="hidden"><small class="ac-hint">Fora do período, a chamada toca normalmente. Se passar da meia-noite, conta o dia de início.</small></div></section>
@@ -3649,11 +3705,11 @@ input.first-install-attention {
       </div></div>
     </div>
     <div id="acSelectedModal" class="modal-overlay ac-selected-overlay" aria-hidden="true">
-      <div class="ac-selected-frame"><div class="ac-selected-panel" role="dialog" aria-modal="true" aria-labelledby="acSelectedTitle">
+      <div class="main-container ac-selected-frame"><div class="ac-selected-panel" role="dialog" aria-modal="true" aria-labelledby="acSelectedTitle">
         <header class="ac-selected-head"><div><strong id="acSelectedTitle">Contatos selecionados</strong><small id="acSelectedCount"></small></div><button id="acSelectedClose" type="button" aria-label="Fechar">×</button></header>
         <div class="ac-selected-tools"><input id="acSelectedSearch" type="search" placeholder="Pesquisar nome ou número" aria-label="Pesquisar selecionados"><label><input id="acSelectAll" type="checkbox"> Marcar exibidos</label></div>
         <div id="acSelectedList" class="ac-selected-list"></div>
-        <footer class="ac-selected-footer"><button type="button" id="acRemoveChecked" disabled>Remover selecionados</button><button type="button" id="acSelectedDone">Concluir</button><small>Para aplicar as alterações, salve o atendimento automático.</small></footer>
+        <footer class="ac-selected-footer"><button type="button" id="acRemoveChecked" disabled>Remover selecionados</button><button type="button" id="acSelectedDone">Concluir</button><small>Para aplicar as alterações, salve a caixa postal.</small></footer>
       </div></div>
     </div>
     <div id="devSettingsModal" class="modal-overlay" aria-hidden="true">
@@ -3662,6 +3718,11 @@ input.first-install-attention {
             <h3 class="modal-title default-title">CONFIGURAÇÕES DA API</h3>
             <div class="dev-status" id="devStatus"></div>
             <div class="dev-wrap">
+                <section class="ac-entry" aria-labelledby="acEntryTitle">
+                    <div class="ac-entry-heading"><span class="ac-entry-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-4-2-2 2a14 14 0 0 1-8-8l2-2-2-4z"/><path d="M15 3a6 6 0 0 1 6 6M15 6a3 3 0 0 1 3 3"/></svg></span><div><strong id="acEntryTitle">Caixa postal</strong><span>Chamadas de áudio</span></div></div>
+                    <p>Configure o áudio, os contatos e os horários de atendimento.</p>
+                    <button type="button" id="acOpen" class="ac-open ac-entry-button"><span>GERENCIAR CAIXA POSTAL</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+                </section>
                 <div class="dev-group-title">Aplicação</div>
                 <div class="dev-section-body" id="devSection0">
                 <div class="dev-row">
@@ -3710,14 +3771,6 @@ input.first-install-attention {
                         <button type="button" class="dev-opt" data-val="true">ATIVADO</button>
                         <button type="button" class="dev-opt active" data-val="false">DESATIVADO</button>
                     </div>
-                </div>
-                <div class="dev-row">
-                    <div class="dev-label-row">
-                        <span class="dev-key">Atender chamadas de áudio automaticamente</span>
-                        <button type="button" class="dev-help-btn" aria-label="O que faz?"><i class="fa-solid fa-circle-question"></i></button>
-                    </div>
-                    <div class="dev-help">Configure atendimento, áudio, contatos e horários na janela dedicada.</div>
-                    <button type="button" id="acOpen" class="dev-input ac-open"><i class="fa-solid fa-sliders"></i> EXIBIR OPÇÕES</button>
                 </div>
                 </div>
                 <div class="dev-group-title">Recebimento de mídias</div>
@@ -3987,6 +4040,14 @@ input.first-install-attention {
     </div>
 
     <div id="uninstallOverlay" aria-hidden="true"></div>
+
+    <div id="restartWait" class="restart-wait" role="status" aria-live="polite" aria-hidden="true">
+        <div class="restart-wait-card">
+            <div class="restart-wait-spinner" aria-hidden="true"></div>
+            <strong>Reiniciando a API</strong>
+            <p>Aguarde enquanto o WCA reinicia.</p>
+        </div>
+    </div>
 
     <div id="confirmRestartModal" class="modal-overlay" aria-hidden="true">
         <div class="modal-content">
@@ -4417,6 +4478,23 @@ input.first-install-attention {
         <span class="wca-status-text">API ONLINE<br><span id="whatsappStatusText" class="wca-whatsapp-status">WHATSAPP: VERIFICANDO</span></span>
     </div>
 
+                <section id="deviceMatrix" class="device-matrix" aria-label="Informações deste aparelho" aria-live="polite">
+                    <div class="device-matrix-grid">
+                        <h3 class="device-matrix-heading">Informações</h3>
+                        <div><span>marca</span><strong id="matrixBrand">—</strong></div>
+                        <div><span>modelo</span><strong id="matrixModel">—</strong></div>
+                        <div><span>android</span><strong id="matrixAndroid">—</strong></div>
+                        <div><span>arquitetura</span><strong id="matrixAbi">—</strong></div>
+                        <div><span>núcleos</span><strong id="matrixCores">—</strong></div>
+                        <h3 class="device-matrix-heading storage-heading">Armazenamento</h3>
+                        <div><span>total</span><strong id="matrixTotal">—</strong></div>
+                        <div><span>usado</span><strong id="matrixUsed">—</strong></div>
+                        <div><span>livre</span><strong id="matrixFree">—</strong></div>
+                        <div><span>uso</span><strong id="matrixPercent">—</strong></div>
+                    </div>
+                    <small id="matrixStatus">Lendo informações…</small>
+                </section>
+
     <div class="content-wrapper">
         <div class="user-name-wrapper">
             <div class="profile-photo-wrap d-none" id="profilePhotoWrap">
@@ -4437,6 +4515,9 @@ input.first-install-attention {
                 <strong>Servidor indisponível</strong>
                 <span id="serverAlertText">Não foi possível conectar à API. Verifique se ela está ativa...</span>
             </div>
+            <button id="btnRenewFromAlert" class="server-alert-renew d-none" type="button">
+                <i class="fa-solid fa-crown"></i> RENOVAR
+            </button>
         </div>
 
         <div id="reactivateWcaContainer" class="reactivate-wca-container d-none">
@@ -5337,16 +5418,27 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
       } catch(e){if(seq===acDevicesGeneration)acStatus('Não foi possível carregar os WhatsApps.');}
     }
     function acDeviceHighlight(){const current=acEl('acDevice').value;document.querySelectorAll('#acDeviceCards button').forEach(function(b){const active=b.dataset.id===current;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});}
-    async function acLoad(){const id=acEl('acDevice').value,seq=++acGeneration;acLoaded='';acSeparateLists=false;acAllow=new Set();acIgnore=new Set();acUnclassified=new Set();acNumbers=new Set();acContacts=[];acRender();if(!id){acStatus('Selecione um WhatsApp.');return;}acStatus('Carregando regras…');try{const p=await acRequest('/call/auto-policy',id);if(seq!==acGeneration)return;if(p.lists_version!==1){acStatus('Atualize a API para usar listas separadas de permitidos e ignorados. As regras antigas não foram alteradas.');return;}acSeparateLists=true;acEl('acMode').value=p.mode||'all';acAllow=new Set(p.allowed_numbers||[]);acIgnore=new Set(p.ignored_numbers||[]);acUnclassified=new Set(p.unclassified_numbers||[]);acNumbers=acEl('acMode').value==='allow'?acAllow:acEl('acMode').value==='ignore'?acIgnore:new Set();acEl('acSchedule').checked=!!p.schedule_enabled;acEl('acStart').value=p.start||'08:00';acEl('acEnd').value=p.end||'18:00';acEl('acTimezone').value=p.timezone||(Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo');document.querySelectorAll('#acDays input').forEach(function(x){x.checked=(p.days||[]).includes(Number(x.value));});acLoaded=id;acRender();try{const c=await acRequest('/call/auto-contacts',id);if(seq!==acGeneration)return;acContacts=(Array.isArray(c)?c:[]).slice().sort(function(a,b){const an=String(a.name||'').trim(),bn=String(b.name||'').trim();if(!!an!==!!bn)return an?-1:1;return (an||a.number).localeCompare(bn||b.number,'pt-BR');});acRender();acStatus('Regras e contatos carregados.');}catch(e){if(seq===acGeneration)acStatus('Regras carregadas; contatos indisponíveis. Adicione números manualmente.');}}catch(e){if(seq===acGeneration)acStatus('Não foi possível carregar as regras.');}}
-    async function acSave(){const id=acEl('acDevice').value;if(!id || id!==acLoaded)throw new Error('Selecione um WhatsApp e aguarde carregar as regras.');if(!acSeparateLists)throw new Error('Atualize a API para usar listas separadas.');const mode=acEl('acMode').value;const p={lists_version:1,allowed_numbers:Array.from(acAllow),ignored_numbers:Array.from(acIgnore),unclassified_numbers:Array.from(acUnclassified),mode:mode,numbers:mode==='all'?[]:Array.from(acNumbers),schedule_enabled:acEl('acSchedule').checked,days:Array.from(document.querySelectorAll('#acDays input:checked')).map(function(x){return Number(x.value);}),start:acEl('acStart').value,end:acEl('acEnd').value,timezone:acEl('acTimezone').value.trim()};await acRequest('/call/auto-policy',id,'PUT',p);}
-    function acOpen(){if(devEnvReadFailed){const st=document.getElementById('devStatus');if(st){st.textContent='Não foi possível ler o .env. Corrija a leitura antes de configurar.';st.classList.add('dev-status-erro');}return;} acLoaded='';acSeparateLists=false;acAllow=new Set();acIgnore=new Set();acUnclassified=new Set();acNumbers=new Set();acContacts=[];acEl('acDevice').value='';acEl('acMode').value='all';acEl('acSchedule').checked=false;acRender();closeModal('devSettingsModal');openModal('autoCallModal');devAtualizarAutoAnswer();if(devGetToggle('auto_answer_call')==='true')acDevices();}
+    function acDelaySync(){
+      const value=acEl('acDelay').value, n=Number(value);
+      acEl('acDelayValue').textContent=n===0?'Sem espera':n+(n===1?' segundo':' segundos');
+      document.querySelectorAll('#acDelayOptions [data-delay]').forEach(function(btn){btn.setAttribute('aria-pressed',String(btn.dataset.delay===value));});
+    }
+    function acDelayClose(){acEl('acDelayOptions').hidden=true;acEl('acDelayToggle').setAttribute('aria-expanded','false');}
+    function acDelayInit(){
+      acDelaySync();
+      acEl('acDelayToggle').addEventListener('click',function(){const opening=acEl('acDelayOptions').hidden;acEl('acDelayOptions').hidden=!opening;this.setAttribute('aria-expanded',String(opening));});
+      acEl('acDelayOptions').addEventListener('click',function(event){const btn=event.target.closest('[data-delay]');if(!btn||!this.contains(btn))return;acEl('acDelay').value=btn.dataset.delay;acDelaySync();acDelayClose();acEl('acDelayToggle').focus();});
+    }
+    async function acLoad(){const id=acEl('acDevice').value,seq=++acGeneration;acLoaded='';acSeparateLists=false;acAllow=new Set();acIgnore=new Set();acUnclassified=new Set();acNumbers=new Set();acContacts=[];acRender();if(!id){acStatus('Selecione um WhatsApp.');return;}acStatus('Carregando regras…');try{const p=await acRequest('/call/auto-policy',id);if(seq!==acGeneration)return;if(p.lists_version!==1){acStatus('Atualize a API para usar listas separadas de permitidos e ignorados. As regras antigas não foram alteradas.');return;}if(!Number.isInteger(p.answer_delay_seconds)||p.answer_delay_seconds<0||p.answer_delay_seconds>10){acStatus('Atualize a API para configurar o tempo de atendimento. As regras não foram alteradas.');return;}acSeparateLists=true;acEl('acDelay').value=String(p.answer_delay_seconds);acDelaySync();acDelayClose();acEl('acMode').value=p.mode||'all';acAllow=new Set(p.allowed_numbers||[]);acIgnore=new Set(p.ignored_numbers||[]);acUnclassified=new Set(p.unclassified_numbers||[]);acNumbers=acEl('acMode').value==='allow'?acAllow:acEl('acMode').value==='ignore'?acIgnore:new Set();acEl('acSchedule').checked=!!p.schedule_enabled;acEl('acStart').value=p.start||'08:00';acEl('acEnd').value=p.end||'18:00';acEl('acTimezone').value=p.timezone||(Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo');document.querySelectorAll('#acDays input').forEach(function(x){x.checked=(p.days||[]).includes(Number(x.value));});acLoaded=id;acRender();try{const c=await acRequest('/call/auto-contacts',id);if(seq!==acGeneration)return;acContacts=(Array.isArray(c)?c:[]).slice().sort(function(a,b){const an=String(a.name||'').trim(),bn=String(b.name||'').trim();if(!!an!==!!bn)return an?-1:1;return (an||a.number).localeCompare(bn||b.number,'pt-BR');});acRender();acStatus('Regras e contatos carregados.');}catch(e){if(seq===acGeneration)acStatus('Regras carregadas; contatos indisponíveis. Adicione números manualmente.');}}catch(e){if(seq===acGeneration)acStatus('Não foi possível carregar as regras.');}}
+    async function acSave(){const id=acEl('acDevice').value;if(!id || id!==acLoaded)throw new Error('Selecione um WhatsApp e aguarde carregar as regras.');if(!acSeparateLists)throw new Error('Atualize a API para usar listas separadas.');const mode=acEl('acMode').value;const p={answer_delay_seconds:Number(acEl('acDelay').value),lists_version:1,allowed_numbers:Array.from(acAllow),ignored_numbers:Array.from(acIgnore),unclassified_numbers:Array.from(acUnclassified),mode:mode,numbers:mode==='all'?[]:Array.from(acNumbers),schedule_enabled:acEl('acSchedule').checked,days:Array.from(document.querySelectorAll('#acDays input:checked')).map(function(x){return Number(x.value);}),start:acEl('acStart').value,end:acEl('acEnd').value,timezone:acEl('acTimezone').value.trim()};await acRequest('/call/auto-policy',id,'PUT',p);}
+    function acOpen(){if(devEnvReadFailed){const st=document.getElementById('devStatus');if(st){st.textContent='Não foi possível ler o .env. Corrija a leitura antes de configurar.';st.classList.add('dev-status-erro');}return;} acLoaded='';acSeparateLists=false;acAllow=new Set();acIgnore=new Set();acUnclassified=new Set();acNumbers=new Set();acContacts=[];acEl('acDevice').value='';acEl('acMode').value='all';acEl('acDelay').value='0';acDelaySync();acDelayClose();acEl('acSchedule').checked=false;acRender();closeModal('devSettingsModal');openModal('autoCallModal');devAtualizarAutoAnswer();if(devGetToggle('auto_answer_call')==='true')acDevices();}
     function acBack(){if(acSaving)return;devSetToggle('auto_answer_call',devEstado.auto_answer_call);acEl('devInAutoAnswerAudio').value=devEstado.auto_answer_audio||'';devAtualizarAutoAnswer();closeModal('autoCallModal');openModal('devSettingsModal');}
     function acEnvPut(text,key,value){const re=new RegExp('^'+key+'=.*$','m');return re.test(text)?text.replace(re,function(){return key+'='+value;}):text.replace(/\s*$/,'')+'\n'+key+'='+value+'\n';}
     let acSaving=false;
     async function acApply(restart){
       if(acSaving)return;const enabled=devGetToggle('auto_answer_call')==='true';let audio=String(acEl('devInAutoAnswerAudio').value||'').replace(/[\r\n]/g,'').trim();
-      if(enabled && devGetToggle('auto_reject_call')==='true'){acStatus('Desative a recusa automática antes de ativar o atendimento.');return;}
-      if(enabled && (!audio.startsWith('/')||!/\.mp3$/i.test(audio))){acStatus('Informe o caminho absoluto de um MP3.');return;}
+      if(enabled && devGetToggle('auto_reject_call')==='true'){acStatus('Desative a recusa automática antes de ativar a caixa postal.');return;}
+      if(enabled && (!audio.startsWith('/')||!/\.(mp3|opus|ogg|wav|m4a|aac|flac)$/i.test(audio))){acStatus('Informe o caminho absoluto de um áudio MP3, OPUS, OGG, WAV, M4A, AAC ou FLAC.');return;}
       if(enabled && (!acEl('acDevice').value || acEl('acDevice').value!==acLoaded)){acStatus('Selecione um WhatsApp e aguarde carregar suas regras.');return;}
       if(enabled && acEl('acSchedule').checked){
         if(!document.querySelector('#acDays input:checked')){acStatus('Selecione pelo menos um dia da semana para a programação.');return;}
@@ -5355,16 +5447,16 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
       }
       acSaving=true;acEl('acSave').disabled=true;acEl('acSaveRestart').disabled=true;let rulesSaved=false, audioCopied=false;
       try{
-        if(enabled){acStatus('Copiando e verificando o MP3…');await devCopiarAudioAutoCall(audio);audioCopied=true;audio=DEV_AUTO_CALL_AUDIO;acStatus('Salvando regras do WhatsApp…');await acSave();rulesSaved=true;}
+        if(enabled){acStatus('Preparando o áudio…');await devCopiarAudioAutoCall(audio);audioCopied=true;audio=DEV_AUTO_CALL_AUDIO;acStatus('Salvando regras do WhatsApp…');await acSave();rulesSaved=true;}
         acStatus('Salvando configurações…');let text=String(await Promise.race([lerArquivo(DEV_ENV_PATH,DEV_ENV_REGEX),bridgeTimeout(15000)])||'');if(!text.trim())throw new Error('O .env não foi encontrado.');
         text=acEnvPut(text,'WHATSAPP_AUTO_ANSWER_CALL',enabled?'true':'false');text=acEnvPut(text,'WHATSAPP_AUTO_ANSWER_AUDIO',audio);
         await devGravarEnv(text);if(!await devConfirmarGravacaoEnv(text))throw new Error('Não foi possível confirmar o .env.');
-        devEstado.auto_answer_call=enabled;devEstado.auto_answer_audio=audio;acEl('devInAutoAnswerAudio').value=audio;closeModal('autoCallModal');openModal('devSettingsModal');showToast({title:'Atendimento automático',message:restart?'Salvo. Reiniciando a API…':'Salvo. Reinicie a API para aplicar a ativação e o áudio.',type:'success'});
-        if(restart){await new Promise(function(resolve){setTimeout(resolve,700);});try{await taskRestartWca();}catch(e){showToast({title:'Atendimento automático',message:'Configuração salva, mas não foi possível confirmar o reinício.',type:'warning'});}}
+        devEstado.auto_answer_call=enabled;devEstado.auto_answer_audio=audio;acEl('devInAutoAnswerAudio').value=audio;closeModal('autoCallModal');openModal('devSettingsModal');showToast({title:'Caixa postal',message:restart?'Salvo. Reiniciando a API…':'Salvo. Reinicie a API para aplicar a ativação e o áudio.',type:'success'});
+        if(restart){await new Promise(function(resolve){setTimeout(resolve,700);});try{await taskRestartWca();}catch(e){showToast({title:'Caixa postal',message:'Configuração salva, mas não foi possível confirmar o reinício.',type:'warning'});}}
       }catch(e){acStatus((rulesSaved?'As regras foram salvas, mas o .env não foi confirmado. ':audioCopied?'A cópia do áudio foi atualizada, mas a configuração não foi salva. ':'Não foi possível salvar. ')+String(e.message||'Verifique permissões e conexão.'));}
       finally{acSaving=false;acEl('acSave').disabled=false;acEl('acSaveRestart').disabled=false;}
     }
-    function acInit(){acEl('acLegacyAllow').addEventListener('click',function(){acUnclassified.forEach(function(n){acAllow.add(n);});acUnclassified.clear();acRender();});acEl('acLegacyIgnore').addEventListener('click',function(){acUnclassified.forEach(function(n){acIgnore.add(n);});acUnclassified.clear();acRender();});acEl('acShowSelected').addEventListener('click',acSelectedOpen);acEl('acSelectedClose').addEventListener('click',acSelectedClose);acEl('acSelectedDone').addEventListener('click',acSelectedClose);acEl('acSelectedSearch').addEventListener('input',acSelectedRender);acEl('acSelectAll').addEventListener('change',function(e){const q=acEl('acSelectedSearch').value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();Array.from(acNumbers).filter(function(n){return acContactLabel(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q);}).forEach(function(n){if(e.target.checked)acRemoveMarks.add(n);else acRemoveMarks.delete(n);});acSelectedRender();});acEl('acRemoveChecked').addEventListener('click',function(){acRemoveMarks.forEach(function(n){acNumbers.delete(n);});acRemoveMarks.clear();acSelectedRender();acRender();});document.querySelectorAll('#acModeCards button').forEach(function(b){b.addEventListener('click',function(){acEl('acMode').value=b.getAttribute('data-mode');acNumbers=acEl('acMode').value==='allow'?acAllow:acEl('acMode').value==='ignore'?acIgnore:new Set();acRender();});});const days=acEl('acDays');['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].forEach(function(n,i){const l=document.createElement('label'),b=document.createElement('input');b.type='checkbox';b.value=String(i);l.appendChild(b);l.appendChild(document.createTextNode(' '+n+' '));days.appendChild(l);});acEl('acRefresh').addEventListener('click',acDevices);acEl('acDevice').addEventListener('change',acLoad);acEl('acMode').addEventListener('change',function(){acNumbers=acEl('acMode').value==='allow'?acAllow:acEl('acMode').value==='ignore'?acIgnore:new Set();acRender();});acEl('acSchedule').addEventListener('change',acRender);acEl('acSearch').addEventListener('input',acRender);acEl('acSave').addEventListener('click',function(){acApply(false);});acEl('acAdd').addEventListener('click',function(){const f=acEl('acManual'),v=f.value.trim();if(!/^[+0-9 ()-]+$/.test(v)){acStatus('Informe um número com código do país.');return;}const n=v.replace(/[^0-9]/g,'');if(!/^[1-9][0-9]{6,14}$/.test(n)){acStatus('Número inválido.');return;}acNumbers.add(n);f.value='';acRender();});acRender();}
+    function acInit(){acDelayInit();acEl('acLegacyAllow').addEventListener('click',function(){acUnclassified.forEach(function(n){acAllow.add(n);});acUnclassified.clear();acRender();});acEl('acLegacyIgnore').addEventListener('click',function(){acUnclassified.forEach(function(n){acIgnore.add(n);});acUnclassified.clear();acRender();});acEl('acShowSelected').addEventListener('click',acSelectedOpen);acEl('acSelectedClose').addEventListener('click',acSelectedClose);acEl('acSelectedDone').addEventListener('click',acSelectedClose);acEl('acSelectedSearch').addEventListener('input',acSelectedRender);acEl('acSelectAll').addEventListener('change',function(e){const q=acEl('acSelectedSearch').value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();Array.from(acNumbers).filter(function(n){return acContactLabel(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q);}).forEach(function(n){if(e.target.checked)acRemoveMarks.add(n);else acRemoveMarks.delete(n);});acSelectedRender();});acEl('acRemoveChecked').addEventListener('click',function(){acRemoveMarks.forEach(function(n){acNumbers.delete(n);});acRemoveMarks.clear();acSelectedRender();acRender();});document.querySelectorAll('#acModeCards button').forEach(function(b){b.addEventListener('click',function(){acEl('acMode').value=b.getAttribute('data-mode');acNumbers=acEl('acMode').value==='allow'?acAllow:acEl('acMode').value==='ignore'?acIgnore:new Set();acRender();});});const days=acEl('acDays');['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].forEach(function(n,i){const l=document.createElement('label'),b=document.createElement('input');b.type='checkbox';b.value=String(i);l.appendChild(b);l.appendChild(document.createTextNode(' '+n+' '));days.appendChild(l);});acEl('acRefresh').addEventListener('click',acDevices);acEl('acDevice').addEventListener('change',acLoad);acEl('acMode').addEventListener('change',function(){acNumbers=acEl('acMode').value==='allow'?acAllow:acEl('acMode').value==='ignore'?acIgnore:new Set();acRender();});acEl('acSchedule').addEventListener('change',acRender);acEl('acSearch').addEventListener('input',acRender);acEl('acSave').addEventListener('click',function(){acApply(false);});acEl('acAdd').addEventListener('click',function(){const f=acEl('acManual'),v=f.value.trim();if(!/^[+0-9 ()-]+$/.test(v)){acStatus('Informe um número com código do país.');return;}const n=v.replace(/[^0-9]/g,'');if(!/^[1-9][0-9]{6,14}$/.test(n)){acStatus('Número inválido.');return;}acNumbers.add(n);f.value='';acRender();});acRender();}
     function devAtualizarDownloadMedia(){
         const desativado = devGetToggle('auto_download_media') !== 'true';
         const campo = document.getElementById('devInDelMedia');
@@ -5588,7 +5680,7 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
         e.auto_answer_call = devGetToggle('auto_answer_call') === 'true';
         e.auto_answer_audio = String(document.getElementById('devInAutoAnswerAudio').value || '').replace(/[\r\n]/g, '').trim();
         if (e.auto_answer_call && e.auto_reject_call) return erro('Desative a recusa automática para atender chamadas de áudio.');
-        if (e.auto_answer_call && (!e.auto_answer_audio.startsWith('/') || !/\.mp3$/i.test(e.auto_answer_audio))) return erro('Informe o caminho absoluto de um arquivo MP3 local.');
+        if (e.auto_answer_call && (!e.auto_answer_audio.startsWith('/') || !/\.(mp3|opus|ogg|wav|m4a|aac|flac)$/i.test(e.auto_answer_audio))) return erro('Informe o caminho absoluto de um áudio MP3, OPUS, OGG, WAV, M4A, AAC ou FLAC.');
         e.auto_download_media = devGetToggle('auto_download_media') === 'true';
         // A única opção controla o download e a limpeza das cópias baixadas.
         e.auto_delete_media = e.auto_download_media;
@@ -5675,16 +5767,19 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
         const destino = DEV_AUTO_CALL_AUDIO;
         const dir = destino.slice(0, destino.lastIndexOf('/'));
         const q = shellQuote;
+        const isMp3 = /\.mp3$/i.test(origem);
         const cmd = 'set -e; src=' + q(origem) + '; dst=' + q(destino) + '; dir=' + q(dir) +
             '; [ -f "$src" ] && [ -r "$src" ] && [ -s "$src" ] || exit 11;' +
             ' size=$(wc -c < "$src"); [ "$size" -le 20000000 ] || exit 12;' +
             ' mkdir -p "$dir"; if [ "$src" != "$dst" ]; then' +
             ' tmp=$(mktemp "$dir/.auto-call.XXXXXX") || exit 13;' +
-            " trap 'rm -f \"$tmp\"' EXIT; cp -- \"$src\" \"$tmp\"; [ -s \"$tmp\" ];" +
-            ' [ "$(wc -c < "$tmp")" -eq "$size" ]; chmod 600 "$tmp"; mv -f -- "$tmp" "$dst"; trap - EXIT;' +
+            " trap 'rm -f \"$tmp\"' EXIT;" +
+            (isMp3 ? ' cp -- "$src" "$tmp"; [ "$(wc -c < "$tmp")" -eq "$size" ];' :
+             ' /system/bin/linker64 /data/data/net.dinglisch.android.taskerm/files/WCA/ffmpeg-wca-aarch64.bin ffmpeg -nostdin -v error -protocol_whitelist file,pipe -i "$src" -map 0:a:0 -vn -map_metadata -1 -ac 1 -ar 16000 -c:a libmp3lame -b:a 64k -fs 20000001 -f mp3 -y "$tmp" >/dev/null 2>&1;') +
+            ' [ -s "$tmp" ]; outsize=$(wc -c < "$tmp"); [ "$outsize" -le 20000000 ]; chmod 600 "$tmp"; mv -f -- "$tmp" "$dst"; trap - EXIT;' +
             ' fi; printf "__WCA_AUDIO_OK__"';
-        const r = await Promise.race([taskerCall('runShell', {cmd: cmd, root: false, timeout: 30}), bridgeTimeout(35000)]);
-        if (!shellActionOk(r) || String(r.stdout).trim() !== '__WCA_AUDIO_OK__') throw new Error('Não foi possível copiar o MP3. Verifique caminho, tamanho (máximo 20 MB) e permissões.');
+        const r = await Promise.race([taskerCall('runShell', {cmd: cmd, root: false, timeout: 120}), bridgeTimeout(125000)]);
+        if (!shellActionOk(r) || String(r.stdout).trim() !== '__WCA_AUDIO_OK__') throw new Error('Não foi possível preparar o áudio. Confira formato, FFmpeg, tamanho e permissões.');
     }
     async function devSalvar(reiniciar){
         const status = document.getElementById('devStatus');
@@ -5695,7 +5790,7 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
         let etapa = 'audio';
         try {
             if (e.auto_answer_call) {
-                status.textContent = 'Copiando e verificando o MP3…';
+                status.textContent = 'Preparando o áudio…';
                 await devCopiarAudioAutoCall(e.auto_answer_audio);
                 e.auto_answer_audio = DEV_AUTO_CALL_AUDIO;
                 document.getElementById('devInAutoAnswerAudio').value = DEV_AUTO_CALL_AUDIO;
@@ -5717,7 +5812,7 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
                 try { await taskRestartWca(); } catch (eReinicio) {}
             }
         } catch (eGravacao) {
-            status.textContent = etapa === 'audio' ? 'Não foi possível copiar o MP3. Confira o caminho, o tamanho (até 20 MB) e as permissões. O .env não foi alterado.' : 'Falha ao gravar e confirmar o .env. A API não foi reiniciada; a cópia do áudio pode já ter sido atualizada.';
+            status.textContent = etapa === 'audio' ? 'Não foi possível preparar o áudio. Confira o formato, o FFmpeg, o tamanho (até 20 MB) e as permissões. O .env não foi alterado.' : 'Falha ao gravar e confirmar o .env. A API não foi reiniciada; a cópia do áudio pode já ter sido atualizada.';
             status.classList.add('dev-status-erro');
         }
     }
@@ -6381,6 +6476,7 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
         serverAlert:          document.getElementById('serverAlert'),
         serverAlertText:      document.getElementById('serverAlertText'),
         reactivateWcaContainer: document.getElementById('reactivateWcaContainer'),
+        serverAlertRenew:       document.getElementById('btnRenewFromAlert'),
         reactivateWcaMainBtn:  document.getElementById('btnReactivateWcaMain'),
         menuDeactivateTitle:   document.getElementById('menuDeactivateTitle'),
         menuDeactivateSubtitle: document.getElementById('menuDeactivateSubtitle'),
@@ -6750,14 +6846,26 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
 
     // Reinicia o serviço do WCA
     // Fluxo V2: dispara 005-CONFIGURAR_SISTEMA [wca] com o comando embutido em par1
+    let restartWcaEmAndamento = false;
     async function taskRestartWca() {
+        if (restartWcaEmAndamento) return false;
+        restartWcaEmAndamento = true;
+        const espera = document.getElementById('restartWait');
+        if (espera) { espera.classList.add('is-visible'); espera.setAttribute('aria-hidden', 'false'); }
+        // Permite ao WebView desenhar o indicador antes de chamar o bridge.
+        await new Promise(function (resolve) { setTimeout(resolve, 40); });
         try {
-            await Tasker.runTask({
+            const resultado = await Tasker.runTask({
                 name: '005-CONFIGURAR_SISTEMA [wca]',
                 variables: { par1: 'restart-wca' }
             });
+            if (resultado === false || (resultado && (resultado.ok === false || resultado.success === false || resultado.result === false || resultado.result === 'false'))) throw new Error('Tasker recusou a solicitação.');
+            // O Tasker encerra a cena. A resposta do bridge não prova que a API iniciou.
             return true;
         } catch (e) {
+            restartWcaEmAndamento = false;
+            if (espera) { espera.classList.remove('is-visible'); espera.setAttribute('aria-hidden', 'true'); }
+            showToast({title:'Reinício não solicitado', message:'Não foi possível solicitar o reinício ao Tasker. Tente novamente.', type:'warning', duration:6000});
             return false;
         }
     }
@@ -7950,6 +8058,11 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         validatePhoneNumber();
         setDeactivateMenuAvailability(!isExpiredLogData() && (serverOnline || hasStoredConnections()));
         if(isExpiredLogData() && dom.reactivateWcaContainer) dom.reactivateWcaContainer.classList.add('d-none');
+        // Habilitar WCA nao resolve licensa vencida; o que resolve e renovar, e isso tem de
+        // aparecer mesmo sem conexao salva. 16/12, 09:27.
+        if(dom.serverAlert && !dom.serverAlert.classList.contains('d-none')){
+            if(dom.serverAlertRenew) dom.serverAlertRenew.classList.toggle('d-none', !isExpired);
+        }
     }
 
     function setWelcome(){
@@ -7973,7 +8086,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
                 dom.welcomeMessage.appendChild(frag);
             }
         } else {
-            if(premiumBox) premiumBox.classList.toggle('d-none', !hasPrincipalConnection());
+            if(premiumBox) premiumBox.classList.toggle('d-none', !hasPrincipalConnection() && !isExpired);
             const tmpl = document.getElementById('welcomeDefaultTemplate');
             if(tmpl){
                 const frag = tmpl.content.cloneNode(true);
@@ -7984,6 +8097,17 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         }
     }
 
+    // Reserva espaço real para não sobrepor o cabeçalho em telas menores.
+    function atualizarEspacoInfoAparelho(){
+        const panel=document.getElementById('deviceMatrix');
+        if(!panel || panel.classList.contains('d-none')) return;
+        const height=panel.getBoundingClientRect().height;
+        if(height>0) document.body.style.setProperty('--device-matrix-reserve',Math.ceil(panel.offsetTop+height+16)+'px');
+    }
+    const deviceMatrixElement=document.getElementById('deviceMatrix');
+    if(deviceMatrixElement && typeof ResizeObserver!=='undefined') new ResizeObserver(atualizarEspacoInfoAparelho).observe(deviceMatrixElement);
+    window.addEventListener('resize',atualizarEspacoInfoAparelho);
+
     function openTab(tabName){
         document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -7991,6 +8115,10 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         if(p) p.classList.add("active");
         const btn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
         if(btn) btn.classList.add('active');
+        const mostraInfo=tabName==='config-tab';
+        if(deviceMatrixElement)deviceMatrixElement.classList.toggle('d-none',!mostraInfo);
+        document.body.classList.toggle('device-matrix-visible',mostraInfo);
+        if(mostraInfo)atualizarEspacoInfoAparelho();
         if(tabName === 'connections-tab'){
             checkServerStatus().then(isOnline => {
                 if(isOnline) refreshAndVerifyNames();
@@ -8019,7 +8147,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         const sessionGroup = document.getElementById('sessionInputGroup');
 
         if(isExpired && val.length > 0){
-            dom.valMsg.textContent = "ACESSO BLOQUEADO (ASSINATURA EXPIRADA)";
+            dom.valMsg.textContent = "ACESSO BLOQUEADO (ASSINATURA EXPIRADA) — renove o Premium para voltar a instalar";
             dom.valMsg.classList.add('error');
             dom.installBtn.disabled = true;
             if(sessionGroup) sessionGroup.classList.add('d-none');
@@ -8463,15 +8591,24 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
             titleEl.textContent = (!isPremium && !isExpired) ? 'ATIVAR ASSINATURA PREMIUM' : 'RENOVAR ASSINATURA PREMIUM';
         }
         const principalPhone = getPrincipalPhone();
-        if(!principalPhone){
+        const vencida = isExpiredLogData();
+        const digitado = String(dom.telInput?.value || '').replace(/\D/g, '');
+        const telefonePedido = principalPhone || ((digitado.length === 12 || digitado.length === 13) ? digitado : '');
+        if(!telefonePedido && !vencida){
             showToast({title: 'Conexão necessária', message: 'Conecte um número principal antes de solicitar Premium.', type: 'warning', duration: 4500});
             return;
         }
         if(origem !== 'continuar') origemModalPremium = origem === 'menu' ? 'helpModal' : '';
         dom.buyNameInput.value = '';
-        dom.buyTelInput.value = principalPhone;
-        dom.buyTelInput.readOnly = true;
-        setPremiumPhoneVisibility(false);
+        // Sem conexao salva o numero vem do campo da aba Instalacao (ou do que a pessoa
+        // digitar aqui dentro): e o numero que identifica o Premium, nao a conexao.
+        dom.buyTelInput.value = telefonePedido;
+        dom.buyTelInput.readOnly = !!principalPhone;
+        setPremiumPhoneVisibility(!principalPhone);
+        if(!principalPhone && dom.buyValMsg){
+            dom.buyValMsg.textContent = telefonePedido ? '' : 'Digite o número do WhatsApp que recebe o Premium';
+            dom.buyValMsg.classList.remove('success', 'error');
+        }
         dom.selectedPlanValue.textContent = '';
         dom.planErrorMsg.textContent = '';
         selectedPlan = {name: null, price: null};
@@ -8480,15 +8617,16 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         closeModal('helpModal');
         openModal('buyModal');
         validateBuyPhoneNumber();
-        fetchPremiumStatus(principalPhone).then(data => {
+        if(!telefonePedido) return;
+        fetchPremiumStatus(telefonePedido).then(data => {
             const savedName = (data && (data.nome || data.name)) ? String(data.nome || data.name).trim() : '';
             if(savedName && dom.buyNameInput && !dom.buyNameInput.value.trim()){
                 dom.buyNameInput.value = savedName;
             }
-            if(principalPhone !== getPrincipalPhone()) return;
+            if(telefonePedido !== getPrincipalPhone() && telefonePedido !== normalizePhone(dom.buyTelInput?.value || '')) return;
             setPremiumPendingUi(data);
             homePremiumSequence++;
-            homePremiumPhone = principalPhone;
+            homePremiumPhone = telefonePedido;
             homePremiumLastCheck = Date.now();
             renderHomePremiumPending(data);
         }).catch(() => {});
@@ -8971,6 +9109,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
             const title = dom.serverAlert.querySelector('strong');
             if(title) title.textContent = isExpiredLogData() ? 'Assinatura Premium expirada' : 'Servidor indisponível';
             if (msg && dom.serverAlertText) dom.serverAlertText.textContent = msg;
+            if (dom.serverAlertRenew) dom.serverAlertRenew.classList.toggle('d-none', !isExpiredLogData());
             dom.serverAlert.classList.remove('d-none');
         }
     }
@@ -9827,10 +9966,17 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
 
     function updatePremiumMenuAvailability(){
         const hasPhone = hasPrincipalConnection();
-        document.getElementById('menuPremiumBtn')?.classList.toggle('d-none', !hasPhone);
-        document.getElementById('btnOpenPremiumCta')?.classList.toggle('d-none', !hasPhone);
+        const vencida = isExpiredLogData();
+        // A licenca e' do numero principal. Sem conexao salva E assinatura vencida, a conexao
+        // salva e justamente o que nao vai voltar a existir antes do pedido: esconder o
+        // renovar ai deixava a tela sem nenhuma saida. 16/12, 09:27.
+        const podeOferecer = hasPhone || vencida;
+        document.getElementById('menuPremiumBtn')?.classList.toggle('d-none', !podeOferecer);
+        const cta = document.getElementById('btnOpenPremiumCta');
+        cta?.classList.toggle('d-none', !podeOferecer);
+        if(cta) cta.innerHTML = '<i class="fa-solid fa-crown"></i> ' + (vencida ? 'RENOVAR PREMIUM' : 'ATIVAR PREMIUM');
         const premiumActive = isPremiumLogData() && !isExpiredLogData();
-        document.getElementById('getPremiumContainer')?.classList.toggle('d-none', !hasPhone || premiumActive);
+        document.getElementById('getPremiumContainer')?.classList.toggle('d-none', !podeOferecer || premiumActive);
     }
 
     function updatePremiumMenuLabel(){
@@ -11068,6 +11214,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         taskCheckUpdates();
     });
     document.getElementById('btnOpenPremiumCta')?.addEventListener('click', openBuyModal);
+    document.getElementById('btnRenewFromAlert')?.addEventListener('click', () => openBuyModal('alerta'));
     document.getElementById('homePremiumPendingOpen')?.addEventListener('click', openBuyModal);
 
     document.getElementById('btnSendBuy')?.addEventListener('click', sendPurchase);
@@ -11115,9 +11262,31 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         updateModalHistoryFile();
     }
 
+    // Somente leitura, sem root, sem salvar ou enviar informações do aparelho.
+    async function carregarInfoAparelho(){
+        const fields={brand:'matrixBrand',model:'matrixModel',android:'matrixAndroid',abi:'matrixAbi',cores:'matrixCores',total:'matrixTotal',used:'matrixUsed',free:'matrixFree',percent:'matrixPercent'};
+        const status=document.getElementById('matrixStatus');
+        const cmd=`printf 'brand=%s\\n' "$(getprop ro.product.brand 2>/dev/null)"
+printf 'model=%s\\n' "$(getprop ro.product.model 2>/dev/null)"
+printf 'android=%s\\n' "$(getprop ro.build.version.release 2>/dev/null)"
+printf 'abi=%s\\n' "$(getprop ro.product.cpu.abi 2>/dev/null)"
+printf 'cores=%s\\n' "$(grep -c '^processor' /proc/cpuinfo 2>/dev/null)"
+df -k /storage/emulated/0 2>/dev/null | awk 'NR>1 && NF>=5 {t=$2;u=$3;f=$4;p=$5;ok=1} END {if(ok) printf "total=%.1f GB\\nused=%.1f GB\\nfree=%.1f GB\\npercent=%s\\n",t/1048576,u/1048576,f/1048576,p}'
+printf '__WCA_DEVICE_INFO_OK__\\n'`;
+        try{
+            const result=await Promise.race([taskerCall('runShell',{cmd:cmd,root:false,timeout:10}),bridgeTimeout(12000)]);
+            if(!shellActionOk(result)||!result.stdout.includes('__WCA_DEVICE_INFO_OK__'))throw new Error('Leitura indisponível');
+            const values={};String(result.stdout).split(/\r?\n/).forEach(function(line){const i=line.indexOf('=');if(i<1)return;const key=line.slice(0,i);if(Object.prototype.hasOwnProperty.call(fields,key))values[key]=line.slice(i+1).trim();});
+            let count=0;Object.keys(fields).forEach(function(key){const el=document.getElementById(fields[key]);const value=values[key];if(el && value && value.length<=160 && !/[\x00-\x1f]/.test(value)){el.textContent=value;count++;}});
+            if(status)status.textContent=count?'':'Informações indisponíveis neste aparelho.';
+            atualizarEspacoInfoAparelho();
+        }catch(e){if(status)status.textContent='Informações indisponíveis neste aparelho.';atualizarEspacoInfoAparelho();}
+    }
+
     function initialize(){
         // Nada aqui pode travar a cena: as leituras do bridge rodam em
         // paralelo com prazo de 4s e a UI é atualizada quando concluem
+        carregarInfoAparelho().catch(function () {});
         devicesCachePromise = loadDevicesCache();
         devicesCachePromise.then(refreshDevicesDependentUi).catch(function () {});
         setInterval(function () { atualizarPedidoInicial(false); }, 60000);
@@ -11165,6 +11334,8 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
             returnToHome, goHome: returnToHome,
             openHelp, closeHelp,
             openBuyModal, closeBuyModal, selectPlan, sendPurchase,
+            processLicense, updatePremiumMenuAvailability, markServerOffline,
+            getPrincipalPhone: () => getPrincipalPhone(), readDevicesFile: () => readDevicesFile(),
             openTab, validatePhoneNumber, validateBuyPhoneNumber,
             install, openCodePhone, closeCodePhone, validateCodePhoneNumber,
             startCodeGeneration, startCodeGenerationForPhone, getQr, askDeleteDevice, closeConfirm: () => closeModal('confirmModal'),
@@ -11196,5 +11367,6 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
             }catch(e){}
         }, 500);
     </script>
+
 </body>
 </html>
