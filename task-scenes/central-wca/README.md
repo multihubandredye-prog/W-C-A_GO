@@ -2,9 +2,9 @@
 
 Projeto: `001-CENTRAL_WHATS_CONNECT_API [wca]`
 
-Versão atual: **2.34**
+Versão atual: **2.35**
 
-Arquivo atual: `central-wca-2.34.html`
+Arquivo atual: `central-wca-2.35.html`
 
 A cena é um único arquivo HTML, com CSS e JavaScript inline, para uso no componente WebView das Scenes V2 do Tasker.
 
@@ -60,6 +60,7 @@ Se o arquivo de versão existir, mas estiver vazio ou inválido, a Central consu
 - A renovação **não** depende de existir conexão salva: com a assinatura vencida a caixa de Premium da tela, o item do menu e o botão do alerta de expiração continuam aparecendo, e o modal de pedido abre com o número editável. Ele parte do número digitado na aba **Instalação** e, se não houver nenhum, pede que a pessoa escreva o número do WhatsApp que recebe o Premium; é o número que identifica o plano, não a conexão. Antes, `updatePremiumMenuAvailability()`, `setWelcome()` e `openBuyModal()` exigiam `hasPrincipalConnection()`, então com a licença vencida e o `devices.json` vazio (reinstalação, cache limpo, API fora) a tela não oferecia nenhuma saída — 16/12, 09:27;
 - Com a assinatura vencida o botão da tela passa a dizer **RENOVAR PREMIUM** (era sempre **ATIVAR PREMIUM**), o alerta vermelho traz **RENOVAR** e o aviso do campo de número diz que a instalação volta depois de renovar;
 - Bloqueio de licença atinge o **uso** (instalar, enviar, habilitar WCA), nunca o caminho de volta para dentro do WCA;
+- O **pedido pendente sobrevive a fechar e reabrir a cena**: o pedido é do número, não da conexão salva. `atualizarPedidoInicial()` usava só `getPrincipalPhone()` e, sem dispositivos em `devices.json`, devolvia antes de consultar — por isso o cartão *Pedido Premium pendente* aparecia na hora do envio e sumia na volta. Agora um resolutor único decide a ordem **conexão salva → número digitado na aba Instalação → número do último pedido** (guardado no armazenamento local da WebView no envio); o modal de pedido já abre preenchido com esse número, editável. — 16/12, 09:54;
 
 - A verificação é feita diretamente pela cena, usando o telefone do dispositivo principal;
 - o resultado atualiza `.mode-system.log` e `.sys_config.txt`;
@@ -239,7 +240,7 @@ Os comandos de sistema continuam sendo encaminhados à tarefa `005-CONFIGURAR_SI
 ## Atualização no Tasker
 
 1. Abra a cena `001-CENTRAL_WHATS_CONNECT_API` no editor;
-2. substitua o conteúdo do WebView pelo HTML integral de `central-wca-2.34.html`;
+2. substitua o conteúdo do WebView pelo HTML integral de `central-wca-2.35.html`;
 3. confirme que **Allow Phone Access** continua habilitado;
 4. valide abertura, modais, dispositivos, gravação do `.env` e reinício.
 
