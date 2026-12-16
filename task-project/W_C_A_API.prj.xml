@@ -2756,7 +2756,7 @@ boolean ch() {
     // o que fazia a renovação aprovada no aplicativo demorar a valer. Quem renovou, paga
     // para usar agora.
     String cache_exp = ap(t());
-    if(cache_exp != null && !cache_exp.isEmpty() && cache_exp.compareTo(i()) &lt; 0) return true;
+    if(cache_exp != null &amp;&amp; !cache_exp.isEmpty() &amp;&amp; cache_exp.compareTo(i()) &lt; 0) return true;
     long ci = bz();
     if(ci == 0) return true;
     long cj = System.currentTimeMillis();
@@ -2839,7 +2839,7 @@ if(cr &amp;&amp; ch()) {
         // e não há assinatura l, o nome e a data guardados são de outro sistema — era por isso que
         // a Central seguia exibindo o usuário e o vencimento de antes mesmo depois de aprovar no app.
         di = "MODO TESTE";
-        boolean respondeu = (da != null && !da.isEmpty());
+        boolean respondeu = (da != null &amp;&amp; !da.isEmpty());
         dk = respondeu ? ((db == null || db.isEmpty() || "Teste".equals(db)) ? "Teste" : db) : ax(t());
         String dq = respondeu ? null : ap(t());
         dj = (dq != null) ? dq : j(cv, 7);
