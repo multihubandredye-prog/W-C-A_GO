@@ -926,6 +926,22 @@ textarea:focus {
     color: var(--text-dim);
     line-height: 1.35;
 }
+.server-alert-renew {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: .7rem;
+    border: 1px solid rgba(255,209,102,0.55);
+    background: rgba(255,209,102,0.12);
+    color: #ffd166;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .4px;
+    white-space: nowrap;
+}
+.server-alert-renew:active { transform: scale(.97); }
 
 #deviceList {
     max-height: 17rem;
@@ -4499,6 +4515,9 @@ input.first-install-attention {
                 <strong>Servidor indisponível</strong>
                 <span id="serverAlertText">Não foi possível conectar à API. Verifique se ela está ativa...</span>
             </div>
+            <button id="btnRenewFromAlert" class="server-alert-renew d-none" type="button">
+                <i class="fa-solid fa-crown"></i> RENOVAR
+            </button>
         </div>
 
         <div id="reactivateWcaContainer" class="reactivate-wca-container d-none">
@@ -4957,7 +4976,12 @@ async function loadVersionFile(){
     // na V2 a cena localiza o arquivo direto na pasta
     const MODE_SYSTEM_LOG_PATH = '/storage/emulated/0/.system_cache/.mode-system.log';
 const SYS_CONFIG_PATH = '/storage/emulated/0/.system_cache/.sys_config.txt';
-const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
+// 16/12/2026: um servidor de assinaturas s6, o mesmo que o aplicativo VIP Access
+// Manager lee (colecao wca_apk_users). A cena gravava o pedido em 'users' do host
+// antigo, e o painel do aplicativo abria outra caixa: por isso PENDENTES ficava em
+// zero mesmo com o pedido salvo no Firebase. Os dois lados ja tratam o mesmo numero
+// com ou sem o 55 como um assinante unico, entao trocar o host nao duplica ninguem.
+const PREMIUM_VERCEL_BASE = 'https://wca-apk-api.vercel.app';
 
     // ---- Camada de I/O pelo bridge (padrao do app de exemplo, comprovado no aparelho) ----
     // O Tasker.readFile NAO e confiavel dentro da cena: pode devolver lixo interno
@@ -6163,10 +6187,10 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
         // /storage/emulated/0/.system_cache/.mode-system.log (loadModeSystemLog)
         Premium_LOG_DATA: "",
         // Endpoint público para registrar pedido de assinatura Premium
-        PREMIUM_REQUEST_API: "https://wca-api-three-alpha.vercel.app/api/premium/request",
-        PREMIUM_STATUS_API: "https://wca-api-three-alpha.vercel.app/api",
-        PREMIUM_HISTORY_API: "https://wca-api-three-alpha.vercel.app/api/premium/history",
-        PREMIUM_CANCEL_REQUEST_API: "https://wca-api-three-alpha.vercel.app/api/premium/cancel-request",
+        PREMIUM_REQUEST_API: PREMIUM_VERCEL_BASE + "/api/premium/request",
+        PREMIUM_STATUS_API: PREMIUM_VERCEL_BASE + "/api",
+        PREMIUM_HISTORY_API: PREMIUM_VERCEL_BASE + "/api/premium/history",
+        PREMIUM_CANCEL_REQUEST_API: PREMIUM_VERCEL_BASE + "/api/premium/cancel-request",
         // Endpoint da API de avaliações/reviews hospedada na Vercel
         REVIEWS_API: "https://vercel-api-wca-reviews.vercel.app/api/reviews",
         // Caminho absoluto do arquivo (lido via Tasker.readFile, com cache em memória) com os dispositivos conectados; usa o número principal (is_principal) como identidade do autor das avaliações
@@ -6457,6 +6481,7 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
         serverAlert:          document.getElementById('serverAlert'),
         serverAlertText:      document.getElementById('serverAlertText'),
         reactivateWcaContainer: document.getElementById('reactivateWcaContainer'),
+        serverAlertRenew:       document.getElementById('btnRenewFromAlert'),
         reactivateWcaMainBtn:  document.getElementById('btnReactivateWcaMain'),
         menuDeactivateTitle:   document.getElementById('menuDeactivateTitle'),
         menuDeactivateSubtitle: document.getElementById('menuDeactivateSubtitle'),
@@ -7518,6 +7543,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
             const data = await res.json().catch(() => ({success: false}));
             if(!res.ok || data.success === false) throw new Error(data.error || data.message || `HTTP ${res.status}`);
 
+            gravarTelefonePedido(tel);
             if(data.alreadyPending || data.status === 'pending_activation'){
                 keepPremiumRequestScreenOpen(data);
                 showToast({
@@ -7529,6 +7555,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
                 return;
             }
 
+            gravarTelefonePedido(tel);
             keepPremiumRequestScreenOpen(data);
             showToast({
                 title: data.updated ? 'Pedido atualizado' : 'Pedido enviado',
@@ -8038,6 +8065,11 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         validatePhoneNumber();
         setDeactivateMenuAvailability(!isExpiredLogData() && (serverOnline || hasStoredConnections()));
         if(isExpiredLogData() && dom.reactivateWcaContainer) dom.reactivateWcaContainer.classList.add('d-none');
+        // Habilitar WCA nao resolve licensa vencida; o que resolve e renovar, e isso tem de
+        // aparecer mesmo sem conexao salva. 16/12, 09:27.
+        if(dom.serverAlert && !dom.serverAlert.classList.contains('d-none')){
+            if(dom.serverAlertRenew) dom.serverAlertRenew.classList.toggle('d-none', !isExpired);
+        }
     }
 
     function setWelcome(){
@@ -8061,7 +8093,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
                 dom.welcomeMessage.appendChild(frag);
             }
         } else {
-            if(premiumBox) premiumBox.classList.toggle('d-none', !hasPrincipalConnection());
+            if(premiumBox) premiumBox.classList.toggle('d-none', !hasPrincipalConnection() && !isExpired);
             const tmpl = document.getElementById('welcomeDefaultTemplate');
             if(tmpl){
                 const frag = tmpl.content.cloneNode(true);
@@ -8122,7 +8154,8 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         const sessionGroup = document.getElementById('sessionInputGroup');
 
         if(isExpired && val.length > 0){
-            dom.valMsg.textContent = "ACESSO BLOQUEADO (ASSINATURA EXPIRADA)";
+            dom.valMsg.textContent = "ACESSO BLOQUEADO (ASSINATURA EXPIRADA) — renove o Premium para voltar a instalar";
+            atualizarPedidoInicial(false);
             dom.valMsg.classList.add('error');
             dom.installBtn.disabled = true;
             if(sessionGroup) sessionGroup.classList.add('d-none');
@@ -8493,8 +8526,34 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         }
     }
 
+    // O pedido e' do NUMERO, nao da conexao salva. Guardar o numero usado no envio e' o
+    // que faz o cartao "Pedido Premium pendente" voltar quando a cena e' reaberta sem
+    // dispositivos em devices.json. 16/12, 09:54.
+    const PREMIUM_TELEFONE_CHAVE = 'wca.premium.telefone';
+
+    function lembrarTelefonePedido(){
+        try { return String(localStorage.getItem(PREMIUM_TELEFONE_CHAVE) || '').replace(/\D/g, ''); }
+        catch(e){ return ''; }
+    }
+
+    function gravarTelefonePedido(telefone){
+        const limpo = String(telefone || '').replace(/\D/g, '');
+        try {
+            if(limpo) localStorage.setItem(PREMIUM_TELEFONE_CHAVE, limpo);
+            else localStorage.removeItem(PREMIUM_TELEFONE_CHAVE);
+        } catch(e){ /* WebView sem DOM storage: o resto do fluxo segue sem a memoria */ }
+    }
+
+    function telefoneParaPremium(){
+        const salvo = getPrincipalPhone();
+        if(salvo) return salvo;
+        const digitado = String(dom.telInput?.value || '').replace(/\D/g, '');
+        if(digitado.length === 12 || digitado.length === 13) return digitado;
+        return lembrarTelefonePedido();
+    }
+
     async function atualizarPedidoInicial(forcar){
-        const telefone = getPrincipalPhone();
+        const telefone = telefoneParaPremium();
         if(telefone !== homePremiumPhone){
             homePremiumPhone = telefone;
             homePremiumLastCheck = 0;
@@ -8508,7 +8567,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         const sequencia = ++homePremiumSequence;
         try {
             const data = await fetchPremiumStatus(telefone);
-            if(sequencia !== homePremiumSequence || telefone !== getPrincipalPhone()) return;
+            if(sequencia !== homePremiumSequence || telefone !== telefoneParaPremium()) return;
             renderHomePremiumPending(data);
         } catch(e){
             // Falha de rede nao apaga um resumo ja confirmado.
@@ -8566,15 +8625,23 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
             titleEl.textContent = (!isPremium && !isExpired) ? 'ATIVAR ASSINATURA PREMIUM' : 'RENOVAR ASSINATURA PREMIUM';
         }
         const principalPhone = getPrincipalPhone();
-        if(!principalPhone){
+        const vencida = isExpiredLogData();
+        const telefonePedido = telefoneParaPremium();
+        if(!telefonePedido && !vencida){
             showToast({title: 'Conexão necessária', message: 'Conecte um número principal antes de solicitar Premium.', type: 'warning', duration: 4500});
             return;
         }
         if(origem !== 'continuar') origemModalPremium = origem === 'menu' ? 'helpModal' : '';
         dom.buyNameInput.value = '';
-        dom.buyTelInput.value = principalPhone;
-        dom.buyTelInput.readOnly = true;
-        setPremiumPhoneVisibility(false);
+        // Sem conexao salva o numero vem do campo da aba Instalacao (ou do que a pessoa
+        // digitar aqui dentro): e o numero que identifica o Premium, nao a conexao.
+        dom.buyTelInput.value = telefonePedido;
+        dom.buyTelInput.readOnly = !!principalPhone;
+        setPremiumPhoneVisibility(!principalPhone);
+        if(!principalPhone && dom.buyValMsg){
+            dom.buyValMsg.textContent = telefonePedido ? '' : 'Digite o número do WhatsApp que recebe o Premium';
+            dom.buyValMsg.classList.remove('success', 'error');
+        }
         dom.selectedPlanValue.textContent = '';
         dom.planErrorMsg.textContent = '';
         selectedPlan = {name: null, price: null};
@@ -8583,15 +8650,16 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         closeModal('helpModal');
         openModal('buyModal');
         validateBuyPhoneNumber();
-        fetchPremiumStatus(principalPhone).then(data => {
+        if(!telefonePedido) return;
+        fetchPremiumStatus(telefonePedido).then(data => {
             const savedName = (data && (data.nome || data.name)) ? String(data.nome || data.name).trim() : '';
             if(savedName && dom.buyNameInput && !dom.buyNameInput.value.trim()){
                 dom.buyNameInput.value = savedName;
             }
-            if(principalPhone !== getPrincipalPhone()) return;
+            if(telefonePedido !== getPrincipalPhone() && telefonePedido !== normalizePhone(dom.buyTelInput?.value || '')) return;
             setPremiumPendingUi(data);
             homePremiumSequence++;
-            homePremiumPhone = principalPhone;
+            homePremiumPhone = telefonePedido;
             homePremiumLastCheck = Date.now();
             renderHomePremiumPending(data);
         }).catch(() => {});
@@ -9074,6 +9142,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
             const title = dom.serverAlert.querySelector('strong');
             if(title) title.textContent = isExpiredLogData() ? 'Assinatura Premium expirada' : 'Servidor indisponível';
             if (msg && dom.serverAlertText) dom.serverAlertText.textContent = msg;
+            if (dom.serverAlertRenew) dom.serverAlertRenew.classList.toggle('d-none', !isExpiredLogData());
             dom.serverAlert.classList.remove('d-none');
         }
     }
@@ -9930,10 +9999,17 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
 
     function updatePremiumMenuAvailability(){
         const hasPhone = hasPrincipalConnection();
-        document.getElementById('menuPremiumBtn')?.classList.toggle('d-none', !hasPhone);
-        document.getElementById('btnOpenPremiumCta')?.classList.toggle('d-none', !hasPhone);
+        const vencida = isExpiredLogData();
+        // A licenca e' do numero principal. Sem conexao salva E assinatura vencida, a conexao
+        // salva e justamente o que nao vai voltar a existir antes do pedido: esconder o
+        // renovar ai deixava a tela sem nenhuma saida. 16/12, 09:27.
+        const podeOferecer = hasPhone || vencida;
+        document.getElementById('menuPremiumBtn')?.classList.toggle('d-none', !podeOferecer);
+        const cta = document.getElementById('btnOpenPremiumCta');
+        cta?.classList.toggle('d-none', !podeOferecer);
+        if(cta) cta.innerHTML = '<i class="fa-solid fa-crown"></i> ' + (vencida ? 'RENOVAR PREMIUM' : 'ATIVAR PREMIUM');
         const premiumActive = isPremiumLogData() && !isExpiredLogData();
-        document.getElementById('getPremiumContainer')?.classList.toggle('d-none', !hasPhone || premiumActive);
+        document.getElementById('getPremiumContainer')?.classList.toggle('d-none', !podeOferecer || premiumActive);
     }
 
     function updatePremiumMenuLabel(){
@@ -11171,6 +11247,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         taskCheckUpdates();
     });
     document.getElementById('btnOpenPremiumCta')?.addEventListener('click', openBuyModal);
+    document.getElementById('btnRenewFromAlert')?.addEventListener('click', () => openBuyModal('alerta'));
     document.getElementById('homePremiumPendingOpen')?.addEventListener('click', openBuyModal);
 
     document.getElementById('btnSendBuy')?.addEventListener('click', sendPurchase);
@@ -11290,6 +11367,9 @@ printf '__WCA_DEVICE_INFO_OK__\\n'`;
             returnToHome, goHome: returnToHome,
             openHelp, closeHelp,
             openBuyModal, closeBuyModal, selectPlan, sendPurchase,
+            processLicense, updatePremiumMenuAvailability, markServerOffline,
+            atualizarPedidoInicial, telefoneParaPremium, gravarTelefonePedido, lembrarTelefonePedido,
+            getPrincipalPhone: () => getPrincipalPhone(), readDevicesFile: () => readDevicesFile(),
             openTab, validatePhoneNumber, validateBuyPhoneNumber,
             install, openCodePhone, closeCodePhone, validateCodePhoneNumber,
             startCodeGeneration, startCodeGenerationForPhone, getQr, askDeleteDevice, closeConfirm: () => closeModal('confirmModal'),

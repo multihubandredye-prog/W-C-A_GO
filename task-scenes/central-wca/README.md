@@ -2,9 +2,9 @@
 
 Projeto: `001-CENTRAL_WHATS_CONNECT_API [wca]`
 
-Versão atual: **2.35**
+Versão atual: **2.36**
 
-Arquivo atual: `central-wca-2.35.html`
+Arquivo atual: `central-wca-2.36.html`
 
 A cena é um único arquivo HTML, com CSS e JavaScript inline, para uso no componente WebView das Scenes V2 do Tasker.
 
@@ -61,6 +61,17 @@ Se o arquivo de versão existir, mas estiver vazio ou inválido, a Central consu
 - Com a assinatura vencida o botão da tela passa a dizer **RENOVAR PREMIUM** (era sempre **ATIVAR PREMIUM**), o alerta vermelho traz **RENOVAR** e o aviso do campo de número diz que a instalação volta depois de renovar;
 - Bloqueio de licença atinge o **uso** (instalar, enviar, habilitar WCA), nunca o caminho de volta para dentro do WCA;
 - O **pedido pendente sobrevive a fechar e reabrir a cena**: o pedido é do número, não da conexão salva. `atualizarPedidoInicial()` usava só `getPrincipalPhone()` e, sem dispositivos em `devices.json`, devolvia antes de consultar — por isso o cartão *Pedido Premium pendente* aparecia na hora do envio e sumia na volta. Agora um resolutor único decide a ordem **conexão salva → número digitado na aba Instalação → número do último pedido** (guardado no armazenamento local da WebView no envio); o modal de pedido já abre preenchido com esse número, editável. — 16/12, 09:54;
+
+- **Um servidor de assinaturas só (16/12/2026, 10:37)**: envio do pedido, leitura do estado
+  e cancelamento apontam para `https://wca-apk-api.vercel.app` — a mesma API que o aplicativo
+  *VIP Access Manager* lê (coleção `wca_apk_users`). A cena gravava em
+  `wca-api-three-alpha.vercel.app` (coleção `users`) e o painel do aplicativo abria só a
+  coleção própria: o pedido estava salvo no Firebase, mas **PENDENTES** continuava em zero.
+  Medido depois da troca, com um pedido enviado sem o 55: `POST /api/premium/request` gravou
+  no documento canônico (`phoneMasked: 5581****3129`), `GET /api/premium/pending` devolveu
+  `count: 1`, a lista do painel mostrou o cliente com 1 pedido e `GET /api?phone=8197573129`
+  devolveu o mesmo `pendingRequest` que a cena lê ao reabrir. Os pedidos da coleção antiga não
+  migram: ficam no servidor que saiu de uso. A troca é uma linha — `PREMIUM_VERCEL_BASE`.
 
 - A verificação é feita diretamente pela cena, usando o telefone do dispositivo principal;
 - o resultado atualiza `.mode-system.log` e `.sys_config.txt`;
