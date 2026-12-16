@@ -11301,13 +11301,13 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
     async function carregarInfoAparelho(){
         const fields={brand:'matrixBrand',model:'matrixModel',android:'matrixAndroid',abi:'matrixAbi',cores:'matrixCores',total:'matrixTotal',used:'matrixUsed',free:'matrixFree',percent:'matrixPercent'};
         const status=document.getElementById('matrixStatus');
-        const cmd=`printf 'brand=%s\\n' "$(getprop ro.product.brand 2>/dev/null)"
-printf 'model=%s\\n' "$(getprop ro.product.model 2>/dev/null)"
-printf 'android=%s\\n' "$(getprop ro.build.version.release 2>/dev/null)"
-printf 'abi=%s\\n' "$(getprop ro.product.cpu.abi 2>/dev/null)"
-printf 'cores=%s\\n' "$(grep -c '^processor' /proc/cpuinfo 2>/dev/null)"
-df -k /storage/emulated/0 2>/dev/null | awk 'NR>1 && NF>=5 {t=$2;u=$3;f=$4;p=$5;ok=1} END {if(ok) printf "total=%.1f GB\\nused=%.1f GB\\nfree=%.1f GB\\npercent=%s\\n",t/1048576,u/1048576,f/1048576,p}'
-printf '__WCA_DEVICE_INFO_OK__\\n'`;
+        const cmd=`echo "brand=$(getprop ro.product.brand 2>/dev/null)"
+echo "model=$(getprop ro.product.model 2>/dev/null)"
+echo "android=$(getprop ro.build.version.release 2>/dev/null)"
+echo "abi=$(getprop ro.product.cpu.abi 2>/dev/null)"
+echo "cores=$(grep -c '^processor' /proc/cpuinfo 2>/dev/null)"
+df -k /storage/emulated/0 2>/dev/null | awk 'NR>1 && NF>=5 {t=$2;u=$3;f=$4;p=$5;ok=1} END {if(ok){t=int(t/1048576*10+0.5)/10;u=int(u/1048576*10+0.5)/10;f=int(f/1048576*10+0.5)/10;print "total=" t (t==int(t)?".0":"") " GB";print "used=" u (u==int(u)?".0":"") " GB";print "free=" f (f==int(f)?".0":"") " GB";print "percent=" p}}'
+echo "__WCA_DEVICE_INFO_OK__"`;
         try{
             const result=await Promise.race([taskerCall('runShell',{cmd:cmd,root:false,timeout:10}),bridgeTimeout(12000)]);
             if(!shellActionOk(result)||!result.stdout.includes('__WCA_DEVICE_INFO_OK__'))throw new Error('Leitura indisponível');
