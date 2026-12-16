@@ -2,9 +2,9 @@
 
 Projeto: `001-CENTRAL_WHATS_CONNECT_API [wca]`
 
-Versão atual: **2.36**
+Versão atual: **2.37**
 
-Arquivo atual: `central-wca-2.36.html`
+Arquivo atual: `central-wca-2.37.html`
 
 A cena é um único arquivo HTML, com CSS e JavaScript inline, para uso no componente WebView das Scenes V2 do Tasker.
 
@@ -62,19 +62,23 @@ Se o arquivo de versão existir, mas estiver vazio ou inválido, a Central consu
 - Bloqueio de licença atinge o **uso** (instalar, enviar, habilitar WCA), nunca o caminho de volta para dentro do WCA;
 - O **pedido pendente sobrevive a fechar e reabrir a cena**: o pedido é do número, não da conexão salva. `atualizarPedidoInicial()` usava só `getPrincipalPhone()` e, sem dispositivos em `devices.json`, devolvia antes de consultar — por isso o cartão *Pedido Premium pendente* aparecia na hora do envio e sumia na volta. Agora um resolutor único decide a ordem **conexão salva → número digitado na aba Instalação → número do último pedido** (guardado no armazenamento local da WebView no envio); o modal de pedido já abre preenchido com esse número, editável. — 16/12, 09:54;
 
-- **Um servidor de assinaturas só (16/12/2026, 10:37)**: envio do pedido, leitura do estado
-  e cancelamento apontam para `https://wca-apk-api.vercel.app` — a mesma API que o aplicativo
-  *VIP Access Manager* lê (coleção `wca_apk_users`). A cena gravava em
-  `wca-api-three-alpha.vercel.app` (coleção `users`) e o painel do aplicativo abria só a
-  coleção própria: o pedido estava salvo no Firebase, mas **PENDENTES** continuava em zero.
-  Medido depois da troca, com um pedido enviado sem o 55: `POST /api/premium/request` gravou
-  no documento canônico (`phoneMasked: 5581****3129`), `GET /api/premium/pending` devolveu
-  `count: 1`, a lista do painel mostrou o cliente com 1 pedido e `GET /api?phone=8197573129`
-  devolveu o mesmo `pendingRequest` que a cena lê ao reabrir. Os pedidos da coleção antiga não
-  migram: ficam no servidor que saiu de uso. A troca é uma linha — `PREMIUM_VERCEL_BASE`.
+- **Servidores separados, decisão registrada em 16/12/2026 (11:05)**: a Central WCA e a ação
+  Java do projeto falam com a **VERCEL-API** (`https://wca-api-three-alpha.vercel.app`,
+  coleção `users`); o aplicativo *VIP Access Manager* fala com a
+  **WCA-APK-API-VERCEL** (`https://wca-apk-api.vercel.app`, coleção `wca_apk_users`). Não há
+  vínculo entre os dois — um pedido enviado pela Central **não** aparece no aplicativo, e é
+  assim que deve ser. Uma tentativa de unificar chegou a ser feita na 2.36 e foi revertida na
+  2.37; o host fica em `PREMIUM_VERCEL_BASE`, uma linha só. O que os dois servidores têm em
+  comum, cada um por conta própria, é `variantesTelefone()`: `558197573129` e `8197573129`
+  precisam cair no mesmo documento, senão o pedido gravado numa forma some da leitura feita
+  na outra — que foi a causa original do "some quando eu saio e volto".
+- **Quem aprova um pedido da Central**: o `/api/premium/activate` da VERCEL-API exige
+  `PREMIUM_ADMIN_KEY`, e a chave que está no aplicativo vale só para o servidor dele
+  (medido: three-alpha responde 403). Enquanto os dois sistemas estiverem separados, o
+  pedido do Tasker é confirmado pelo caminho do Tasker, não pelo painel do aplicativo.
 
 - A verificação nativa do projeto (task `006-API_REBOOT [wca]`, ação *Java Code To Run*, código 474)
-  usa **o mesmo servidor** que a cena: `https://wca-apk-api.vercel.app`. A ação escreve
+  usa **o mesmo servidor** que a cena: `https://wca-api-three-alpha.vercel.app`. A ação escreve
   `.mode-system.log` e `.sys_config.txt`, que são a fonte de licença do WCA — se ela apontar para o
   host antigo, passa a reescrever os dois arquivos com o nome e o vencimento velhos do cache e a
   Central volta a dizer *assinatura expirada* mesmo com o pedido aprovado no aplicativo

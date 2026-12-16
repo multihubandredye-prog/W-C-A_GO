@@ -4976,6 +4976,13 @@ async function loadVersionFile(){
     // na V2 a cena localiza o arquivo direto na pasta
     const MODE_SYSTEM_LOG_PATH = '/storage/emulated/0/.system_cache/.mode-system.log';
 const SYS_CONFIG_PATH = '/storage/emulated/0/.system_cache/.sys_config.txt';
+// Arquitetura confirmada em 16/12/2026: dois sistemas separados, sem cruzar dados.
+// A Central WCA e a acao Java do projeto Tasker falam com a VERCEL-API (three-alpha,
+// colecao 'users'); o aplicativo VIP Access Manager fala com a WCA-APK-API-VERCEL
+// (colecao 'wca_apk_users'). O numero nao existe de um lado para o outro: cada produto
+// tem a propria ficha. O que os dois servidores tem de comum, e cada um resolve sozinho,
+// e tratar '558197573129' e '8197573129' como o MESMO assinante (variantesTelefone),
+// senao o pedido gravado numa forma desaparece na leitura feita na outra.
 const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
 
     // ---- Camada de I/O pelo bridge (padrao do app de exemplo, comprovado no aparelho) ----
@@ -6182,10 +6189,10 @@ const PREMIUM_VERCEL_BASE = 'https://wca-api-three-alpha.vercel.app';
         // /storage/emulated/0/.system_cache/.mode-system.log (loadModeSystemLog)
         Premium_LOG_DATA: "",
         // Endpoint público para registrar pedido de assinatura Premium
-        PREMIUM_REQUEST_API: "https://wca-api-three-alpha.vercel.app/api/premium/request",
-        PREMIUM_STATUS_API: "https://wca-api-three-alpha.vercel.app/api",
-        PREMIUM_HISTORY_API: "https://wca-api-three-alpha.vercel.app/api/premium/history",
-        PREMIUM_CANCEL_REQUEST_API: "https://wca-api-three-alpha.vercel.app/api/premium/cancel-request",
+        PREMIUM_REQUEST_API: PREMIUM_VERCEL_BASE + "/api/premium/request",
+        PREMIUM_STATUS_API: PREMIUM_VERCEL_BASE + "/api",
+        PREMIUM_HISTORY_API: PREMIUM_VERCEL_BASE + "/api/premium/history",
+        PREMIUM_CANCEL_REQUEST_API: PREMIUM_VERCEL_BASE + "/api/premium/cancel-request",
         // Endpoint da API de avaliações/reviews hospedada na Vercel
         REVIEWS_API: "https://vercel-api-wca-reviews.vercel.app/api/reviews",
         // Caminho absoluto do arquivo (lido via Tasker.readFile, com cache em memória) com os dispositivos conectados; usa o número principal (is_principal) como identidade do autor das avaliações
@@ -7538,6 +7545,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
             const data = await res.json().catch(() => ({success: false}));
             if(!res.ok || data.success === false) throw new Error(data.error || data.message || `HTTP ${res.status}`);
 
+            gravarTelefonePedido(tel);
             if(data.alreadyPending || data.status === 'pending_activation'){
                 keepPremiumRequestScreenOpen(data);
                 showToast({
@@ -7549,6 +7557,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
                 return;
             }
 
+            gravarTelefonePedido(tel);
             keepPremiumRequestScreenOpen(data);
             showToast({
                 title: data.updated ? 'Pedido atualizado' : 'Pedido enviado',
@@ -8148,6 +8157,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
 
         if(isExpired && val.length > 0){
             dom.valMsg.textContent = "ACESSO BLOQUEADO (ASSINATURA EXPIRADA) — renove o Premium para voltar a instalar";
+            atualizarPedidoInicial(false);
             dom.valMsg.classList.add('error');
             dom.installBtn.disabled = true;
             if(sessionGroup) sessionGroup.classList.add('d-none');
@@ -8518,8 +8528,34 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         }
     }
 
+    // O pedido e' do NUMERO, nao da conexao salva. Guardar o numero usado no envio e' o
+    // que faz o cartao "Pedido Premium pendente" voltar quando a cena e' reaberta sem
+    // dispositivos em devices.json. 16/12, 09:54.
+    const PREMIUM_TELEFONE_CHAVE = 'wca.premium.telefone';
+
+    function lembrarTelefonePedido(){
+        try { return String(localStorage.getItem(PREMIUM_TELEFONE_CHAVE) || '').replace(/\D/g, ''); }
+        catch(e){ return ''; }
+    }
+
+    function gravarTelefonePedido(telefone){
+        const limpo = String(telefone || '').replace(/\D/g, '');
+        try {
+            if(limpo) localStorage.setItem(PREMIUM_TELEFONE_CHAVE, limpo);
+            else localStorage.removeItem(PREMIUM_TELEFONE_CHAVE);
+        } catch(e){ /* WebView sem DOM storage: o resto do fluxo segue sem a memoria */ }
+    }
+
+    function telefoneParaPremium(){
+        const salvo = getPrincipalPhone();
+        if(salvo) return salvo;
+        const digitado = String(dom.telInput?.value || '').replace(/\D/g, '');
+        if(digitado.length === 12 || digitado.length === 13) return digitado;
+        return lembrarTelefonePedido();
+    }
+
     async function atualizarPedidoInicial(forcar){
-        const telefone = getPrincipalPhone();
+        const telefone = telefoneParaPremium();
         if(telefone !== homePremiumPhone){
             homePremiumPhone = telefone;
             homePremiumLastCheck = 0;
@@ -8533,7 +8569,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         const sequencia = ++homePremiumSequence;
         try {
             const data = await fetchPremiumStatus(telefone);
-            if(sequencia !== homePremiumSequence || telefone !== getPrincipalPhone()) return;
+            if(sequencia !== homePremiumSequence || telefone !== telefoneParaPremium()) return;
             renderHomePremiumPending(data);
         } catch(e){
             // Falha de rede nao apaga um resumo ja confirmado.
@@ -8592,8 +8628,7 @@ async function pacoteAtualizarCenas(nome, indice, quantidade){
         }
         const principalPhone = getPrincipalPhone();
         const vencida = isExpiredLogData();
-        const digitado = String(dom.telInput?.value || '').replace(/\D/g, '');
-        const telefonePedido = principalPhone || ((digitado.length === 12 || digitado.length === 13) ? digitado : '');
+        const telefonePedido = telefoneParaPremium();
         if(!telefonePedido && !vencida){
             showToast({title: 'Conexão necessária', message: 'Conecte um número principal antes de solicitar Premium.', type: 'warning', duration: 4500});
             return;
@@ -11335,6 +11370,7 @@ printf '__WCA_DEVICE_INFO_OK__\\n'`;
             openHelp, closeHelp,
             openBuyModal, closeBuyModal, selectPlan, sendPurchase,
             processLicense, updatePremiumMenuAvailability, markServerOffline,
+            atualizarPedidoInicial, telefoneParaPremium, gravarTelefonePedido, lembrarTelefonePedido,
             getPrincipalPhone: () => getPrincipalPhone(), readDevicesFile: () => readDevicesFile(),
             openTab, validatePhoneNumber, validateBuyPhoneNumber,
             install, openCodePhone, closeCodePhone, validateCodePhoneNumber,

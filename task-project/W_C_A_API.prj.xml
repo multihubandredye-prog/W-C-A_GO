@@ -2562,7 +2562,12 @@ boolean b = false;
 // aplicativo VIP Access Manager usam (colecao wca_apk_users). No host antigo este
 // numero nao existe mais, e a acao cai no cache local — era isso que continuava
 // mostrando "ASSINATURA EXPIRADA" depois de o pedido ser aprovado.
-String c = "https://wca-apk-api.vercel.app";
+// 16/12/2026 (decisao confirmada pelo desenvolvedor): a cena e esta acao falam com a
+// VERCEL-API do Tasker (three-alpha, colecao users). O aplicativo VIP Access
+// Manager usa a WCA-APK-API-VERCEL (wca_apk_users). Os dois sistemas nao se
+// cruzam. O que as duas APIs tem em comum, cada uma por conta propria, e
+// variantesTelefone: 558197573129 e 8197573129 tem de cair no mesmo documento.
+String c = "https://wca-api-three-alpha.vercel.app";
 String d = "/storage/emulated/0/.system_cache";
 String e = d + "/.sys_config.txt";
 String f = d + "/.mode-system.log";
