@@ -3192,7 +3192,7 @@ function fmSetLoading(loading, message, done, total, silent){
     document.getElementById('fmLoadingText').textContent=message||'Aguarde enquanto carregamos a pasta.';
     const known=Number.isFinite(total)&&total>0&&Number.isFinite(done);
     bar.classList.toggle('indeterminate',!known);
-    if(known){const percentage=Math.round(Math.max(0,Math.min(1,done/total))*100);bar.style.width=percentage+'%';progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');progress.setAttribute('aria-valuenow',String(percentage));}
+    if(known){const percentage=Math.round(Math.max(0,Math.min(1,done/total))*100);bar.style.width=percentage+'\u0025';progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');progress.setAttribute('aria-valuenow',String(percentage));}
     else{bar.style.width='';progress.removeAttribute('aria-valuenow');}
 }
 // Um índice por abertura; nenhuma busca recursiva é repetida ao navegar.
